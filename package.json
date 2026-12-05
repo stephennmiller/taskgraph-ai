@@ -80,7 +80,7 @@
 		"inquirer": "^14.2.3",
 		"jsonrepair": "^3.15.0",
 		"marked": "^15.0.12",
-		"marked-terminal": "^7.3.0",
+		"marked-terminal": "^8.0.0",
 		"ora": "^10.0.0",
 		"proper-lockfile": "^4.1.2",
 		"terminal-link": "^5.0.0",
