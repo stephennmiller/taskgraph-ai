@@ -20,6 +20,6 @@ Arguments: $ARGUMENTS
    taskgraph loop --iterations=<n>
    ```
 
-2. Without `sandbox`, each run has permission prompts off: it can read, edit and run anything in this project without asking. Tell the user that, with the command you'll run, and go on only once they agree. Then add `--trust`; `loop` can't ask for itself from here.
-3. A run takes minutes per task and can work many tasks, so run the command in the background and tell the user it started. The user can run the same command in their own terminal instead, to watch each run.
+2. Without `sandbox`, don't run it from here. Give the user the command to run in their own terminal, where `loop` asks them before Claude Code works without permission prompts, and say that adding `sandbox` runs it from here in Docker instead (not with `parallel`). Stop there.
+3. With `sandbox`: a run takes minutes per task and can work many tasks, so run the command in the background and tell the user it started. The user can run the same command in their own terminal instead, to watch each run.
 4. When it finishes, show the summary it printed: each task it worked and its status. Then suggest `/taskgraph:list` to see where the plan stands.

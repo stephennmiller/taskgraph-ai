@@ -257,8 +257,9 @@ taskgraph go .taskgraph/docs/prd.md
 
 It runs `parse-prd`, then `taskgraph loop`, which works the tasks in order and
 commits after each. If it stops partway, run `taskgraph loop` again and it
-picks up from the task statuses. With the plugin, `/taskgraph:go <prd-file>`
-does the same from Claude Code.
+picks up from the task statuses. With the plugin, `/taskgraph:go <prd-file>
+sandbox` does the same from Claude Code, in Docker; without `sandbox` it gives
+you the command to run in your own terminal.
 
 `loop` always runs Claude Code with permission prompts off, and asks you
 first. `--trust` skips the question; `--sandbox` runs it in Docker instead.
