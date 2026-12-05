@@ -34,7 +34,7 @@ With the plugin installed, ask Claude in plain language. The same actions as sla
 | Break task 4 into subtasks  | `/taskgraph:expand 4`                 | `taskgraph expand 4`                               |
 | Add a task for ...          | `/taskgraph:add-task <what you want>` | `taskgraph add-task --prompt='...'`                |
 | Update task 5: ...          | `/taskgraph:update 5 <change>`        | `taskgraph update 5 --prompt='...'`                |
-| Plan and build this PRD     | `/taskgraph:go <prd-file>`            | `taskgraph go <prd-file>`                          |
+| Plan and build this PRD     | `/taskgraph:go <prd-file> sandbox`    | `taskgraph go <prd-file>`                          |
 | Research ...                | (research skill)                      | `taskgraph research "JWT best practices"`          |
 
 If you use the MCP server instead, research, tags and the dependency editing tools (`add_dependency`, `remove_dependency`, `validate_dependencies`, `fix_dependencies`) load only with `TASKGRAPH_TOOLS=all`. `dependency_analysis` is in `standard` (see [MCP tool tiers](/capabilities/mcp#tool-tiers-at-a-glance)), and everything else here works with `standard`.
