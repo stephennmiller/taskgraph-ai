@@ -36,6 +36,7 @@ See `apps/cli/src/commands/autopilot.command.ts` for implementation.
 ### 3. Dry-Run Execution Plan Display
 
 Display planned execution for a task including:
+
 - Preflight checks status
 - Branch name that would be created
 - Tag that would be set
@@ -135,6 +136,7 @@ Run without --dry-run to execute.
 ## Validation
 
 Test dry-run mode with:
+
 - Task with 1 subtask
 - Task with multiple subtasks
 - Task with dependencies between subtasks

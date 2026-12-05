@@ -5,6 +5,7 @@ This directory contains JSON schemas for validating TaskGraph prompt templates. 
 ## Overview
 
 The schema system provides:
+
 - **Structural Validation**: Ensures all required fields and proper JSON structure
 - **Type Safety**: Validates parameter types and value constraints
 - **IDE Integration**: IntelliSense and auto-completion in VS Code
@@ -19,6 +20,7 @@ The schema system provides:
 **Purpose**: Main schema for TaskGraph prompt template files
 
 **Validates**:
+
 - Template metadata (id, version, description)
 - Parameter definitions with comprehensive type validation
 - Prompt variants with conditional logic
@@ -27,12 +29,14 @@ The schema system provides:
 - Handlebars template syntax
 
 **Required Fields**:
+
 - `id`: Unique template identifier (kebab-case)
 - `version`: Semantic version (e.g., "1.0.0")
 - `description`: Human-readable description
 - `prompts.default`: Default prompt variant
 
 **Optional Fields**:
+
 - `metadata`: Additional template information
 - `parameters`: Parameter definitions for template variables
 - `prompts.*`: Additional prompt variants
@@ -43,6 +47,7 @@ The schema system provides:
 **Purpose**: Reusable schema for individual prompt parameters
 
 **Supports**:
+
 - **Type Validation**: `string`, `number`, `boolean`, `array`, `object`
 - **Constraints**: Required/optional parameters, default values
 - **String Validation**: Pattern matching (regex), enum constraints
@@ -51,6 +56,7 @@ The schema system provides:
 - **Object Validation**: Property definitions and required fields
 
 **Parameter Properties**:
+
 ```json
 {
   "type": "string|number|boolean|array|object",
@@ -74,12 +80,14 @@ The schema system provides:
 **Purpose**: Schema for prompt template variants
 
 **Validates**:
+
 - System and user prompt templates
 - Conditional expressions for variant selection
 - Variable placeholders using Handlebars syntax
 - Variant metadata and descriptions
 
 **Variant Structure**:
+
 ```json
 {
   "condition": "JavaScript expression",
@@ -146,6 +154,7 @@ The VS Code profile automatically configures schema validation:
 ```
 
 **Features Provided**:
+
 - **Auto-completion**: IntelliSense for all schema properties
 - **Real-time Validation**: Immediate error highlighting
 - **Hover Documentation**: Parameter descriptions on hover
@@ -156,10 +165,12 @@ The VS Code profile automatically configures schema validation:
 For other development environments:
 
 **Schema URLs**:
+
 - **Local Development**: `./packages/tm-core/src/modules/ai/prompts/schemas/prompt-template.schema.json`
 - **GitHub Reference**: `https://github.com/stephennmiller/taskgraph-ai/blob/main/packages/tm-core/src/modules/ai/prompts/schemas/prompt-template.schema.json`
 
 **File Patterns**:
+
 - `packages/tm-core/src/modules/ai/prompts/**/*.json`
 - `.taskgraph/prompts/**/*.json`
 - `prompts/**/*.json`
@@ -234,6 +245,7 @@ For other development environments:
 ### Common Validation Errors
 
 **Missing Required Fields**:
+
 ```json
 // ❌ Error: Missing required 'id' field
 {
@@ -243,6 +255,7 @@ For other development environments:
 ```
 
 **Invalid ID Format**:
+
 ```json
 // ❌ Error: ID must be kebab-case
 {
@@ -252,6 +265,7 @@ For other development environments:
 ```
 
 **Parameter Type Mismatch**:
+
 ```json
 // ❌ Error: Parameter type doesn't match usage
 {
@@ -267,6 +281,7 @@ For other development environments:
 ```
 
 **Invalid Condition Syntax**:
+
 ```json
 // ❌ Error: Invalid JavaScript in condition
 {
@@ -315,6 +330,7 @@ When updating schemas themselves:
 ### Cross-Reference Validation
 
 The schema validates that:
+
 - All template variables have corresponding parameters
 - Parameter types match their usage in templates
 - Variant conditions reference valid parameters
@@ -330,6 +346,7 @@ The schema validates that:
 ### Custom Validation Rules
 
 The schema includes custom validation for:
+
 - **Semantic Versioning**: Proper version format validation
 - **Template Variables**: Handlebars syntax and parameter references
 - **Condition Expressions**: JavaScript expression syntax validation
@@ -360,16 +377,19 @@ The schema includes custom validation for:
 ### Common Schema Issues
 
 **Schema Not Loading**:
+
 - Check file paths in VS Code settings
 - Verify schema files exist and are valid JSON
 - Restart VS Code if changes aren't recognized
 
 **Validation Not Working**:
+
 - Ensure `ajv` and `ajv-formats` dependencies are installed
 - Check for JSON syntax errors in templates
 - Verify schema file paths are correct
 
 **Performance Issues**:
+
 - Check for circular references in schemas
 - Verify schema caching is working
 - Monitor validation frequency in development
@@ -377,6 +397,7 @@ The schema includes custom validation for:
 ### Debugging Validation Errors
 
 **Understanding Error Messages**:
+
 ```javascript
 // Example error output
 {
@@ -389,6 +410,7 @@ The schema includes custom validation for:
 ```
 
 **Common Error Patterns**:
+
 - `instancePath`: Shows where in the template the error occurred
 - `schemaPath`: Shows which schema rule was violated
 - `keyword`: Indicates the type of validation that failed
@@ -398,11 +420,13 @@ The schema includes custom validation for:
 ### Getting Help
 
 **Internal Resources**:
+
 - Main prompt README: `packages/tm-core/src/modules/ai/prompts/README.md`
 - Schema files: `packages/tm-core/src/modules/ai/prompts/schemas/*.json`
 - PromptManager code: `packages/tm-core/src/modules/ai/prompts/prompt-manager.ts`
 
 **External Resources**:
+
 - JSON Schema documentation: https://json-schema.org/
 - AJV validation library: https://ajv.js.org/
 - Handlebars template syntax: https://handlebarsjs.com/

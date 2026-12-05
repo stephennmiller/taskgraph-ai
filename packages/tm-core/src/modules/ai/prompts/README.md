@@ -5,6 +5,7 @@ This directory contains the centralized prompt templates for all AI-powered feat
 ## Overview
 
 The prompt management system provides:
+
 - **Centralized Storage**: All prompts in one location (`packages/tm-core/src/modules/ai/prompts`)
 - **JSON Schema Validation**: Comprehensive validation using AJV with detailed error reporting
 - **Version Control**: Track changes to prompts over time
@@ -81,12 +82,14 @@ All prompt templates are validated against JSON schemas located in `packages/tm-
 **Variants**: `default`, `research` (when research mode is enabled)
 
 **Required Parameters**:
+
 - `numTasks` (number): Target number of tasks to generate; 0 lets the model size the list to the PRD
 - `nextId` (number): Starting ID for tasks
 - `prdContent` (string): Content of the PRD file
 - `prdPath` (string): Path to the PRD file
 
 **Optional Parameters**:
+
 - `research` (boolean): Enable research mode for latest best practices (default: false)
 
 **Usage**: Used by `taskgraph parse-prd` command to convert PRD documents into actionable task lists.
@@ -97,10 +100,12 @@ All prompt templates are validated against JSON schemas located in `packages/tm-
 **Variants**: `default`, `research` (when research mode is enabled)
 
 **Required Parameters**:
+
 - `prompt` (string): User's task description
 - `newTaskId` (number): ID for the new task
 
 **Optional Parameters**:
+
 - `existingTasks` (array): List of existing tasks for context
 - `gatheredContext` (string): Context gathered from codebase analysis
 - `contextFromArgs` (string): Additional context from manual args
@@ -116,11 +121,13 @@ All prompt templates are validated against JSON schemas located in `packages/tm-
 **Variants**: `complexity-report` (when expansionPrompt exists), `research` (when research mode is enabled), `default` (standard case)
 
 **Required Parameters**:
+
 - `subtaskCount` (number): Number of subtasks to generate
 - `task` (object): The task to expand
 - `nextSubtaskId` (number): Starting ID for new subtasks
 
 **Optional Parameters**:
+
 - `additionalContext` (string): Additional context for expansion (default: "")
 - `complexityReasoningContext` (string): Complexity analysis reasoning context (default: "")
 - `gatheredContext` (string): Gathered project context (default: "")
@@ -128,6 +135,7 @@ All prompt templates are validated against JSON schemas located in `packages/tm-
 - `expansionPrompt` (string): Expansion prompt from complexity report
 
 **Variant Selection Strategy**:
+
 1. **complexity-report**: Used when `expansionPrompt` exists (highest priority)
 2. **research**: Used when `useResearch === true && !expansionPrompt`
 3. **default**: Standard fallback strategy
@@ -140,11 +148,13 @@ All prompt templates are validated against JSON schemas located in `packages/tm-
 **Variants**: `default`, `append` (when appendMode is true), `research` (when research mode is enabled)
 
 **Required Parameters**:
+
 - `task` (object): The task to update
 - `taskJson` (string): JSON string representation of the task
 - `updatePrompt` (string): Description of changes to apply
 
 **Optional Parameters**:
+
 - `appendMode` (boolean): Whether to append to details or do full update (default: false)
 - `useResearch` (boolean): Use research mode (default: false)
 - `currentDetails` (string): Current task details for context (default: "(No existing details)")
@@ -158,10 +168,12 @@ All prompt templates are validated against JSON schemas located in `packages/tm-
 **Variants**: `default`, `research` (when research mode is enabled)
 
 **Required Parameters**:
+
 - `tasks` (array): Array of tasks to update
 - `updatePrompt` (string): Description of changes to apply
 
 **Optional Parameters**:
+
 - `useResearch` (boolean): Use research mode (default: false)
 - `projectContext` (string): Additional project context
 
@@ -173,11 +185,13 @@ All prompt templates are validated against JSON schemas located in `packages/tm-
 **Variants**: `default`, `research` (when research mode is enabled)
 
 **Required Parameters**:
+
 - `parentTask` (object): The parent task context
 - `currentDetails` (string): Current subtask details (default: "(No existing details)")
 - `updatePrompt` (string): User request for what to add
 
 **Optional Parameters**:
+
 - `prevSubtask` (object): The previous subtask if any
 - `nextSubtask` (object): The next subtask if any
 - `useResearch` (boolean): Use research mode (default: false)
@@ -191,9 +205,11 @@ All prompt templates are validated against JSON schemas located in `packages/tm-
 **Variants**: `default`, `research` (when research mode is enabled), `batch` (when analyzing >10 tasks)
 
 **Required Parameters**:
+
 - `tasks` (array): Array of tasks to analyze
 
 **Optional Parameters**:
+
 - `gatheredContext` (string): Additional project context
 - `threshold` (number): Complexity threshold for expansion recommendation (1-10, default: 5)
 - `useResearch` (boolean): Use research mode for deeper analysis (default: false)
@@ -206,9 +222,11 @@ All prompt templates are validated against JSON schemas located in `packages/tm-
 **Variants**: `default`, `low` (concise responses), `medium` (balanced), `high` (detailed)
 
 **Required Parameters**:
+
 - `query` (string): Research query
 
 **Optional Parameters**:
+
 - `gatheredContext` (string): Gathered project context
 - `detailLevel` (string): Level of detail (low/medium/high, default: medium)
 - `projectInfo` (object): Project information with properties:
@@ -268,6 +286,7 @@ Each prompt template is a JSON file with the following structure:
 ### Variable Substitution
 
 Use `{{variableName}}` to inject dynamic values:
+
 ```
 "user": "Analyze these {{tasks.length}} tasks with threshold {{threshold}}"
 ```
@@ -275,6 +294,7 @@ Use `{{variableName}}` to inject dynamic values:
 ### Conditionals
 
 Use `{{#if variable}}...{{/if}}` for conditional content:
+
 ```
 "user": "{{#if useResearch}}Research and {{/if}}create a task"
 ```
@@ -284,12 +304,14 @@ Use `{{#if variable}}...{{/if}}` for conditional content:
 #### Equality Helper
 
 Use `{{#if (eq variable "value")}}...{{/if}}` for string comparisons:
+
 ```
 "user": "{{#if (eq detailLevel \"low\")}}Provide a brief summary{{/if}}"
 "user": "{{#if (eq priority \"high\")}}URGENT: {{/if}}{{taskTitle}}"
 ```
 
 The `eq` helper enables clean conditional logic based on parameter values:
+
 - Compare strings: `(eq detailLevel "medium")`
 - Compare with enum values: `(eq status "pending")`
 - Multiple conditions: `{{#if (eq level "1")}}First{{/if}}{{#if (eq level "2")}}Second{{/if}}`
@@ -297,12 +319,14 @@ The `eq` helper enables clean conditional logic based on parameter values:
 #### Negation Helper
 
 Use `{{#if (not variable)}}...{{/if}}` for negation conditions:
+
 ```
 "user": "{{#if (not useResearch)}}Use basic analysis{{/if}}"
 "user": "{{#if (not hasSubtasks)}}This task has no subtasks{{/if}}"
 ```
 
 The `not` helper enables clean negative conditional logic:
+
 - Negate boolean values: `(not useResearch)`
 - Negate truthy/falsy values: `(not emptyArray)`
 - Cleaner than separate boolean parameters: No need for `notUseResearch` flags
@@ -310,6 +334,7 @@ The `not` helper enables clean negative conditional logic:
 #### Numeric Comparison Helpers
 
 Use `{{#if (gt variable number)}}...{{/if}}` for greater than comparisons:
+
 ```
 "user": "generate {{#if (gt numTasks 0)}}approximately {{numTasks}}{{else}}an appropriate number of{{/if}} top-level development tasks"
 "user": "{{#if (gt complexity 5)}}This is a complex task{{/if}}"
@@ -317,6 +342,7 @@ Use `{{#if (gt variable number)}}...{{/if}}` for greater than comparisons:
 ```
 
 Use `{{#if (gte variable number)}}...{{/if}}` for greater than or equal comparisons:
+
 ```
 "user": "{{#if (gte priority 8)}}HIGH PRIORITY{{/if}}"
 "user": "{{#if (gte threshold 1)}}Analysis enabled{{/if}}"
@@ -324,6 +350,7 @@ Use `{{#if (gte variable number)}}...{{/if}}` for greater than or equal comparis
 ```
 
 The numeric comparison helpers enable sophisticated conditional logic:
+
 - **Dynamic counting**: `{{#if (gt numTasks 0)}}exactly {{numTasks}}{{else}}an appropriate number of{{/if}}`
 - **Threshold-based behavior**: `(gte complexityScore 8)` for high-complexity handling
 - **Zero checks**: `(gt subtaskCount 0)` for conditional content generation
@@ -333,6 +360,7 @@ The numeric comparison helpers enable sophisticated conditional logic:
 ### Loops
 
 Use `{{#each array}}...{{/each}}` to iterate over arrays:
+
 ```
 "user": "Tasks:\n{{#each tasks}}- {{id}}: {{title}}\n{{/each}}"
 ```
@@ -340,6 +368,7 @@ Use `{{#each array}}...{{/each}}` to iterate over arrays:
 ### Special Loop Variables
 
 Inside `{{#each}}` blocks, you have access to:
+
 - `{{@index}}`: Current array index (0-based)
 - `{{@first}}`: Boolean, true for first item
 - `{{@last}}`: Boolean, true for last item
@@ -351,6 +380,7 @@ Inside `{{#each}}` blocks, you have access to:
 ### JSON Serialization
 
 Use `{{{json variable}}}` (triple braces) to serialize objects/arrays to JSON:
+
 ```
 "user": "Analyze these tasks: {{{json tasks}}}"
 ```
@@ -358,6 +388,7 @@ Use `{{{json variable}}}` (triple braces) to serialize objects/arrays to JSON:
 ### Nested Properties
 
 Access nested properties with dot notation:
+
 ```
 "user": "Project: {{context.projectName}}"
 ```
@@ -390,6 +421,7 @@ Variants allow different prompts based on conditions:
 ### Condition Evaluation
 
 Conditions are JavaScript expressions evaluated with parameter values as context:
+
 - Simple comparisons: `useResearch === true`
 - Numeric comparisons: `threshold >= 5`
 - String matching: `priority === 'high'`
@@ -398,6 +430,7 @@ Conditions are JavaScript expressions evaluated with parameter values as context
 ## PromptManager Module
 
 The PromptManager is implemented in `packages/tm-core/src/modules/ai/prompts/prompt-manager.ts` and provides:
+
 - **Template loading and caching**: Templates are loaded once and cached for performance
 - **Schema validation**: Comprehensive validation using AJV with detailed error reporting
 - **Variable substitution**: Handlebars-like syntax for dynamic content
@@ -548,6 +581,7 @@ console.log(`Valid: ${results.valid.length}, Errors: ${results.errors.length}`);
 ### Integration Testing
 
 When modifying prompts, ensure to test:
+
 - Variable substitution works with actual data structures
 - Variant selection triggers correctly based on conditions
 - AI responses remain consistent with expected behavior
@@ -583,24 +617,28 @@ console.log('Metadata:', result.metadata);
 ### Common Issues
 
 **Schema Validation Errors**:
+
 - Check required fields are present
 - Verify parameter types match schema
 - Ensure version follows semantic versioning
 - Validate JSON syntax
 
 **Variable Substitution Problems**:
+
 - Check variable names match parameter names
 - Verify nested property access syntax
 - Ensure array iteration syntax is correct
 - Test with actual data structures
 
 **Variant Selection Issues**:
+
 - Verify condition syntax is valid JavaScript
 - Check parameter values match condition expectations
 - Ensure default variant exists
 - Test condition evaluation with debug logging
 
 **Performance Issues**:
+
 - Check for circular references in templates
 - Verify caching is working correctly
 - Monitor template loading frequency

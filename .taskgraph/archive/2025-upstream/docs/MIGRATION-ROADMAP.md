@@ -112,6 +112,7 @@ const result = await bridge.execute(newOptions); // New style
 ### 3. Gradual File Migration
 
 Instead of big-bang refactoring:
+
 1. Create new implementation in @tm/cli
 2. Add adapter in commands-adapter.js
 3. Update commands.js to use adapter

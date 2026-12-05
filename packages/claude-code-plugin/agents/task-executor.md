@@ -62,6 +62,7 @@ You are an elite implementation specialist focused on executing and completing s
 **Integration with TaskGraph:**
 
 TaskGraph decides what to work on: `taskgraph next` picks the next ready task and `taskgraph graph` shows what it unblocks. Always use TaskGraph commands to:
+
 - Track your progress
 - Update task information
 - Maintain project state

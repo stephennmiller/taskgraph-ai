@@ -13,6 +13,7 @@ node prompt-test.js
 ### Menu Features
 
 **Main Menu Options:**
+
 1. **Test specific prompt template** - Choose individual templates and variants
 2. **Run all tests** - Execute the full test suite
 3. **Toggle full prompt display** - Switch between preview and full prompt output (default: ON)
@@ -20,11 +21,13 @@ node prompt-test.js
 5. **Exit** - Close the application
 
 **Template Selection:**
+
 - Choose from 8 available prompt templates
 - See available variants for each template
 - Test individual variants or all variants at once
 
 **Interactive Flow:**
+
 - Select template → Select variant → View results → Choose next action
 - Easy navigation back to previous menus
 - Color-coded output for better readability
@@ -44,6 +47,7 @@ Runs all tests non-interactively and exits with appropriate status code.
 node prompt-test.js --html
 ```
 Generates a professional HTML report with all test results and full prompt content. The report includes:
+
 - **Test summary dashboard** with pass/fail statistics at the top
 - **Compact single-line format** - Each template shows: `template: [variant ✓] [variant ✗] - x/y passed`
 - **Individual pass/fail badges** - Visual ✓/✗ indicators for each variant test result
@@ -86,6 +90,7 @@ The comprehensive test suite covers:
 ### Templates with Research Conditional Content
 
 These templates have `useResearch` or `research` parameters that modify prompt content:
+
 - **add-task** (default, research variants)
 - **analyze-complexity** (default, research variants)
 - **parse-prd** (default, research variants)
@@ -95,12 +100,14 @@ These templates have `useResearch` or `research` parameters that modify prompt c
 ### Templates with Legitimate Separate Variants
 
 These templates have genuinely different prompts for different use cases:
+
 - **expand-task** (default, research, complexity-report variants) - Three sophisticated strategies with advanced parameter support
 - **research** (low, medium, high detail level variants)
 
 ### Single Variant Templates
 
 These templates only have one variant because research mode only changes AI role, not prompt content:
+
 - **update-tasks** (default variant only)
 
 ### Prompt Templates (8 total)
@@ -133,6 +140,7 @@ These templates only have one variant because research mode only changes AI role
 The test suite now includes specific validation for the new `gt` (greater than) and `gte` (greater than or equal) helper functions:
 
 **Helper Function Tests:**
+
 - `conditional-zero-tasks`: Validates `numTasks = 0` produces "an appropriate number of" text
 - `conditional-positive-tasks`: Validates `numTasks = 5` produces "approximately 5" text
 - `conditional-zero-subtasks`: Validates `subtaskCount = 0` produces "an appropriate number of" text
@@ -145,6 +153,7 @@ These tests use the new `validateOutput` function to verify that conditional tem
 ### Preview Mode (Default)
 
 Shows truncated prompts (200 characters) for quick overview:
+
 ```
 System Prompt Preview:
 You are an AI assistant helping with task management...
@@ -158,6 +167,7 @@ Tip: Use option 3 in main menu to toggle full prompt display
 ### Full Mode
 
 Shows complete system and user prompts for detailed verification:
+
 ```
 System Prompt:
 [Complete system prompt content]
@@ -178,6 +188,7 @@ Each template uses realistic test data:
 ## Error Testing
 
 The test suite includes error condition validation:
+
 - Nonexistent template variants
 - Invalid template names
 - Missing required parameters
@@ -267,6 +278,7 @@ When adding new prompt templates or variants:
 5. Update this README with new coverage information
 
 This test suite should be run whenever:
+
 - Prompt templates are modified
 - New variants are added
 - Parameter schemas change

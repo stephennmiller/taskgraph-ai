@@ -51,6 +51,7 @@ Steps:
    - Confirm completion with summary of fixes applied
 
 Notes:
+
 - If no review comments found, inform user and exit
 - If typecheck/lint fails after fixes, show errors and ask for guidance
 - Keep fixes focused on reviewers' specific suggestions
