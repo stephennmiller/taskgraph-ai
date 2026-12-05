@@ -47,7 +47,7 @@ taskgraph go .taskgraph/docs/prd.md
 
 `loop` always runs Claude Code with permission prompts off, so it can read, edit and run anything in the project without asking. It asks you to allow that first. `--trust` skips the question, for scripts, and `--sandbox` runs each session in Docker instead. See [Loop Permissions](/capabilities/loop-trust) and [From a PRD to built tasks](/capabilities/cli-project-commands#from-a-prd-to-built-tasks).
 
-With the [plugin](/getting-started/installation#3-install-the-plugin) installed, `/taskgraph:go .taskgraph/docs/prd.md` does the same from inside Claude Code.
+With the [plugin](/getting-started/installation#3-install-the-plugin) installed, `/taskgraph:go .taskgraph/docs/prd.md sandbox` does the same from inside Claude Code, in Docker. Without `sandbox` it gives you the command to run in your own terminal, since it won't turn permission prompts off from inside Claude Code.
 
 ## Or go step by step
 

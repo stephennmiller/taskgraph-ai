@@ -88,6 +88,17 @@ describe('the taskgraph plugin passes the directory policy', () => {
 		).toEqual([]);
 	});
 
+	// The security scan fails a plugin that turns permission prompts off
+	it('never has Claude run anything with permission prompts off', () => {
+		expect(
+			files.filter((file) =>
+				/--trust|dangerously-skip-permissions|bypassPermissions|defaultMode/.test(
+					fs.readFileSync(path.join(pluginDir, file), 'utf8')
+				)
+			)
+		).toEqual([]);
+	});
+
 	it('pre-approves no tools beyond Read, Grep, Glob and LS', () => {
 		const grants = files
 			.filter((file) => file.endsWith('.md'))
