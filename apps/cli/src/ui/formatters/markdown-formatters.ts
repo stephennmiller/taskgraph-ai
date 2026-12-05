@@ -68,11 +68,26 @@ export function joinFacts(
 /**
  * marked-terminal reflows paragraphs but not list items, so long items
  * relied on the terminal's own wrap and lost their indent. Wrap them with
- * a hanging indent, and draw bullets as •.
+ * a hanging indent, and draw bullets as •. marked-terminal 8 prints
+ * top-level lists flush left; indent them 2 spaces as 7 did.
  */
 function wrapListItems(text: string, width: number): string {
-	return text
-		.split('\n')
+	const lines: string[] = [];
+	let inList = false;
+	for (const line of text.split('\n')) {
+		const plain = stripVTControlCharacters(line);
+		const isItem = /^\s*(\* |\d+\. )/.test(plain);
+		if (plain === '') inList = false;
+		else if (isItem && plain === plain.trimStart()) inList = true;
+		// marked-terminal 8 wraps items narrower than our indent allows;
+		// rejoin its continuation lines and wrap them again below.
+		if (inList && !isItem && lines.length > 0) {
+			lines[lines.length - 1] += ` ${line.trimStart()}`;
+		} else {
+			lines.push(inList ? `  ${line}` : line);
+		}
+	}
+	return lines
 		.flatMap((line) => {
 			const bulleted = line.replace(/^(\s*)\* /, '$1• ');
 			const marker =

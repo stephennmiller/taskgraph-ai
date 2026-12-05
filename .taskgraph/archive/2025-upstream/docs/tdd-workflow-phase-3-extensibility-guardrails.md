@@ -17,6 +17,7 @@ Add multi-language/framework support, enhanced safety guardrails, TUI interface,
 ### 1. Multi-Language Test Runner Support
 
 **Extend TestRunnerAdapter:**
+
 ```typescript
 class TestRunnerAdapter {
   // Existing methods...
@@ -54,6 +55,7 @@ interface FrameworkAdapter {
 **Framework-specific adapters:**
 
 **PytestAdapter** (`packages/tm-core/src/services/test-adapters/pytest-adapter.ts`):
+
 ```typescript
 class PytestAdapter implements FrameworkAdapter {
   async runTargeted(pattern: string): Promise<TestResults> {
@@ -81,6 +83,7 @@ class PytestAdapter implements FrameworkAdapter {
 ```
 
 **GoTestAdapter** (`packages/tm-core/src/services/test-adapters/gotest-adapter.ts`):
+
 ```typescript
 class GoTestAdapter implements FrameworkAdapter {
   async runTargeted(pattern: string): Promise<TestResults> {
@@ -108,6 +111,7 @@ class GoTestAdapter implements FrameworkAdapter {
 ```
 
 **Detection Logic:**
+
 ```typescript
 async function detectFramework(): Promise<Framework> {
   // Check for package.json
@@ -139,6 +143,7 @@ async function detectFramework(): Promise<Framework> {
 ### 2. Enhanced Safety Guardrails
 
 **Diff Preview Mode:**
+
 ```bash
 $ tm autopilot 42 --preview-diffs
 
@@ -171,6 +176,7 @@ Apply these changes? [Y/n/e(dit)/s(kip)]
 **Minimal Change Enforcement:**
 
 Add to system prompt:
+
 ```markdown
 CRITICAL: Make MINIMAL changes to pass the failing tests.
 - Only modify files directly related to the subtask
@@ -181,6 +187,7 @@ CRITICAL: Make MINIMAL changes to pass the failing tests.
 ```
 
 **Change Size Warnings:**
+
 ```bash
 ⚠️  Large change detected:
   Files modified: 5
@@ -198,6 +205,7 @@ Continue anyway? [y/N]
 ### 3. TUI Interface with tmux
 
 **Layout:**
+
 ```
 ┌──────────────────────────────────┬─────────────────────────────────┐
 │ Task Navigator (left)            │ Executor Terminal (right)       │
@@ -219,6 +227,7 @@ Continue anyway? [y/N]
 **Implementation:**
 
 **TUI Navigator** (`apps/cli/src/ui/tui/navigator.ts`):
+
 ```typescript
 import blessed from 'blessed'
 
@@ -272,6 +281,7 @@ class AutopilotTUI {
 ```
 
 **Executor Mode:**
+
 ```bash
 $ tm autopilot 42 --executor-mode
 
@@ -280,6 +290,7 @@ $ tm autopilot 42 --executor-mode
 ```
 
 **State File** (`.taskgraph/state/current-run.json`):
+
 ```json
 {
   "runId": "2025-01-15-142033",
@@ -300,11 +311,13 @@ $ tm autopilot 42 --executor-mode
 **State-based API:**
 
 Expose run state via JSON files that IDEs can read:
+
 - `.taskgraph/state/current-run.json` - live run state
 - `.taskgraph/reports/runs/<runId>/manifest.json` - run metadata
 - `.taskgraph/reports/runs/<runId>/log.jsonl` - event stream
 
 **WebSocket API (optional):**
+
 ```typescript
 // packages/tm-core/src/services/autopilot-server.ts
 class AutopilotServer {
@@ -327,6 +340,7 @@ class AutopilotServer {
 ```
 
 **Usage from IDE extension:**
+
 ```typescript
 // VS Code extension example
 const ws = new WebSocket('ws://localhost:7890')
@@ -345,6 +359,7 @@ ws.on('message', (data) => {
 ### 5. Parallel Subtask Execution (Experimental)
 
 **Dependency Analysis:**
+
 ```typescript
 class SubtaskScheduler {
   async buildDependencyGraph(subtasks: Subtask[]): Promise<DAG> {
@@ -381,6 +396,7 @@ class SubtaskScheduler {
 ```
 
 **Parallel Execution:**
+
 ```bash
 $ tm autopilot 42 --parallel
 
@@ -404,6 +420,7 @@ $ tm autopilot 42 --parallel
 ```
 
 **Conflict Detection:**
+
 ```typescript
 async function detectConflicts(subtasks: Subtask[]): Promise<Conflict[]> {
   const conflicts: Conflict[] = []
@@ -431,6 +448,7 @@ async function detectConflicts(subtasks: Subtask[]): Promise<Conflict[]> {
 ### 6. Advanced Configuration
 
 **Add to `.taskgraph/config.json`:**
+
 ```json
 {
   "autopilot": {
@@ -475,6 +493,7 @@ async function detectConflicts(subtasks: Subtask[]): Promise<Conflict[]> {
 ## CLI Updates
 
 **New commands:**
+
 ```bash
 tm autopilot <taskId> --tui              # Launch TUI interface
 tm autopilot <taskId> --parallel         # Enable parallel execution
@@ -535,6 +554,7 @@ tm autopilot-server start                # Start WebSocket API
 ## Validation
 
 Test with:
+
 - Python project with pytest and pytest-cov
 - Go project with go test
 - Large changes requiring confirmation

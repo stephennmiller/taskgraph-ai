@@ -72,6 +72,7 @@ Implement the core autonomous TDD workflow with safe git operations, test genera
 | Track progress               | Choose appropriate test commands |
 
 **Flow:**
+
 ```
 AI Agent                                    TaskGraph
    │                                            │
@@ -123,12 +124,14 @@ AI Agent                                    TaskGraph
 ### 1. WorkflowOrchestrator (`packages/tm-core/src/services/workflow-orchestrator.ts`)
 
 **Responsibilities:**
+
 - State machine driving phases: Preflight → Branch/Tag → SubtaskIter → Finalize
 - Event emission for progress tracking
 - Coordination of Git, Test, and Executor adapters
 - Run state persistence
 
 **API:**
+
 ```typescript
 class WorkflowOrchestrator {
   async executeTask(taskId: string, options: AutopilotOptions): Promise<RunResult>
@@ -147,6 +150,7 @@ class WorkflowOrchestrator {
 ```
 
 **State Machine Phases:**
+
 1. Preflight - validate environment
 2. BranchSetup - create branch, set tag
 3. SubtaskLoop - for each subtask: RED → GREEN → COMMIT
@@ -156,11 +160,13 @@ class WorkflowOrchestrator {
 ### 2. GitAdapter (`packages/tm-core/src/services/git-adapter.ts`)
 
 **Responsibilities:**
+
 - All git operations with safety checks
 - Branch name generation from tag/task
 - Confirmation gates for destructive operations
 
 **API:**
+
 ```typescript
 class GitAdapter {
   async isWorkingTreeClean(): Promise<boolean>
@@ -181,6 +187,7 @@ class GitAdapter {
 ```
 
 **Guardrails:**
+
 - Never allow commits on default branch
 - Always check working tree before branch creation
 - Confirm destructive operations unless `--no-confirm` flag
@@ -188,12 +195,14 @@ class GitAdapter {
 ### 3. Test Result Validator (`packages/tm-core/src/services/test-result-validator.ts`)
 
 **Responsibilities:**
+
 - Validate test results reported by AI agent
 - Ensure RED phase has failing tests
 - Ensure GREEN phase has passing tests
 - Enforce coverage thresholds (if provided)
 
 **API:**
+
 ```typescript
 class TestResultValidator {
   async validateRedPhase(results: TestResults): Promise<ValidationResult>
@@ -216,6 +225,7 @@ interface ValidationResult {
 ```
 
 **Validation Logic:**
+
 ```typescript
 async function validateRedPhase(results: TestResults): ValidationResult {
   if (results.failed === 0) {
@@ -257,6 +267,7 @@ async function validateGreenPhase(results: TestResults): ValidationResult {
 ```
 
 **Note:** AI agent is responsible for:
+
 - Running test commands (knows npm test vs pytest vs go test)
 - Parsing test output
 - Reporting results to TaskGraph
@@ -266,12 +277,14 @@ TaskGraph only validates the reported numbers make sense for the phase.
 ### 4. Test Generation Integration
 
 **Use Surgical Test Generator:**
+
 - Load prompt from `.claude/agents/surgical-test-generator.md`
 - Compose with task/subtask context
 - Generate tests via executor (Claude)
 - Write test files to detected locations
 
 **Prompt Composition:**
+
 ```typescript
 async function composeRedPrompt(subtask: Subtask, context: ProjectContext): Promise<string> {
   const systemPrompts = [
@@ -296,6 +309,7 @@ async function composeRedPrompt(subtask: Subtask, context: ProjectContext): Prom
 ### 5. Subtask Loop Implementation
 
 **RED Phase:**
+
 1. TaskGraph returns RED action with subtask context
 2. AI agent generates tests (TaskGraph not involved)
 3. AI agent writes test files (TaskGraph not involved)
@@ -307,6 +321,7 @@ async function composeRedPrompt(subtask: Subtask, context: ProjectContext): Prom
 9. Return next action (GREEN phase)
 
 **GREEN Phase:**
+
 1. TaskGraph returns GREEN action with subtask context
 2. AI agent implements code (TaskGraph not involved)
 3. AI agent runs tests using project's test command
@@ -320,6 +335,7 @@ async function composeRedPrompt(subtask: Subtask, context: ProjectContext): Prom
 8. Return next action (COMMIT phase)
 
 **COMMIT Phase:**
+
 1. TaskGraph receives commit command: `tm autopilot commit <id>`
 2. Detect changed files: `git status --porcelain`
 3. Validate coverage meets thresholds (if provided and threshold configured)
@@ -332,6 +348,7 @@ async function composeRedPrompt(subtask: Subtask, context: ProjectContext): Prom
 10. Return next action
 
 **Key changes from original design:**
+
 - AI agent runs all test commands (framework agnostic)
 - TaskGraph only validates reported results
 - No test framework detection needed
@@ -341,11 +358,13 @@ async function composeRedPrompt(subtask: Subtask, context: ProjectContext): Prom
 ### 6. Branch & Tag Management
 
 **Integration with existing tag system:**
+
 - Use `scripts/modules/task-manager/tag-management.js`
 - Explicit tag switching when branch created
 - Store branch ↔ tag mapping in run state
 
 **Branch Naming:**
+
 - Pattern from config: `{tag}/task-{id}-{slug}`
 - Default: `analytics/task-42-user-metrics`
 - Sanitize: lowercase, replace spaces with hyphens
@@ -353,12 +372,14 @@ async function composeRedPrompt(subtask: Subtask, context: ProjectContext): Prom
 ### 7. Global Storage & State Management
 
 **Philosophy:**
+
 - All runtime state, logs, and throwaway artifacts stored globally in `~/.taskgraph/`
 - Project directory stays clean - only code changes and tasks.json versioned
 - Enables single-player autonomous mode without polluting PRs
 - Client-friendly: no evidence of tooling in source code
 
 **Global directory structure:**
+
 ```
 ~/.taskgraph/
 ├── projects/
@@ -381,6 +402,7 @@ async function composeRedPrompt(subtask: Subtask, context: ProjectContext): Prom
 ```
 
 **Project path normalization:**
+
 ```typescript
 function getProjectStoragePath(projectRoot: string): string {
   const normalized = projectRoot
@@ -393,6 +415,7 @@ function getProjectStoragePath(projectRoot: string): string {
 ```
 
 **Run ID generation:**
+
 ```typescript
 function generateRunId(tag: string, taskId: string): string {
   const timestamp = new Date().toISOString().replace(/[:.]/g, '-')
@@ -402,6 +425,7 @@ function generateRunId(tag: string, taskId: string): string {
 ```
 
 **manifest.json:**
+
 ```json
 {
   "runId": "tdd-workflow-phase-0__task-1__2025-10-07T14-30-00-000Z",
@@ -421,6 +445,7 @@ function generateRunId(tag: string, taskId: string): string {
 ```
 
 **state.json** (orchestration state):
+
 ```json
 {
   "runId": "tdd-workflow-phase-0__task-1__2025-10-07T14-30-00-000Z",
@@ -452,6 +477,7 @@ function generateRunId(tag: string, taskId: string): string {
 ```
 
 **activity.jsonl** (append-only event log):
+
 ```jsonl
 {"ts":"2025-10-07T14:30:00Z","event":"phase:start","phase":"preflight","status":"ok"}
 {"ts":"2025-10-07T14:30:15Z","event":"phase:complete","phase":"preflight","checks":{"git":true,"test":true,"tools":true}}
@@ -468,6 +494,7 @@ function generateRunId(tag: string, taskId: string): string {
 ```
 
 **current-run.json** (active run pointer):
+
 ```json
 {
   "runId": "tdd-workflow-phase-0__task-1__2025-10-07T14-30-00-000Z",
@@ -479,6 +506,7 @@ function generateRunId(tag: string, taskId: string): string {
 ```
 
 **What stays in project (versioned):**
+
 ```
 <project>/
 ├── .taskgraph/
@@ -500,6 +528,7 @@ function generateRunId(tag: string, taskId: string): string {
 | Small (~2KB)            | Can grow large                |
 
 **Resume logic:**
+
 ```typescript
 async function resumeWorkflow(): Promise<void> {
   // 1. Find active run
@@ -516,11 +545,13 @@ async function resumeWorkflow(): Promise<void> {
 ### 8. Enhanced Commit Message Format
 
 **Purpose:**
+
 - Embed task context in commits for future validation
 - Enable task-checker bot to verify alignment
 - Provide audit trail without needing external logs in PR
 
 **Commit message template:**
+
 ```
 {type}({scope}): {summary} (task {taskId})
 
@@ -535,6 +566,7 @@ Coverage: {coveragePercent}% lines
 ```
 
 **Example commit:**
+
 ```
 feat(cli): add autopilot command skeleton (task 1.1)
 
@@ -551,6 +583,7 @@ Coverage: 92% lines
 ```
 
 **Conventional commit types:**
+
 - `feat` - New feature or capability
 - `fix` - Bug fix
 - `test` - Test-only changes
@@ -559,6 +592,7 @@ Coverage: 92% lines
 - `chore` - Build/tooling changes
 
 **Scope determination:**
+
 ```typescript
 function determineScope(files: string[]): string {
   // Extract common scope from changed files
@@ -575,6 +609,7 @@ function determineScope(files: string[]): string {
 ```
 
 **Commit validation (future task-checker bot):**
+
 ```typescript
 async function validateCommit(commit: Commit, task: Task): Promise<ValidationResult> {
   const taskId = extractTaskId(commit.message)  // "1.1"
@@ -635,6 +670,7 @@ tm autopilot abort [options]
 **Command details:**
 
 **`tm autopilot start <taskId>`**
+
 - Creates global state directory
 - Creates feature branch
 - Switches tag
@@ -642,11 +678,13 @@ tm autopilot abort [options]
 - Returns next action (RED phase for first subtask)
 
 **`tm autopilot next`**
+
 - Reads `~/.taskgraph/projects/<project>/tags/<tag>/current-run.json`
 - Reads `~/.taskgraph/projects/<project>/runs/<run-id>/state.json`
 - Returns next action with full context
 
 Output:
+
 ```json
 {
   "action": "red",
@@ -666,6 +704,7 @@ Output:
 ```
 
 **`tm autopilot complete <phase> <subtaskId>`**
+
 - Receives test results from AI agent
 - Validates phase completion:
   - **RED**: Ensures reported results show failures
@@ -675,6 +714,7 @@ Output:
 - Returns next action
 
 **Examples:**
+
 ```bash
 # After AI generates tests and runs them
 tm autopilot complete red 1.1 --results="failed:3,passed:0"
@@ -687,6 +727,7 @@ tm autopilot complete red 1.1 --results="failed:3,passed:12"
 ```
 
 **`tm autopilot commit <subtaskId>`**
+
 - Generates commit message from template
 - Stages files
 - Creates commit with enhanced message
@@ -695,6 +736,7 @@ tm autopilot complete red 1.1 --results="failed:3,passed:12"
 - Returns next action
 
 **`tm autopilot status`**
+
 ```json
 {
   "runId": "tdd-workflow-phase-0__task-1__2025-10-07T14-30-00-000Z",
@@ -1011,6 +1053,7 @@ TaskGraph is responsible for:
 ## Configuration
 
 **Add to `.taskgraph/config.json` (versioned):**
+
 ```json
 {
   "autopilot": {
@@ -1043,6 +1086,7 @@ TaskGraph is responsible for:
 ```
 
 **Update `.gitignore` (keep project clean):**
+
 ```gitignore
 # TaskGraph runtime artifacts (stored globally, not needed in repo)
 .taskgraph/state/
@@ -1151,6 +1195,7 @@ TaskGraph is responsible for:
 ## Validation
 
 Test with:
+
 - Simple task (1 subtask, clear requirements)
 - Medium task (3 subtasks with dependencies)
 - Task requiring multiple GREEN attempts

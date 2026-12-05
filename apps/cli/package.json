@@ -36,12 +36,12 @@
 		"commander": "^15.0.0",
 		"gradient-string": "^3.0.0",
 		"inquirer": "^14.2.3",
-		"ora": "^9.4.1",
+		"ora": "^10.0.0",
 		"terminal-link": "^5.0.0"
 	},
 	"devDependencies": {
 		"@biomejs/biome": "^2.5.15",
-		"@types/node": "^26.6.5",
+		"@types/node": "^26.6.6",
 		"@vitest/coverage-v8": "^5.0.5",
 		"tsx": "^4.23.15",
 		"typescript": "~7.0.2",

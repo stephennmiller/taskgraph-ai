@@ -18,6 +18,7 @@ Add PR creation with GitHub CLI integration, resumable checkpoints for interrupt
 ### 1. PR Creation Integration
 
 **PRAdapter** (`packages/tm-core/src/services/pr-adapter.ts`):
+
 ```typescript
 class PRAdapter {
   async isGHAvailable(): Promise<boolean>
@@ -43,6 +44,7 @@ interface PRResult {
 ```
 
 **PR Title Format:**
+
 ```
 Task #<id> [<tag>]: <title>
 ```
@@ -93,6 +95,7 @@ Full execution report: `.taskgraph/reports/runs/{runId}/`
 ```
 
 **Token replacement:**
+
 - `{branch}` → branch name
 - `{tag}` → active tag
 - `{subtaskCount}` → number of completed subtasks
@@ -106,11 +109,13 @@ Full execution report: `.taskgraph/reports/runs/{runId}/`
 ### 2. GitHub CLI Integration
 
 **Detection:**
+
 ```bash
 which gh
 ```
 
 If not found, show fallback instructions:
+
 ```bash
 ✓ Branch pushed: analytics/task-42-user-metrics
 ✗ gh CLI not found - cannot create PR automatically
@@ -127,6 +132,7 @@ Or visit:
 ```
 
 **Confirmation gate:**
+
 ```bash
 Ready to create PR:
   Title: Task #42 [analytics]: User metrics tracking
@@ -141,6 +147,7 @@ Unless `--no-confirm` flag is set.
 ### 3. Resumable Workflow
 
 **State Checkpoint** (`state.json`):
+
 ```json
 {
   "runId": "2025-01-15-142033",
@@ -161,6 +168,7 @@ Unless `--no-confirm` flag is set.
 ```
 
 **Resume Command:**
+
 ```bash
 $ tm autopilot --resume
 
@@ -177,6 +185,7 @@ Resume from subtask 42.2 GREEN phase? [Y/n]
 ```
 
 **Resume logic:**
+
 1. Load state from `.taskgraph/reports/runs/<runId>/state.json`
 2. Verify branch still exists and is checked out
 3. Verify no uncommitted changes (unless `--force`)
@@ -184,6 +193,7 @@ Resume from subtask 42.2 GREEN phase? [Y/n]
 5. Update state file as execution progresses
 
 **Multiple interrupted runs:**
+
 ```bash
 $ tm autopilot --resume
 
@@ -197,6 +207,7 @@ Select run to resume [1-2]:
 ### 4. Coverage Enforcement
 
 **Coverage Check Phase** (before finalization):
+
 ```typescript
 async function enforceCoverage(runId: string): Promise<void> {
   const testResults = await testRunner.runAll()
@@ -222,6 +233,7 @@ async function enforceCoverage(runId: string): Promise<void> {
 ```
 
 **Handling coverage failures:**
+
 ```bash
 ⚠️  Coverage check failed:
   Lines: 78.5% < 80%
@@ -239,6 +251,7 @@ Run paused. Fix coverage and resume with:
 ### 5. Optional Lint/Format Step
 
 **Configuration:**
+
 ```json
 {
   "autopilot": {
@@ -260,6 +273,7 @@ Run paused. Fix coverage and resume with:
 ```
 
 **Execution:**
+
 ```bash
 Finalization Steps:
 
@@ -284,6 +298,7 @@ Finalization Steps:
 ### 6. Enhanced Error Recovery
 
 **Pause Points:**
+
 - Max GREEN attempts reached (current)
 - Coverage check failed (new)
 - Lint errors (if `failOnError: true`)
@@ -291,12 +306,14 @@ Finalization Steps:
 - PR creation failed (new)
 
 **Each pause saves:**
+
 - Full state checkpoint
 - Last command output
 - Suggested next actions
 - Resume instructions
 
 **Automatic recovery attempts:**
+
 - Git push: retry up to 3 times with backoff
 - PR creation: fall back to manual instructions
 - Lint: auto-fix if enabled, otherwise pause
@@ -304,6 +321,7 @@ Finalization Steps:
 ### 7. Finalization Phase Enhancement
 
 **Updated workflow:**
+
 1. Run full test suite
 2. Check coverage thresholds → pause if failed
 3. Run lint (if enabled) → pause if failed and `failOnError: true`
@@ -316,6 +334,7 @@ Finalization Steps:
 10. Save final run report
 
 **Final output:**
+
 ```bash
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
@@ -342,6 +361,7 @@ Completed in 24 minutes
 ## CLI Updates
 
 **New flags:**
+
 - `--resume` → Resume from last checkpoint
 - `--skip-coverage` → Skip coverage checks
 - `--skip-lint` → Skip lint step
@@ -352,6 +372,7 @@ Completed in 24 minutes
 ## Configuration Updates
 
 **Add to `.taskgraph/config.json`:**
+
 ```json
 {
   "autopilot": {
@@ -433,6 +454,7 @@ Completed in 24 minutes
 ## Validation
 
 Test with:
+
 - Successful PR creation end-to-end
 - Resume from GREEN attempt failure
 - Resume from coverage failure

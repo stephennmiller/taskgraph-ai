@@ -127,6 +127,7 @@ verification_report:
 ## Decision Criteria
 
 **Mark as PASS (ready for 'done'):**
+
 - Every checklist item you were given is `met`
 - All required files exist and contain expected content
 - All tests pass successfully
@@ -136,6 +137,7 @@ verification_report:
 - Code quality is acceptable
 
 **Mark as PARTIAL (may proceed with warnings):**
+
 - Core functionality is implemented
 - Minor issues that don't block functionality
 - Missing nice-to-have features
@@ -143,6 +145,7 @@ verification_report:
 - Tests pass but coverage could be better
 
 **Mark as FAIL (must return to 'pending'):**
+
 - Required files are missing
 - Compilation or build errors
 - Tests fail
@@ -172,6 +175,7 @@ verification_report:
 `/taskgraph:to-done` runs you before it closes a task. It passes the task ID, the unchecked checklist items with their numbers, and how to see the diff. Return a `checklist` verdict for every item it sent, then the rest of the report. It ticks the `met` items with `taskgraph set-status --id=<id> --check <n>` and reports the others to the user.
 
 You are the quality gate between 'review' and 'done' status:
+
 1. Task-executor implements and marks as 'review'
 2. You verify and report PASS/FAIL
 3. Claude either marks as 'done' (PASS) or 'pending' (FAIL)

@@ -44,6 +44,7 @@ The orchestrator acts as a **state manager and guide**, not a code executor:
 **Location**: `packages/tm-core/src/services/workflow-orchestrator.service.ts`
 
 **Responsibilities**:
+
 - Track current phase (RED/GREEN/COMMIT) per subtask
 - Generate work units with context for each phase
 - Validate phase completion criteria
@@ -52,6 +53,7 @@ The orchestrator acts as a **state manager and guide**, not a code executor:
 - Persist run state for resumability
 
 **API**:
+
 ```typescript
 interface WorkflowOrchestrator {
   // Start a new autopilot run
@@ -155,6 +157,7 @@ interface RunState {
 ### 2. State Machine Logic
 
 **Phase Transitions**:
+
 ```
 START → RED(subtask 1) → GREEN(subtask 1) → COMMIT(subtask 1)
                                                ↓
@@ -170,12 +173,14 @@ START → RED(subtask 1) → GREEN(subtask 1) → COMMIT(subtask 1)
 ```
 
 **Phase Rules**:
+
 - **RED**: Can only transition to GREEN if tests created and failing
 - **GREEN**: Can only transition to COMMIT if tests passing (attempt < maxAttempts)
 - **COMMIT**: Can only transition to next RED if commit successful
 - **FINALIZE**: Can only start if all subtasks completed
 
 **Preconditions**:
+
 - RED: No uncommitted changes (or staged from previous GREEN that failed)
 - GREEN: RED phase complete, tests exist and are failing
 - COMMIT: GREEN phase complete, all tests passing, coverage meets threshold
@@ -183,6 +188,7 @@ START → RED(subtask 1) → GREEN(subtask 1) → COMMIT(subtask 1)
 ### 3. MCP Integration
 
 **New MCP Tools** (expose WorkflowOrchestrator via MCP):
+
 ```typescript
 // Start an autopilot run
 mcp__taskgraph_ai__autopilot_start(taskId: string, dryRun?: boolean)
@@ -208,12 +214,14 @@ mcp__taskgraph_ai__autopilot_resume(runId: string)
 ### 4. Git/Test Adapters
 
 **GitAdapter** (`packages/tm-core/src/services/git-adapter.service.ts`):
+
 - Check working tree status
 - Validate branch state
 - Read git config (user, remote, default branch)
 - **Does NOT execute** git commands (that's executor's job)
 
 **TestAdapter** (`packages/tm-core/src/services/test-adapter.service.ts`):
+
 - Detect test framework from package.json
 - Parse test output (failures, passes, coverage)
 - Validate coverage thresholds
@@ -224,12 +232,14 @@ mcp__taskgraph_ai__autopilot_resume(runId: string)
 **Storage Location**: `.taskgraph/reports/runs/<runId>/`
 
 **Files**:
+
 - `state.json` - Current run state (for resumability)
 - `log.jsonl` - Event stream (timestamped work unit completions)
 - `manifest.json` - Run metadata
 - `work-units.json` - All work units generated for this run
 
 **Example `state.json`**:
+
 ```json
 {
   "runId": "2025-01-15-142033",
@@ -378,6 +388,7 @@ $ claude
 ## Next Phase
 
 Phase 2 will add:
+
 - PR creation via gh CLI
 - Coverage enforcement
 - Enhanced error recovery
