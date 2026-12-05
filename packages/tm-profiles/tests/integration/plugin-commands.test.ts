@@ -101,14 +101,12 @@ describe('merged plugin commands', () => {
 	});
 
 	it.each(['loop', 'go'])(
-		'%s runs with --trust only after the user agrees',
+		'%s runs from Claude Code only in the sandbox, never with --trust',
 		(name) => {
-			expect(body(name)).toMatch(
-				/go on only once they agree\. Then add `--trust`/
+			expect(body(name)).toContain(
+				"Without `sandbox`, don't run it from here."
 			);
-			expect(body(name)).not.toMatch(
-				new RegExp(`^\\s*taskgraph ${name} .*--trust`, 'm')
-			);
+			expect(body(name)).not.toContain('--trust');
 		}
 	);
 
