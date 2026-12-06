@@ -121,6 +121,19 @@ describe('add-task', () => {
 		);
 	});
 
+	it('passes --test-strategy to tm-core with the title (#1193)', async () => {
+		await run('Run the tests', '--test-strategy', 'Open a failing PR');
+
+		expect(add).toHaveBeenCalledWith(
+			expect.objectContaining({
+				title: 'Run the tests',
+				testStrategy: 'Open a failing PR',
+				prompt: undefined
+			}),
+			expect.any(Object)
+		);
+	});
+
 	it('refuses a title argument and a different --title', async () => {
 		await expect(run('Fix login', '--title=Fix logout')).rejects.toThrow(
 			'exit 1'

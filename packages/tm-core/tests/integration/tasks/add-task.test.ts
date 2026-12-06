@@ -213,6 +213,18 @@ describe('tasks.add', () => {
 			});
 		});
 
+		it('saves a test strategy, trimmed, with no AI call (#1193)', async () => {
+			await tmCore.tasks.add({
+				title: 'Run the tests on every pull request',
+				testStrategy: ' Open a PR with a failing test; the check fails '
+			});
+
+			expect(generateObject).not.toHaveBeenCalled();
+			expect(added().testStrategy).toBe(
+				'Open a PR with a failing test; the check fails'
+			);
+		});
+
 		it('saves a title alone as given, with no AI call (#1149)', async () => {
 			await tmCore.tasks.add({ title: '  Only a title ' });
 

@@ -219,16 +219,24 @@ describe('formatFieldsSet', () => {
 		expect(plain(formatFieldsSet(task, { priority: 'high' }, 80))).toBe(
 			'✓ Set task 3 to high priority  Store sessions'
 		);
+		expect(plain(formatFieldsSet(task, { testStrategy: true }, 80))).toBe(
+			'✓ Set the test strategy of task 3  Store sessions'
+		);
 		expect(
 			plain(
 				formatFieldsSet(
 					task,
-					{ renamed: true, priority: 'low', assignee: undefined },
-					80
+					{
+						renamed: true,
+						priority: 'low',
+						testStrategy: true,
+						assignee: undefined
+					},
+					120
 				)
 			)
 		).toBe(
-			'✓ Updated task 3: renamed, low priority, unassigned  Store sessions'
+			'✓ Updated task 3: renamed, low priority, new test strategy, unassigned  Store sessions'
 		);
 	});
 });
