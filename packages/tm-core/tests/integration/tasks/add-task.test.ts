@@ -136,6 +136,39 @@ describe('tasks.add', () => {
 			expect(added().title).toBe('Task from the AI');
 		});
 
+		it('keeps the details and test strategy passed with a prompt; the AI writes the rest', async () => {
+			await tmCore.tasks.add({
+				prompt: 'Add login',
+				details: 'Use the session cookie',
+				testStrategy: ' A failing login test passes '
+			});
+
+			expect(added()).toMatchObject({
+				title: 'Task from the AI',
+				description: 'Description from the AI',
+				details: 'Use the session cookie',
+				testStrategy: 'A failing login test passes'
+			});
+		});
+
+		it('keeps a description passed with a prompt and no title', async () => {
+			await tmCore.tasks.add({ prompt: 'p', description: 'Mine' });
+
+			expect(added()).toMatchObject({
+				title: 'Task from the AI',
+				description: 'Mine'
+			});
+		});
+
+		it('uses what the AI wrote for a blank field passed with a prompt', async () => {
+			await tmCore.tasks.add({ prompt: 'p', details: '', testStrategy: '  ' });
+
+			expect(added()).toMatchObject({
+				details: 'Details from the AI',
+				testStrategy: 'Tests from the AI'
+			});
+		});
+
 		it('stores empty text, not null, when the AI leaves details out', async () => {
 			generateObject.mockResolvedValueOnce(
 				aiTask({ details: null, testStrategy: undefined }) as any
@@ -236,10 +269,14 @@ describe('tasks.add', () => {
 			});
 		});
 
-		it('still has the AI write a task given a prompt and a title but no description', async () => {
-			await tmCore.tasks.add({ title: 'Ignored', prompt: 'p' });
+		it('has the AI write the rest of a task given a prompt and a title but no description', async () => {
+			await tmCore.tasks.add({ title: 'My title', prompt: 'p' });
 
 			expect(generateObject).toHaveBeenCalledTimes(1);
+			expect(added()).toMatchObject({
+				title: 'My title',
+				description: 'Description from the AI'
+			});
 		});
 
 		it.each([{}, { title: ' ' }, { description: 'No title' }])(

@@ -99,8 +99,8 @@ export class AddTaskCommand extends Command {
 			.addOption(tagOption())
 			.addOption(projectOption())
 			.action(async (words: string[], options: AddTaskCommandOptions) => {
-				// The AI writes the title from --prompt, so these words would be
-				// dropped: a title, or the rest of a prompt typed without quotes
+				// These words may be the rest of a prompt typed without quotes;
+				// --title still goes with --prompt
 				if (words.length > 0 && options.prompt !== undefined) {
 					printError(
 						`add-task takes a title or --prompt, not both: "${terminalSafe(words.join(' '))}"`,

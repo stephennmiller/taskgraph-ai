@@ -27,7 +27,9 @@ const AddTaskSchema = z.object({
 	title: z
 		.string()
 		.optional()
-		.describe('Task title; saved as written, with no AI call'),
+		.describe(
+			'Task title; saved as written. With a prompt and no description, the AI writes the rest'
+		),
 	description: z
 		.string()
 		.optional()
@@ -35,8 +37,11 @@ const AddTaskSchema = z.object({
 	details: z
 		.string()
 		.optional()
-		.describe('Implementation details (with a title)'),
-	testStrategy: z.string().optional().describe('Test strategy (with a title)'),
+		.describe('Implementation details; saved as written'),
+	testStrategy: z
+		.string()
+		.optional()
+		.describe('Test strategy; saved as written'),
 	dependencies: z
 		.string()
 		.optional()
