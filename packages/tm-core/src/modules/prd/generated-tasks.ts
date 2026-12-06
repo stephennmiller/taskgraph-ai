@@ -118,7 +118,10 @@ export function addFileDependencies(
 	tasks.forEach((task, index) => {
 		for (const file of Array.isArray(task.files) ? task.files : []) {
 			const path = file.path.replace(/^\.\//, '');
-			if (file.action !== 'create' || creator.has(path)) continue;
+			// A path with no name in it ("./", ".") would match almost any text
+			if (file.action !== 'create' || !/\w/.test(path) || creator.has(path)) {
+				continue;
+			}
 			creator.set(path, index);
 			const base = path.slice(path.lastIndexOf('/') + 1);
 			if (base !== path && base.includes('.')) {

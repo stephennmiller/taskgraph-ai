@@ -249,4 +249,17 @@ describe('addFileDependencies (#1185)', () => {
 
 		expect(deps).toEqual([[], [], [], [3]]);
 	});
+
+	it('ignores a created path with no name in it, such as ./', () => {
+		const deps = run(
+			[
+				{ files: creates('./', '.') },
+				{ details: 'Build the API (later).' },
+				{ testStrategy: 'Run it .' }
+			],
+			[[], [], []]
+		);
+
+		expect(deps).toEqual([[], [], []]);
+	});
 });
