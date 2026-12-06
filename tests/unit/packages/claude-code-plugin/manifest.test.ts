@@ -8,7 +8,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { minimumVersion } from '@tm/core';
+import { PRIME_RULES, minimumVersion } from '@tm/core';
 
 const rootDir = path.resolve(
 	path.dirname(fileURLToPath(import.meta.url)),
@@ -57,6 +57,18 @@ describe('taskgraph-hooks plugin.json', () => {
 			marketplace.plugins.map((plugin: { name: string }) => plugin.name)
 		).toContain(hooks.name);
 	});
+});
+
+// The directory refuses instructions pulled from outside the plugin at run
+// time, so the skill carries prime's workflow rules itself
+it("the taskgraph skill states each of prime's workflow rules", () => {
+	const skill = fs.readFileSync(
+		path.join(rootDir, 'packages/claude-code-plugin/skills/taskgraph/SKILL.md'),
+		'utf8'
+	);
+	for (const rule of PRIME_RULES) {
+		expect(skill).toContain(`${rule.text}: \`${rule.command}\``);
+	}
 });
 
 // The Claude plugin directory refuses these from an unverified org
