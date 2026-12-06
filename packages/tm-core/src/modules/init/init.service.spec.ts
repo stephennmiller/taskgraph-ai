@@ -9,6 +9,7 @@ import {
 	planInit,
 	setUpMergeDriver
 } from './init.service.js';
+import { UPSTREAM_DIR } from '../migration/upstream-import.js';
 import { ALIAS_LINE } from './shell-aliases.js';
 
 const git = (cwd: string, ...args: string[]) =>
@@ -202,11 +203,11 @@ describe('initializeProject', () => {
 
 	it('keeps the --name over the imported project name', () => {
 		write(
-			'.taskmaster/config.json',
-			JSON.stringify({ global: { projectName: 'Taskmaster' } })
+			`${UPSTREAM_DIR}/config.json`,
+			JSON.stringify({ global: { projectName: 'Upstream' } })
 		);
 		write(
-			'.taskmaster/tasks/tasks.json',
+			`${UPSTREAM_DIR}/tasks/tasks.json`,
 			JSON.stringify({ master: { tasks: [] } })
 		);
 
