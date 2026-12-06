@@ -86,7 +86,7 @@ taskgraph add-task --prompt="Description" --assignee=octocat
 taskgraph add-task --prompt="Description" --ac="Users can log in" --ac="Tokens expire after 15 minutes"
 ```
 
-`--title` is the same as the argument. A title needs no description. `--details` and `--test-strategy` are saved as written with a title; with `--prompt` alone the AI writes them. MCP clients pass `details` and `testStrategy` to the `add_task` tool. `--prompt` together with `--title` and no description still has the AI write the task; a title argument together with `--prompt` is refused, so a prompt typed without quotes isn't cut short.
+`--title` is the same as the argument. A title needs no description. `--title`, `--description`, `--details` and `--test-strategy` are saved as written, also with `--prompt`: the AI writes only the fields you leave out. MCP clients pass `details` and `testStrategy` to the `add_task` tool. `--prompt` together with `--title` and no description still has the AI write the rest of the task; a title argument together with `--prompt` is refused, so a prompt typed without quotes isn't cut short.
 
 ## Expand Tasks
 

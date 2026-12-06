@@ -44,7 +44,7 @@ const DEFAULT_PRIORITY = 'medium';
 export interface AddTaskInput {
 	/** What the task is; the AI writes it. Not needed with a title */
 	prompt?: string;
-	/** Saved as given, with no AI call, unless a prompt comes without a description */
+	/** Saved as given; with no AI call unless a prompt comes without a description */
 	title?: string;
 	description?: string;
 	details?: string;
@@ -150,7 +150,7 @@ export class AddTaskService {
 	): Promise<AddTaskResult> {
 		const warn = (message: string) => hooks.onWarning?.(message);
 		// A title is saved as given (#1149). A prompt with a title and no
-		// description still has the AI write the task, as it always did
+		// description still has the AI write the rest of the task
 		const isManual = Boolean(
 			input.title?.trim() && (input.description || !input.prompt)
 		);
@@ -212,16 +212,20 @@ export class AddTaskService {
 		}
 		const explicitDependencies = explicit.dependencies;
 
+		// Fields passed in are saved as written; with a prompt the AI fills the rest
+		const given = {
+			...(input.title?.trim() && { title: input.title.trim() }),
+			...(input.description?.trim() && { description: input.description }),
+			...(input.details?.trim() && { details: input.details }),
+			...(input.testStrategy?.trim() && {
+				testStrategy: input.testStrategy.trim()
+			})
+		};
 		let taskData: AiTaskData;
 		let telemetryData: AiTelemetryData | null = null;
 		let tagInfo: AiTagInfo | null = null;
 		if (isManual) {
-			taskData = {
-				title: (input.title as string).trim(),
-				description: input.description ?? '',
-				details: input.details,
-				testStrategy: input.testStrategy?.trim()
-			};
+			taskData = { title: '', description: '', ...given };
 		} else {
 			const result = await this.generate(
 				{
@@ -235,7 +239,8 @@ export class AddTaskService {
 				aiConfig,
 				hooks
 			);
-			({ taskData, telemetryData, tagInfo } = result);
+			({ telemetryData, tagInfo } = result);
+			taskData = { ...result.taskData, ...given };
 		}
 
 		// The dependencies passed in always stay; the AI's suggestions are
