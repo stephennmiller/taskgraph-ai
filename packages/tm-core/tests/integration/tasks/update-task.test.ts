@@ -13,48 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AiService } from '../../../src/modules/ai/ai-service.js';
 import { resolveSubtaskDependency } from '../../../src/modules/dependencies/subtask-dependency.js';
 import { type TmCore, createTmCore } from '../../../src/tm-core.js';
-
-const stored = (extra = {}) => ({
-	id: '1',
-	title: 'Original Task',
-	description: 'Original description',
-	status: 'pending',
-	dependencies: [] as string[],
-	priority: 'low',
-	details: 'Stored details',
-	testStrategy: 'Stored strategy',
-	subtasks: [] as unknown[],
-	...extra
-});
-
-const fromAi = (extra = {}) => ({
-	id: 1,
-	title: 'Updated Task',
-	description: 'Updated description',
-	status: 'pending',
-	dependencies: [] as Array<string | number>,
-	priority: 'high',
-	details: 'New details',
-	testStrategy: 'New tests',
-	subtasks: [] as unknown[] | null,
-	...extra
-});
-
-const sub = (id: number, extra = {}) => ({
-	id,
-	title: `S${id}`,
-	status: 'pending',
-	dependencies: [] as Array<string | number>,
-	...extra
-});
-
-const reply = (mainResult: unknown) => ({
-	mainResult,
-	telemetryData: { totalTokens: 7 } as any,
-	tagInfo: { currentTag: 'master', availableTags: ['master'] },
-	providerName: 'claude-code',
-	modelId: 'sonnet'
-});
+import { fromAi, reply, stored, sub } from './update-task.fixture.js';
 
 describe('tasks.updateWithPrompt', () => {
 	let projectDir: string;
@@ -99,71 +58,6 @@ describe('tasks.updateWithPrompt', () => {
 		vi.restoreAllMocks();
 		await tmCore?.close();
 		fs.rmSync(projectDir, { recursive: true, force: true });
-	});
-
-	describe('tasks.updateTask', () => {
-		it('assigns without an AI call when only an assignee is given', async () => {
-			const onAssigned = vi.fn();
-
-			const result = await tmCore.tasks.updateTask(
-				{ id: '1', assignee: '@OctoCat' },
-				{ onAssigned }
-			);
-
-			expect(result.update).toBeUndefined();
-			expect(result.assigned?.assignee).toBe('octocat');
-			expect(onAssigned).toHaveBeenCalledWith(result.assigned);
-			expect(saved().assignee).toBe('octocat');
-			expect(generateObject).not.toHaveBeenCalled();
-		});
-
-		it('assigns first, then rewrites with the AI', async () => {
-			const result = await tmCore.tasks.updateTask({
-				id: '1',
-				prompt: 'Rewrite it',
-				assignee: 'octocat'
-			});
-
-			expect(result.update?.task.title).toBe('Updated Task');
-			expect(saved()).toMatchObject({
-				title: 'Updated Task',
-				assignee: 'octocat'
-			});
-		});
-
-		it('fails on a bad login before the AI call', async () => {
-			await expect(
-				tmCore.tasks.updateTask({
-					id: '1',
-					prompt: 'Rewrite it',
-					assignee: 'not a login'
-				})
-			).rejects.toThrow();
-
-			expect(generateObject).not.toHaveBeenCalled();
-		});
-
-		it('refuses a subtask ID with a prompt before assigning it', async () => {
-			write(
-				stored({ subtasks: [{ id: '1', title: 'S1', status: 'pending' }] })
-			);
-
-			await expect(
-				tmCore.tasks.updateTask({
-					id: '1.1',
-					prompt: 'Rewrite it',
-					assignee: 'octocat'
-				})
-			).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
-
-			expect(saved().subtasks[0].assignee).toBeUndefined();
-		});
-
-		it('refuses when there is nothing to update', async () => {
-			await expect(
-				tmCore.tasks.updateTask({ id: '1', prompt: '  ' })
-			).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
-		});
 	});
 
 	it('saves the rewrite with its usage, under the stored string ID', async () => {

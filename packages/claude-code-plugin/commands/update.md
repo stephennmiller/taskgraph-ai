@@ -13,6 +13,7 @@ This changes one task's content only. For other requests, say so and use the rig
 - a status ("mark 23 as done", "defer 7"): `/taskgraph:set-status <id> <status>`, or `/taskgraph:to-done <id>`, which checks the acceptance criteria first
 - dependencies: `taskgraph depend <id> <depends-on>` and `taskgraph depend <id> <depends-on> --remove`
 - a progress note, kept as written with no AI: `taskgraph note <id> -- '<text>'`
+- a new title or priority, set as given with no AI: `taskgraph update <id> --title='<title>'` or `taskgraph update <id> --priority=<low|medium|high|critical>`
 
 1. Use the ID only when it is digits and dots (`5`, or a subtask like `5.2`); otherwise ask which task. Put the changes in single quotes, with any `'` written as `'\''`:
 

@@ -11,6 +11,8 @@
  *   ✓ Added a note to task 3  Store sessions in SQLite
  *
  *   ✓ Assigned task 3 to octocat  Store sessions in SQLite
+ *   ✓ Set task 3 to high priority  Store sessions in SQLite
+ *   ✓ Updated task 3: renamed, high priority  Store sessions in SQLite
  *
  *   ✓ Updated 3 tasks
  *     2  Build the login API
@@ -77,20 +79,36 @@ export function formatTaskUpdated(
 }
 
 /**
- * Format the confirmation after `update-task --assignee` set or cleared
- * who a task is for.
+ * Format the one line `update --title/--priority/--assignee` prints once
+ * the fields are saved, naming what was set; the title shown is the new one.
  *
- * @param assignee - The login now assigned; undefined when it was cleared
+ * @param task - The task as saved
+ * @param set - What was set: `renamed` for --title, the priority saved, and
+ *   `assignee` (present only with --assignee; undefined when it was cleared)
  */
-export function formatAssigned(
+export function formatFieldsSet(
 	task: UpdatedTaskRef,
-	assignee: string | undefined,
+	set: { renamed?: boolean; priority?: string; assignee?: string },
 	width = terminalWidth()
 ): string {
 	task = sanitizeForTerminal(task);
-	const lead = assignee
-		? `Assigned task ${task.id} to ${sanitizeForTerminal(assignee)}`
-		: `Unassigned task ${task.id}`;
+	const name = `task ${task.id}`;
+	const assignee = set.assignee && sanitizeForTerminal(set.assignee);
+	const { priority } = set; // one of TASK_PRIORITIES, checked before saving
+	const changes = [
+		set.renamed && 'renamed',
+		priority && `${priority} priority`,
+		'assignee' in set && (assignee ? `assigned to ${assignee}` : 'unassigned')
+	].filter((change): change is string => Boolean(change));
+	let lead = `Updated ${name}: ${changes.join(', ')}`;
+	if (changes.length === 1) {
+		if (set.renamed) lead = `Renamed ${name}`;
+		else if (priority) lead = `Set ${name} to ${priority} priority`;
+		else
+			lead = assignee
+				? `Assigned ${name} to ${assignee}`
+				: `Unassigned ${name}`;
+	}
 	return resultLine(lead, task.title, width);
 }
 

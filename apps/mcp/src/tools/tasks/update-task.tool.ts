@@ -46,6 +46,14 @@ const UpdateTaskSchema = z.object({
 		.describe(
 			'Append timestamped information to task details instead of full update'
 		),
+	title: z
+		.string()
+		.optional()
+		.describe('New title, saved as given. Needs no prompt'),
+	priority: z
+		.string()
+		.optional()
+		.describe('New priority: low, medium, high or critical. Needs no prompt'),
 	assignee: z
 		.string()
 		.optional()
@@ -131,10 +139,12 @@ export function registerUpdateTaskTool(server: FastMCP) {
 					context,
 					'Error updating task',
 					async () => {
-						const { assigned, update: result } = await tmCore.tasks.updateTask(
+						const { edited, update: result } = await tmCore.tasks.updateTask(
 							{
 								id: taskId,
 								prompt: args.prompt,
+								title: args.title,
+								priority: args.priority,
 								assignee: args.assignee,
 								research: args.research === true,
 								append: args.append === true,
@@ -149,11 +159,11 @@ export function registerUpdateTaskTool(server: FastMCP) {
 							return {
 								tag,
 								data: {
-									message: assigned?.assignee
-										? `Assigned task ${taskId} to ${assigned.assignee}`
-										: `Unassigned task ${taskId}`,
+									message: `Updated task ${taskId} without the AI`,
 									taskId,
-									assignee: assigned?.assignee ?? null,
+									title: edited?.title,
+									priority: edited?.priority,
+									assignee: edited?.assignee ?? null,
 									updated: true
 								}
 							};
