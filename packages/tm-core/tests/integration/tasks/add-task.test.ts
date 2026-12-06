@@ -161,9 +161,15 @@ describe('tasks.add', () => {
 		});
 
 		it('uses what the AI wrote for a blank field passed with a prompt', async () => {
-			await tmCore.tasks.add({ prompt: 'p', details: '', testStrategy: '  ' });
+			await tmCore.tasks.add({
+				prompt: 'p',
+				description: ' ',
+				details: '\n',
+				testStrategy: '  '
+			});
 
 			expect(added()).toMatchObject({
+				description: 'Description from the AI',
 				details: 'Details from the AI',
 				testStrategy: 'Tests from the AI'
 			});

@@ -215,8 +215,8 @@ export class AddTaskService {
 		// Fields passed in are saved as written; with a prompt the AI fills the rest
 		const given = {
 			...(input.title?.trim() && { title: input.title.trim() }),
-			...(input.description && { description: input.description }),
-			...(input.details && { details: input.details }),
+			...(input.description?.trim() && { description: input.description }),
+			...(input.details?.trim() && { details: input.details }),
 			...(input.testStrategy?.trim() && {
 				testStrategy: input.testStrategy.trim()
 			})
