@@ -200,6 +200,28 @@ describe('initializeProject', () => {
 		expect(config.global.projectName).toBe('tidemark');
 	});
 
+	it('keeps the --name over the imported project name', () => {
+		write(
+			'.taskmaster/config.json',
+			JSON.stringify({ global: { projectName: 'Taskmaster' } })
+		);
+		write(
+			'.taskmaster/tasks/tasks.json',
+			JSON.stringify({ master: { tasks: [] } })
+		);
+
+		initializeProject({
+			projectRoot: projectDir,
+			claudeCode: false,
+			initGit: false,
+			projectName: 'tidemark',
+			importUpstream: true
+		});
+
+		const config = JSON.parse(read('.taskgraph/config.json'));
+		expect(config.global.projectName).toBe('tidemark');
+	});
+
 	it('keeps the default name and warns on a name with a line break', () => {
 		const result = initializeProject({
 			projectRoot: projectDir,

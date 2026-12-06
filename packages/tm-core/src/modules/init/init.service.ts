@@ -341,13 +341,6 @@ export function initializeProject(
 		setUpClaudeCode(targetDir, { mcp: options.mcp === true }, report);
 	}
 
-	if (options.projectName !== undefined) {
-		const result = setProjectName(targetDir, options.projectName);
-		if (!result.success) {
-			report('warn', `Failed to set project name: ${result.error.message}`);
-		}
-	}
-
 	if (options.responseLanguage) {
 		try {
 			const result = setResponseLanguage(targetDir, options.responseLanguage);
@@ -363,6 +356,14 @@ export function initializeProject(
 	const imported = options.importUpstream
 		? importUpstreamProject(targetDir)
 		: undefined;
+
+	// After the import, which would replace it with the upstream project's name
+	if (options.projectName !== undefined) {
+		const result = setProjectName(targetDir, options.projectName);
+		if (!result.success) {
+			report('warn', `Failed to set project name: ${result.error.message}`);
+		}
+	}
 
 	if (options.aliases) {
 		const failed = addShellAliases();
