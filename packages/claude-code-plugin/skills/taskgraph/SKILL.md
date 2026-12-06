@@ -7,7 +7,15 @@ description: Track and plan work with TaskGraph in a project that has a .taskgra
 
 This project tracks its work in TaskGraph. Check that `.taskgraph/` exists in the project root; if it doesn't, this skill doesn't apply.
 
-Start with `taskgraph prime`. It prints the task in progress with its done-when criteria, the next ready tasks, and the workflow rules. Follow those rules; they are the single source for how to work a task.
+Start with `taskgraph prime`. It prints the task in progress with its done-when criteria and the next ready tasks.
+
+While working a task:
+
+1. Claim a task before you start it: `taskgraph set-status --id=<id> --status=in-progress`.
+2. Log what you did and decided as you go: `taskgraph note <id> '<what you did or decided>'`.
+3. File work you find as a new task instead of doing it now: `taskgraph add-task --title='<title>' -d '<what>' --discovered-from=<id>`.
+4. Run the tests, check off each criterion that holds, then close it: `taskgraph set-status --id=<id> --check=<n> --status=done`.
+5. Commit with the task ID in the message: `git commit -m '<type>: <change> [task <id>]'`.
 
 For what the user asked:
 

@@ -3,7 +3,9 @@
  * What an agent needs at the start of a session, or after its context is
  * compacted: the task in progress and how to tell it's done, the next few
  * ready tasks, and the workflow rules. This is the single source of those
- * rules; the agent guide init writes only points here.
+ * rules; the agent guide init writes only points here. The plugin's taskgraph
+ * skill repeats them, because the plugin directory refuses instructions
+ * pulled in at run time (manifest.test.ts keeps the two equal).
  */
 
 import { isTaskComplete } from '../../../common/constants/index.js';
