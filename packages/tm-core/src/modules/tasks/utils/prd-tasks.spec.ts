@@ -107,6 +107,16 @@ describe('prepareGeneratedTasks', () => {
 		});
 	});
 
+	it("adds the task that creates a file another task's tests use, as inferred (#1185)", () => {
+		const tasks = prepare([
+			raw(1, { files: [{ path: 'src/rules/headings.ts', action: 'create' }] }),
+			raw(2, { testStrategy: 'Not reported by src/rules/headings.ts' })
+		]);
+
+		expect(tasks[1].dependencies).toEqual([1]);
+		expect(tasks[1].metadata.dependencySources).toEqual({ 1: 'inferred' });
+	});
+
 	it('keeps a dependency on an existing task when the model numbered from the prompt', () => {
 		const [task] = prepare([raw(5, { dependencies: [2] })], {
 			startId: 5,
