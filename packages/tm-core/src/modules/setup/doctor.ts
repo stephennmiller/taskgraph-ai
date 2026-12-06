@@ -388,9 +388,17 @@ function checkMergeDriver(root: string, fix: boolean): DoctorCheck {
 	if (missing.length === 0) return { name: 'merge-driver', status: 'pass' };
 	if (fix) {
 		try {
-			setUpMergeDriver(root);
+			const { attributes } = setUpMergeDriver(root);
 			if (missingMergeDrivers(root)?.length === 0) {
-				return { name: 'merge-driver', status: 'pass', fixed: true };
+				return {
+					name: 'merge-driver',
+					status: 'pass',
+					fixed: true,
+					// The committed file changed too, so say so (#1192 review)
+					...((attributes === 'created' || attributes === 'updated') && {
+						detail: `${attributes} .gitattributes`
+					})
+				};
 			}
 		} catch (error) {
 			return {

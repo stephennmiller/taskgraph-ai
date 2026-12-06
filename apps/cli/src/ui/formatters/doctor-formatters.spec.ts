@@ -307,6 +307,16 @@ describe('formatDoctorReport', () => {
 			expect(
 				format([{ name: 'merge-driver', status: 'pass', fixed: true }])
 			).toBe('✓ Merge driver  set up now');
+			expect(
+				format([
+					{
+						name: 'merge-driver',
+						status: 'pass',
+						fixed: true,
+						detail: 'updated .gitattributes'
+					}
+				])
+			).toBe('✓ Merge driver  set up now, updated .gitattributes');
 			expect(format([{ name: 'merge-driver', status: 'skip' }])).toBe('');
 		});
 

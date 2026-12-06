@@ -166,7 +166,9 @@ function row(
 						? shownPath(detail, options.cwd)
 						: check.name === 'merge-driver'
 							? check.fixed
-								? 'set up now'
+								? detail
+									? `set up now, ${detail}`
+									: 'set up now'
 								: 'set up'
 							: check.bundled
 								? `${detail || 'installed'}, bundled with taskgraph`

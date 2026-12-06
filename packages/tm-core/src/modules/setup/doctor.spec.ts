@@ -361,6 +361,16 @@ describe('runDoctor', () => {
 			});
 		});
 
+		it('says when fix also changed .gitattributes', async () => {
+			const root = gitProject(['.taskgraph/tasks/*.json merge=taskgraph']);
+
+			expect(await mergeDriver(root, true)).toMatchObject({
+				status: 'pass',
+				fixed: true,
+				detail: 'updated .gitattributes'
+			});
+		});
+
 		it('flags a clone set up before archive.json had a driver', async () => {
 			const root = gitProject(MERGE_DRIVER_ATTRIBUTES);
 			git(root, 'config', 'merge.taskgraph.driver', 'taskgraph merge-driver');
