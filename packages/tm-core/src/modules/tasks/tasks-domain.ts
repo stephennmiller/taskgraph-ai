@@ -74,6 +74,19 @@ interface FieldEditInput {
 	testStrategy?: string;
 }
 
+/** `text` trimmed; throws INVALID_INPUT when nothing is left */
+function nonEmpty(text: string, field: string, hint: string): string {
+	const value = text.trim();
+	if (!value) {
+		throw errorWithHint(
+			ERROR_CODES.INVALID_INPUT,
+			`A task's ${field} can't be empty`,
+			hint
+		);
+	}
+	return value;
+}
+
 /**
  * The fields updateTask sets without the AI, checked as they will be
  * saved, or null when none is given. Throws INVALID_INPUT for an empty
@@ -88,24 +101,14 @@ function fieldEdits({
 }: FieldEditInput): TaskFieldUpdates | null {
 	const fields: TaskFieldUpdates = {};
 	if (title !== undefined) {
-		fields.title = title.trim();
-		if (!fields.title) {
-			throw errorWithHint(
-				ERROR_CODES.INVALID_INPUT,
-				"A task's title can't be empty",
-				'Give the new title as text'
-			);
-		}
+		fields.title = nonEmpty(title, 'title', 'Give the new title as text');
 	}
 	if (testStrategy !== undefined) {
-		fields.testStrategy = testStrategy.trim();
-		if (!fields.testStrategy) {
-			throw errorWithHint(
-				ERROR_CODES.INVALID_INPUT,
-				"A task's test strategy can't be empty",
-				'Say how to check the task is done'
-			);
-		}
+		fields.testStrategy = nonEmpty(
+			testStrategy,
+			'test strategy',
+			'Say how to check the task is done'
+		);
 	}
 	if (priority !== undefined) {
 		const value = priority.trim().toLowerCase();
@@ -366,9 +369,9 @@ export class TasksDomain {
 	 * What `update <id>` and the MCP `update_task` tool run: set `title`,
 	 * `priority`, `testStrategy` and `assignee` ('' clears it) as given,
 	 * then rewrite the task with the AI or merge `metadata`
-	 * (`updateWithPrompt`), which starts from the values just saved. The fields are checked and saved first, so
-	 * a bad value fails before the AI call is paid for. Throws
-	 * VALIDATION_ERROR when there is nothing to do. A subtask ID (`3.2`)
+	 * (`updateWithPrompt`), which starts from the values just saved. The
+	 * fields are checked and saved first, so a bad value fails before the AI
+	 * call is paid for. Throws VALIDATION_ERROR when there is nothing to do. A subtask ID (`3.2`)
 	 * works only without a prompt or metadata.
 	 * @returns `edited` when a field was set; `update` unless only edited
 	 */
