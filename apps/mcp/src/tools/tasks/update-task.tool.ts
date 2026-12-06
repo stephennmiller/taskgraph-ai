@@ -158,14 +158,15 @@ export function registerUpdateTaskTool(server: FastMCP) {
 						if (!result) {
 							return {
 								tag,
-								data: {
+								note: TASK_DATA_NOTE,
+								data: neutralizeTaskData({
 									message: `Updated task ${taskId} without the AI`,
 									taskId,
 									title: edited?.title,
 									priority: edited?.priority,
 									assignee: edited?.assignee ?? null,
 									updated: true
-								}
+								})
 							};
 						}
 						if (args.append && args.prompt && result.appended === '') {
