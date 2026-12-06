@@ -292,6 +292,34 @@ describe('formatDoctorReport', () => {
 			);
 		});
 
+		it('gives both fixes for a missing merge driver, and says when --fix set it up (#1192)', () => {
+			expect(
+				format([
+					{ name: 'merge-driver', status: 'fail', problem: 'not-set-up' }
+				])
+			).toBe(
+				[
+					'✗ Merge driver  not set up in this clone',
+					'  Without it, Git merges .taskgraph/tasks files line by line',
+					'  Run taskgraph init --merge-driver, or taskgraph doctor --fix'
+				].join('\n')
+			);
+			expect(
+				format([{ name: 'merge-driver', status: 'pass', fixed: true }])
+			).toBe('✓ Merge driver  set up now');
+			expect(
+				format([
+					{
+						name: 'merge-driver',
+						status: 'pass',
+						fixed: true,
+						detail: 'updated .gitattributes'
+					}
+				])
+			).toBe('✓ Merge driver  set up now, updated .gitattributes');
+			expect(format([{ name: 'merge-driver', status: 'skip' }])).toBe('');
+		});
+
 		it('says why --fix repaired nothing', () => {
 			const output = format([
 				{
