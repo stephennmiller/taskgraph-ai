@@ -14,7 +14,7 @@ import { projectOption, tagOption } from '../utils/shared-options.js';
 import type { Ora } from 'ora';
 import { fit, terminalSafe } from '../ui/formatters/markdown-formatters.js';
 import {
-	formatAssigned,
+	formatFieldsSet,
 	formatNotesAdded,
 	formatNothingToUpdate,
 	formatTasksUpdated,
@@ -48,6 +48,8 @@ interface CommonOptions {
 interface UpdateTaskCommandOptions extends CommonOptions {
 	id?: string;
 	append?: boolean;
+	title?: string;
+	priority?: string;
 	assignee?: string;
 }
 
@@ -157,7 +159,10 @@ function idAndPrompt(
 	};
 }
 
-/** Rewrite one task with the AI, add notes with --append, or --assignee */
+/**
+ * Rewrite one task with the AI, add notes with --append, or set --title,
+ * --priority and --assignee without it (before the AI call, when there is one)
+ */
 async function updateOne(
 	command: string,
 	id: string | undefined,
@@ -171,8 +176,10 @@ async function updateOne(
 		);
 		process.exit(1);
 	}
-	const { assignee } = options;
-	if (!prompt && assignee === undefined) {
+	const { title, priority, assignee } = options;
+	const setsField =
+		title !== undefined || priority !== undefined || assignee !== undefined;
+	if (!prompt && !setsField) {
 		printError(
 			'Missing prompt',
 			`Try \`taskgraph ${command} ${terminalSafe(id)} --prompt="what changed"\``
@@ -185,6 +192,8 @@ async function updateOne(
 			{
 				id,
 				prompt,
+				title,
+				priority,
 				assignee,
 				research: options.research,
 				append: options.append,
@@ -193,9 +202,16 @@ async function updateOne(
 			},
 			{
 				...hooks,
-				onAssigned: (assigned) =>
+				onEdited: (edited) =>
 					console.log(
-						formatAssigned({ id, title: assigned.title }, assigned.assignee)
+						formatFieldsSet(
+							{ id, title: edited.title },
+							{
+								renamed: title !== undefined,
+								priority: priority !== undefined ? edited.priority : undefined,
+								...(assignee !== undefined && { assignee: edited.assignee })
+							}
+						)
 					),
 				onAiCall: ([task]) =>
 					hooks.startSpinner(
@@ -244,6 +260,11 @@ export class UpdateTaskCommand extends Command {
 			.option(
 				'--append',
 				'Append timestamped notes to its details instead of rewriting it'
+			)
+			.option('--title <text>', 'Set its title; no prompt needed')
+			.option(
+				'--priority <level>',
+				'Set its priority: low, medium, high or critical; no prompt needed'
 			)
 			.option(
 				'--assignee <login>',
@@ -301,6 +322,11 @@ export class UpdateCommand extends Command {
 				'--append',
 				'One task: append timestamped notes to its details instead of rewriting it'
 			)
+			.option('--title <text>', 'One task: set its title; no prompt needed')
+			.option(
+				'--priority <level>',
+				'One task: set its priority (low, medium, high, critical); no prompt needed'
+			)
 			.option(
 				'--assignee <login>',
 				"One task: GitHub login of who it is for ('' clears it); no prompt needed"
@@ -313,6 +339,8 @@ export class UpdateCommand extends Command {
 Examples:
   $ taskgraph update 3 --prompt='what changed'
   $ taskgraph update --id=3 --prompt='what changed'
+  $ taskgraph update 3 --title='Check that heading levels are in order'
+  $ taskgraph update 3 --priority=high
 `
 			)
 			.action(
@@ -345,10 +373,13 @@ Examples:
 
 	private async executeCommand(options: UpdateCommandOptions): Promise<void> {
 		const from = options.from ?? '1';
-		if (options.append || options.assignee !== undefined) {
+		const oneTask = (['append', 'title', 'priority', 'assignee'] as const).find(
+			(name) => options[name] !== undefined
+		);
+		if (oneTask) {
 			printError(
-				`${options.append ? '--append' : '--assignee'} works on one task`,
-				`Try \`taskgraph update ${terminalSafe(from)} ${options.append ? '--append ' : ''}--prompt="what changed"\``
+				`--${oneTask} works on one task`,
+				`Try \`taskgraph update ${terminalSafe(from)} ${oneTask === 'append' ? '--append ' : ''}--prompt="what changed"\``
 			);
 			process.exit(1);
 		}

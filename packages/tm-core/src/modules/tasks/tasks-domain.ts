@@ -27,8 +27,16 @@ import type {
 import fs from 'node:fs';
 import path from 'node:path';
 import { TASKGRAPH_TASKS_FILE } from '../../common/constants/paths.js';
-import type { Subtask, Task, TaskStatus } from '../../common/types/index.js';
-import { statusesWhere } from '../../common/constants/index.js';
+import type {
+	Subtask,
+	Task,
+	TaskPriority,
+	TaskStatus
+} from '../../common/types/index.js';
+import {
+	statusesWhere,
+	TASK_PRIORITIES
+} from '../../common/constants/index.js';
 import {
 	type ReadmeExportOptions,
 	writeReadmeExport
@@ -36,8 +44,10 @@ import {
 import { parseStatusFilter } from './utils/task-filters.js';
 import {
 	ERROR_CODES,
+	errorWithHint,
 	TaskGraphError
 } from '../../common/errors/taskgraph-error.js';
+import { normalizeAssignee } from './utils/assignee.js';
 import { parseNoteSince } from './utils/notes.js';
 import {
 	findUnnotedInProgress,
@@ -55,6 +65,44 @@ import type {
 } from '../../common/interfaces/storage.interface.js';
 
 const PICKABLE_STATUSES = statusesWhere('pickable');
+
+/**
+ * The fields updateTask sets without the AI, checked as they will be
+ * saved, or null when none is given. Throws INVALID_INPUT for an empty
+ * title, a priority not in TASK_PRIORITIES or a value that isn't a login.
+ */
+function fieldEdits(
+	title: string | undefined,
+	priority: string | undefined,
+	assignee: string | undefined
+): TaskFieldUpdates | null {
+	const fields: TaskFieldUpdates = {};
+	if (title !== undefined) {
+		fields.title = title.trim();
+		if (!fields.title) {
+			throw errorWithHint(
+				ERROR_CODES.INVALID_INPUT,
+				"A task's title can't be empty",
+				'Give the new title as text'
+			);
+		}
+	}
+	if (priority !== undefined) {
+		const value = priority.trim().toLowerCase();
+		if (!TASK_PRIORITIES.includes(value as TaskPriority)) {
+			throw errorWithHint(
+				ERROR_CODES.INVALID_INPUT,
+				`"${priority}" isn't a priority`,
+				`Use one of: ${TASK_PRIORITIES.join(', ')}`
+			);
+		}
+		fields.priority = value as TaskPriority;
+	}
+	if (assignee !== undefined) {
+		fields.assignee = normalizeAssignee(assignee) ?? undefined;
+	}
+	return Object.keys(fields).length > 0 ? fields : null;
+}
 
 /**
  * Tasks Domain - Unified API for all task operations
@@ -295,31 +343,37 @@ export class TasksDomain {
 		this.ai.updateWithPrompt(...a);
 
 	/**
-	 * What `update <id>` and the MCP `update_task` tool run: assign the task
-	 * (`assignee`, '' clears it), then rewrite it with the AI or merge
-	 * `metadata` (`updateWithPrompt`). The assignment comes first, so a bad
-	 * login fails before the AI call is paid for. Throws VALIDATION_ERROR
-	 * when there is nothing to do. A subtask ID (`3.2`) works only with an
-	 * assignee alone.
-	 * @returns `assigned` when assigned; `update` unless only assigned
+	 * What `update <id>` and the MCP `update_task` tool run: set `title`,
+	 * `priority` and `assignee` ('' clears it) as given, then rewrite the
+	 * task with the AI or merge `metadata` (`updateWithPrompt`), which starts
+	 * from the values just saved. The fields are checked and saved first, so
+	 * a bad value fails before the AI call is paid for. Throws
+	 * VALIDATION_ERROR when there is nothing to do. A subtask ID (`3.2`)
+	 * works only without a prompt or metadata.
+	 * @returns `edited` when a field was set; `update` unless only edited
 	 */
 	async updateTask(
-		input: UpdateTaskInput & { assignee?: string },
-		hooks: UpdateHooks & { onAssigned?: (item: Task | Subtask) => void } = {}
-	): Promise<{ assigned?: Task | Subtask; update?: UpdateTaskResult }> {
-		const { assignee, ...rest } = input;
+		input: UpdateTaskInput & {
+			title?: string;
+			priority?: string;
+			assignee?: string;
+		},
+		hooks: UpdateHooks & { onEdited?: (item: Task | Subtask) => void } = {}
+	): Promise<{ edited?: Task | Subtask; update?: UpdateTaskResult }> {
+		const { title, priority, assignee, ...rest } = input;
+		const fields = fieldEdits(title, priority, assignee);
 		const hasPrompt = Boolean(rest.prompt?.trim());
-		if (!hasPrompt && !rest.metadata && assignee === undefined) {
+		if (!hasPrompt && !rest.metadata && !fields) {
 			throw Object.assign(
 				new TaskGraphError(
-					'Nothing to update: give a prompt, metadata or an assignee',
+					'Nothing to update: give a prompt, metadata, a title, a priority or an assignee',
 					ERROR_CODES.VALIDATION_ERROR
 				),
-				{ hint: 'Say what changed, or who the task is for' }
+				{ hint: 'Say what changed, or set a field directly' }
 			);
 		}
 		const rewrites = hasPrompt || Boolean(rest.metadata);
-		// updateWithPrompt takes only top-level IDs: refuse before assigning
+		// updateWithPrompt takes only top-level IDs: refuse before editing
 		if (rewrites && String(rest.id).includes('.')) {
 			throw Object.assign(
 				new TaskGraphError(
@@ -329,13 +383,13 @@ export class TasksDomain {
 				{ hint: 'Update subtasks with `taskgraph update-subtask`' }
 			);
 		}
-		let assigned: Task | Subtask | undefined;
-		if (assignee !== undefined) {
-			assigned = await this.assign(rest.id, assignee, rest.tag);
-			hooks.onAssigned?.(assigned);
+		let edited: Task | Subtask | undefined;
+		if (fields) {
+			edited = await this.modifyTask(rest.id, () => fields, rest.tag);
+			hooks.onEdited?.(edited);
 		}
-		if (!rewrites) return { assigned };
-		return { assigned, update: await this.updateWithPrompt(rest, hooks) };
+		if (!rewrites) return { edited };
+		return { edited, update: await this.updateWithPrompt(rest, hooks) };
 	}
 	updateFrom: TaskAiCommands['updateFrom'] = (...a) => this.ai.updateFrom(...a);
 	parsePrd: TaskAiCommands['parsePrd'] = (...a) => this.ai.parsePrd(...a);
