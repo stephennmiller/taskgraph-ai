@@ -98,6 +98,26 @@ describe('renderIssue', () => {
 		expect(withDetails.body).toContain('Use bcrypt');
 		expect(withDetails.body).toContain('Unit tests');
 	});
+
+	// #1188
+	it('lists acceptance criteria as a task list, details or not', () => {
+		const issue = renderIssue(
+			makeTask({
+				acceptanceCriteria: [
+					{ text: 'Long prose lines are reported', checked: true },
+					'A URL alone is not reported'
+				]
+			}),
+			{ tag: 'master' }
+		);
+
+		expect(issue.body).toContain(
+			'### Acceptance criteria\n- [x] Long prose lines are reported\n- [ ] A URL alone is not reported'
+		);
+		expect(renderIssue(makeTask(), { tag: 'master' }).body).not.toContain(
+			'Acceptance criteria'
+		);
+	});
 });
 
 describe('marker', () => {

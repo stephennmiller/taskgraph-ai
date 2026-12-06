@@ -273,7 +273,9 @@ side with its references.
 ## 12. GitHub link
 
 `github/`. A task's `metadata.github` holds the issue number,
-`lastPushedStatus`, `bodyHash`, assignee and an `imported` flag.
+`lastPushedStatus`, `bodyHash`, assignee, an `includeDetails` flag (the
+next push without the option keeps the body's format, #1181) and an
+`imported` flag.
 
 Pull (`pull-planner.ts`) is a three-way merge against `lastPushedStatus`:
 

@@ -95,7 +95,7 @@ export function planSync(input: PlanInput): PushPlan {
 			}
 			const rendered = renderIssue(task, {
 				tag,
-				includeDetails: input.includeDetails,
+				includeDetails: input.includeDetails ?? link.includeDetails,
 				issueNumbers: numbers.get(tag)
 			});
 			if (hashIssue(rendered) !== link.bodyHash) {

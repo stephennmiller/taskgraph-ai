@@ -23,7 +23,12 @@ import type {
 	RenderedIssue,
 	SyncTask
 } from '../types.js';
-import { BASE_LABEL, hashIssue, renderIssue } from './issue-renderer.js';
+import {
+	BASE_LABEL,
+	hashIssue,
+	isTaskgraphLabel,
+	renderIssue
+} from './issue-renderer.js';
 import { statusFromIssue } from './issue-status.js';
 import { getLink } from './sync-planner.js';
 
@@ -33,6 +38,9 @@ type TaskWriter = Pick<TasksDomain, 'modifyTask'>;
 export interface ExecutorDeps {
 	client: GitHubClient;
 	tasks: TaskWriter;
+	/** Issues as listed for the plan; an update keeps their other labels */
+	remote: RemoteIssue[];
+	/** Left out, each issue keeps the choice of its last push */
 	includeDetails?: boolean;
 	delayMs?: number;
 	sleep?: (ms: number) => Promise<void>;
@@ -89,12 +97,21 @@ export async function executePush(
 		if (link) setNumber(tag, String(task.id), link.issueNumber);
 	}
 
+	const detailsFor = (task: SyncTask['task']) =>
+		deps.includeDetails ?? getLink(task, repo)?.includeDetails;
 	const render = ({ tag, task }: SyncTask) =>
 		renderIssue(task, {
 			tag,
-			includeDetails: deps.includeDetails,
+			includeDetails: detailsFor(task),
 			issueNumbers: numbers.get(tag)
 		});
+
+	// The issue's labels as GitHub holds them; push owns only the taskgraph ones
+	const labelsOn = new Map(deps.remote.map((i) => [i.number, i.labels]));
+	const withOthers = (own: string[], current: string[]) => [
+		...own,
+		...current.filter((l) => !isTaskgraphLabel(l))
+	];
 
 	/**
 	 * `status` and `assignee` are what GitHub now holds, as far as the push
@@ -116,7 +133,8 @@ export async function executePush(
 			syncedAt: now().toISOString(),
 			lastPushedStatus: status,
 			bodyHash,
-			...(assignee && { assignee })
+			...(assignee && { assignee }),
+			...(detailsFor(task) && { includeDetails: true })
 		};
 		// Read metadata under the lock: a claim made during the push stays
 		const saved = await deps.tasks.modifyTask(
@@ -218,6 +236,7 @@ export async function executePush(
 			{ assignee, repo, taskId: step.taskId }
 		);
 		setNumber(step.tag, step.taskId, issue.number);
+		labelsOn.set(issue.number, issue.labels);
 		await saveLink(
 			target,
 			issue.number,
@@ -242,14 +261,22 @@ export async function executePush(
 		if (hash === link.bodyHash && !reassign) continue;
 		let base = link.assignee;
 		if (hash !== link.bodyHash) {
+			const current = labelsOn.get(link.issueNumber);
 			await pace();
-			await client.updateIssue(link.issueNumber, {
+			const issue = await client.updateIssue(link.issueNumber, {
 				title: rendered.title,
 				body: rendered.body,
-				labels: rendered.labels,
+				...(current && { labels: withOthers(rendered.labels, current) }),
 				state: rendered.state,
 				stateReason: rendered.stateReason
 			});
+			// Not listed (its taskgraph label was removed): the update returned its labels
+			if (!current) {
+				await pace();
+				await client.updateIssue(link.issueNumber, {
+					labels: withOthers(rendered.labels, issue.labels)
+				});
+			}
 		}
 		if (reassign) {
 			base = await reassignIssue(link.issueNumber, link.assignee, assignee, {
