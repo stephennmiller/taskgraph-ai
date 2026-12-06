@@ -189,6 +189,34 @@ describe('initializeProject', () => {
 		expect(exists('.gitattributes')).toBe(false);
 	});
 
+	it('saves the project name to config.json (#1183)', () => {
+		initializeProject({
+			projectRoot: projectDir,
+			claudeCode: false,
+			projectName: ' tidemark '
+		});
+
+		const config = JSON.parse(read('.taskgraph/config.json'));
+		expect(config.global.projectName).toBe('tidemark');
+	});
+
+	it('keeps the default name and warns on a name with a line break', () => {
+		const result = initializeProject({
+			projectRoot: projectDir,
+			claudeCode: false,
+			projectName: 'tide\nmark'
+		});
+
+		const config = JSON.parse(read('.taskgraph/config.json'));
+		expect(config.global.projectName).toBe('TaskGraph');
+		expect(result.problems).toEqual([
+			expect.objectContaining({
+				level: 'warn',
+				message: expect.stringContaining('Failed to set project name')
+			})
+		]);
+	});
+
 	it('skips git init with initGit: false and Claude Code with claudeCode: false', () => {
 		const result = initializeProject({
 			projectRoot: projectDir,

@@ -292,6 +292,24 @@ export function setResponseLanguage(
 	};
 }
 
+/** Set global.projectName, the heading of README exports and complexity reports */
+export function setProjectName(
+	projectRoot: string,
+	name: string
+): SettingResult<never> | { success: true } {
+	const projectName = name.trim();
+	// Control characters would break the README heading and the terminal
+	if (!projectName || /\p{Cc}/u.test(projectName)) {
+		return failure(
+			'INVALID_PROJECT_NAME',
+			'Invalid project name: use a name of one line'
+		);
+	}
+	return updateProjectConfig(projectRoot, (config) => {
+		config.global = { ...config.global, projectName };
+	});
+}
+
 /**
  * Change the project's config (config.json with config.local.json over it)
  * and save it through writeSplitConfig, which keeps per-machine settings in

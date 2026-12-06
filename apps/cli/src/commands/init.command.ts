@@ -234,6 +234,7 @@ export class InitCommand extends Command {
 		const result = initializeProject({
 			projectRoot,
 			...answers,
+			projectName: options.name,
 			mcp: options.mcp === true,
 			importUpstream,
 			onProblem: printInitProblem

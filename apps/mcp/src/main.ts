@@ -10,6 +10,25 @@ process.env.TASKGRAPH_MCP = 'true';
 // On Windows, cmd.exe and libuv otherwise run a git.exe or claude.cmd sitting in the project directory before the one on PATH
 process.env.NoDefaultCurrentDirectoryInExePath = '1';
 
+// MCP clients pass no arguments, so these flags mean a person typed them (#1184)
+const flag = process.argv[2];
+if (flag === '--version' || flag === '-v') {
+	process.stdout.write(`${process.env.TM_PUBLIC_VERSION || 'unknown'}\n`);
+	process.exit(0);
+}
+if (flag === '--help' || flag === '-h') {
+	process.stdout.write(
+		[
+			'Usage: taskgraph-mcp [--version | --help]',
+			'',
+			'The TaskGraph MCP server. With no options it waits for an MCP client on stdin.',
+			'For the CLI, run taskgraph (npx -p taskgraph-ai taskgraph).',
+			''
+		].join('\n')
+	);
+	process.exit(0);
+}
+
 // `npx taskgraph-ai` runs this server, not the CLI. MCP clients never give it
 // a terminal, so one means a person typed it: say what it is, on stderr
 if (process.stdin.isTTY) {
