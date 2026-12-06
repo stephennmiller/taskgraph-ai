@@ -19,6 +19,8 @@ export interface GitHubLink {
 	 * Absent when nobody was assigned, or on links saved by older versions
 	 */
 	assignee?: string;
+	/** The body was pushed with Details and Test strategy; later pushes keep them */
+	includeDetails?: boolean;
 	/**
 	 * The issue was written by hand and imported; push never changes it, and
 	 * pull reads only whether it is open or closed
@@ -108,6 +110,10 @@ export interface PushOptions {
 	 * separated string; defaults to every task in scope
 	 */
 	taskIds?: string[] | string;
+	/**
+	 * Write Details and Test strategy into issue bodies. Left out, each issue
+	 * keeps the choice of its last push (#1181)
+	 */
 	includeDetails?: boolean;
 	closeOrphans?: boolean;
 	dryRun?: boolean;

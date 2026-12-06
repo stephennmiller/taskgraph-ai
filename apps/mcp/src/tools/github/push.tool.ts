@@ -37,7 +37,9 @@ const PushSchema = z.object({
 	includeDetails: z
 		.boolean()
 		.optional()
-		.describe('Include the task details field in issue bodies'),
+		.describe(
+			'Include the task details field in issue bodies. Left out, each issue keeps the choice of its last push; pass false to remove the details'
+		),
 	closeOrphans: z
 		.boolean()
 		.optional()

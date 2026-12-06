@@ -204,6 +204,75 @@ describe('GitHub push - integration', () => {
 		expect(github.issues[1].labels).toContain('taskgraph:status/in-progress');
 	});
 
+	// #1182
+	it('keeps labels added on GitHub when it updates an issue', async () => {
+		await setup([makeTask('1')]);
+		await push();
+		github.issues[0].labels.push('bug');
+		await tmCore.tasks.updateStatus('1', 'in-progress', 'master');
+
+		await push();
+
+		expect(github.issues[0].labels).toContain('bug');
+		expect(github.issues[0].labels).toContain('taskgraph:status/in-progress');
+		expect(github.issues[0].labels).not.toContain('taskgraph:status/pending');
+	});
+
+	it('keeps labels added on GitHub when the taskgraph label was removed', async () => {
+		await setup([makeTask('1')]);
+		await push();
+		github.issues[0].labels = ['bug'];
+		await tmCore.tasks.updateStatus('1', 'in-progress', 'master');
+
+		await push();
+
+		expect(github.issues[0].labels).toEqual([
+			'taskgraph',
+			'taskgraph:priority/medium',
+			'taskgraph:status/in-progress',
+			'taskgraph:tag/master',
+			'bug'
+		]);
+	});
+
+	// #1181
+	it('keeps details in issues pushed with them until told to drop them', async () => {
+		await setup([makeTask('1', { details: 'Use bcrypt' })]);
+		await push({ includeDetails: true });
+
+		const plain = await push({ dryRun: true });
+		expect(plain.skipped).toBe(1);
+
+		await tmCore.tasks.updateStatus('1', 'in-progress', 'master');
+		await push();
+		expect(github.issues[0].body).toContain('Use bcrypt');
+
+		await push({ includeDetails: false });
+		expect(github.issues[0].body).not.toContain('Use bcrypt');
+		expect((await push({ dryRun: true })).skipped).toBe(1);
+	});
+
+	it('remembers details for an unchanged issue pushed with them before links stored the choice', async () => {
+		await setup([makeTask('1', { details: 'Use bcrypt' })]);
+		await push({ includeDetails: true });
+		// A link saved by a version that did not record includeDetails
+		await tmCore.tasks.modifyTask(
+			'1',
+			(current) => {
+				const { includeDetails: _, ...github } = (current.metadata as any)
+					.github;
+				return { metadata: { ...current.metadata, github } };
+			},
+			'master'
+		);
+
+		await push({ includeDetails: true });
+		await tmCore.tasks.updateStatus('1', 'in-progress', 'master');
+		await push();
+
+		expect(github.issues[0].body).toContain('Use bcrypt');
+	});
+
 	it('leaves no duplicates after a crash mid-run and keeps saved links', async () => {
 		await setup([makeTask('1'), makeTask('2'), makeTask('3')]);
 		github.failCreateOn = 3;

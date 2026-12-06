@@ -95,7 +95,7 @@ export function planSync(input: PlanInput): PushPlan {
 			}
 			const rendered = renderIssue(task, {
 				tag,
-				includeDetails: input.includeDetails,
+				includeDetails: input.includeDetails ?? link.includeDetails,
 				issueNumbers: numbers.get(tag)
 			});
 			if (hashIssue(rendered) !== link.bodyHash) {
@@ -112,6 +112,17 @@ export function planSync(input: PlanInput): PushPlan {
 					action: 'update',
 					issueNumber: number,
 					reason: 'assignee changed'
+				};
+			}
+			if (
+				input.includeDetails !== undefined &&
+				input.includeDetails !== Boolean(link.includeDetails)
+			) {
+				return {
+					...base,
+					action: 'update',
+					issueNumber: number,
+					reason: 'details choice saved'
 				};
 			}
 			const waitsOnNew = (task.dependencies ?? []).some((dep) =>
