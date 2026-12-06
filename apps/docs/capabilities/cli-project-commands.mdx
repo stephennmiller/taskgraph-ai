@@ -84,11 +84,12 @@ A first run, with every task still pending, prints no such line.
 ## Check the Setup
 
 ```bash
-# Check Node, Claude Code and its sign-in, the project, its data files and
-# tasks, the plugin and the MCP server
+# Check Node, Claude Code and its sign-in, the project, its data files,
+# tasks and merge driver, the plugin and the MCP server
 taskgraph doctor
 
-# Also repair the task problems that have one safe answer
+# Also repair the task problems that have one safe answer, and set up a
+# missing merge driver
 taskgraph doctor --fix
 
 # The same checks as JSON
@@ -112,6 +113,16 @@ Each check gets one line: `✓` when it passed, `✗` with the fix under it when
   and /plugin install taskgraph-hooks@taskgraph for its hooks
 – MCP server      optional; add it with taskgraph init --mcp
 ```
+
+In a Git repository whose `.gitattributes` routes `tasks.json` or `archive.json` to the [merge driver](/capabilities/merge-driver), doctor checks that this clone's git config defines it. A fresh clone gets the committed `.gitattributes` but not `.git/config`, so without the driver Git merges `tasks.json` line by line and says nothing:
+
+```
+✗ Merge driver    not set up in this clone
+  Without it, Git merges .taskgraph/tasks files line by line
+  Run taskgraph init --merge-driver, or taskgraph doctor --fix
+```
+
+`doctor --fix` sets it up the way `taskgraph init --merge-driver` does. Outside a Git repository, or without such a `.gitattributes` line, there's no merge driver line.
 
 The CLI works without the plugin, so a missing one doesn't fail. The plugin check fails when the plugin is installed but disabled, or when this CLI is older than the installed plugin needs. The MCP check looks in the project's `.mcp.json` and in Claude Code's own config (`claude mcp add`), without starting the server.
 
@@ -155,7 +166,7 @@ Commands can no longer save such a value: a write that would add an unknown stat
 
 ### JSON
 
-The JSON has `ok`, `cliVersion` and `checks`, each with `name` (`node`, `claude`, `signed-in`, `project`, `data-files`, `tasks`, `plugin`, `mcp`), `status` (`pass`, `fail`, `skip`) and, when they apply, `detail`, `problem` and `required`. A failed `data-files` or `tasks` check has `findings`: each with `kind` (`unreadable-file`, `unknown-status`, `unknown-priority`, `bad-id`, `duplicate-id`, `dependency`, `unchecked`), `file`, `message`, `fixable` (whether `--fix` repairs it) and, when they apply, `line`, `tag`, `taskId` and `fix`. With `--fix`, the `tasks` check has `repaired` (each with `tag`, `taskId` and `message`) when it changed something, or `repairError` when it couldn't.
+The JSON has `ok`, `cliVersion` and `checks`, each with `name` (`node`, `claude`, `signed-in`, `project`, `data-files`, `tasks`, `merge-driver`, `plugin`, `mcp`), `status` (`pass`, `fail`, `skip`) and, when they apply, `detail`, `problem` and `required`. A failed `data-files` or `tasks` check has `findings`: each with `kind` (`unreadable-file`, `unknown-status`, `unknown-priority`, `bad-id`, `duplicate-id`, `dependency`, `unchecked`), `file`, `message`, `fixable` (whether `--fix` repairs it) and, when they apply, `line`, `tag`, `taskId` and `fix`. With `--fix`, the `tasks` check has `repaired` (each with `tag`, `taskId` and `message`) when it changed something, or `repairError` when it couldn't. The `merge-driver` check has `fixed` when `--fix` set the driver up, or `repairError` when it couldn't.
 
 ## Install the latest version
 

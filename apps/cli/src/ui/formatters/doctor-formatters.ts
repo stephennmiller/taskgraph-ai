@@ -29,6 +29,13 @@
  *     Task 6 depends on non-existent task 99
  *     Run taskgraph doctor --fix to repair 1 of them
  *
+ * A clone whose `.gitattributes` routes tasks.json to the merge driver but
+ * whose git config doesn't define it (#1192):
+ *
+ *   ✗ Merge driver    not set up in this clone
+ *     Without it, Git merges .taskgraph/tasks files line by line
+ *     Run taskgraph init --merge-driver, or taskgraph doctor --fix
+ *
  * `doctor --fix` leads with what it changed:
  *
  *   ✓ Repaired 1 problem in .taskgraph/tasks/tasks.json
@@ -64,6 +71,7 @@ const LABELS: Record<DoctorCheckName, string> = {
 	project: 'Project',
 	'data-files': 'Data files',
 	tasks: 'Tasks',
+	'merge-driver': 'Merge driver',
 	plugin: 'Plugin',
 	mcp: 'MCP server'
 };
@@ -156,9 +164,13 @@ function row(
 					? `${plural(Number(detail), 'file')} read`
 					: check.name === 'project'
 						? shownPath(detail, options.cwd)
-						: check.bundled
-							? `${detail || 'installed'}, bundled with taskgraph`
-							: detail || 'installed';
+						: check.name === 'merge-driver'
+							? check.fixed
+								? 'set up now'
+								: 'set up'
+							: check.bundled
+								? `${detail || 'installed'}, bundled with taskgraph`
+								: detail || 'installed';
 		return { mark: pass, value };
 	}
 
@@ -246,6 +258,21 @@ function row(
 				lines
 			};
 		}
+		case 'merge-driver':
+			return {
+				mark: fail,
+				value: 'not set up in this clone',
+				fix: [
+					'Without it, Git merges .taskgraph/tasks files line by line',
+					check.repairError === undefined
+						? 'Run `taskgraph init --merge-driver`, or `taskgraph doctor --fix`'
+						: 'Run `taskgraph init --merge-driver`'
+				],
+				lines:
+					check.repairError === undefined
+						? undefined
+						: wrapped(`Couldn't set it up: ${check.repairError}`, '  ')
+			};
 		case 'plugin':
 			if (check.problem === 'disabled') {
 				return {
