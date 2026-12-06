@@ -114,6 +114,17 @@ export function planSync(input: PlanInput): PushPlan {
 					reason: 'assignee changed'
 				};
 			}
+			if (
+				input.includeDetails !== undefined &&
+				input.includeDetails !== Boolean(link.includeDetails)
+			) {
+				return {
+					...base,
+					action: 'update',
+					issueNumber: number,
+					reason: 'details choice saved'
+				};
+			}
 			const waitsOnNew = (task.dependencies ?? []).some((dep) =>
 				creating.has(keyOf(tag, String(dep)))
 			);

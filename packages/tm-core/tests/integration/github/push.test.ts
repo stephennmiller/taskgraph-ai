@@ -252,6 +252,27 @@ describe('GitHub push - integration', () => {
 		expect((await push({ dryRun: true })).skipped).toBe(1);
 	});
 
+	it('remembers details for an unchanged issue pushed with them before links stored the choice', async () => {
+		await setup([makeTask('1', { details: 'Use bcrypt' })]);
+		await push({ includeDetails: true });
+		// A link saved by a version that did not record includeDetails
+		await tmCore.tasks.modifyTask(
+			'1',
+			(current) => {
+				const { includeDetails: _, ...github } = (current.metadata as any)
+					.github;
+				return { metadata: { ...current.metadata, github } };
+			},
+			'master'
+		);
+
+		await push({ includeDetails: true });
+		await tmCore.tasks.updateStatus('1', 'in-progress', 'master');
+		await push();
+
+		expect(github.issues[0].body).toContain('Use bcrypt');
+	});
+
 	it('leaves no duplicates after a crash mid-run and keeps saved links', async () => {
 		await setup([makeTask('1'), makeTask('2'), makeTask('3')]);
 		github.failCreateOn = 3;

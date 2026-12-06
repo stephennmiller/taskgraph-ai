@@ -258,7 +258,10 @@ export async function executePush(
 		const hash = hashIssue(rendered);
 		const assignee = assigneeOf(target.task);
 		const reassign = assignee !== link.assignee;
-		if (hash === link.bodyHash && !reassign) continue;
+		// An unchanged issue still records a details choice made now (links saved before #1181)
+		const remember =
+			Boolean(detailsFor(target.task)) !== Boolean(link.includeDetails);
+		if (hash === link.bodyHash && !reassign && !remember) continue;
 		let base = link.assignee;
 		if (hash !== link.bodyHash) {
 			const current = labelsOn.get(link.issueNumber);
