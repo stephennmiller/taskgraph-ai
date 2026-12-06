@@ -1,7 +1,8 @@
 /**
- * @fileoverview tasks.updateTask against a real tasks.json: title, priority
- * and assignee set without the AI (#1187), checked before anything is saved,
- * then the AI rewrite when there is a prompt. Only the AI call is mocked.
+ * @fileoverview tasks.updateTask against a real tasks.json: title, priority,
+ * test strategy and assignee set without the AI (#1187, #1193), checked
+ * before anything is saved, then the AI rewrite when there is a prompt.
+ * Only the AI call is mocked.
  */
 
 import * as fs from 'node:fs';
@@ -83,6 +84,19 @@ describe('tasks.updateTask', () => {
 		expect(generateObject).not.toHaveBeenCalled();
 	});
 
+	it('sets the test strategy without an AI call (#1193)', async () => {
+		await tmCore.tasks.updateTask({
+			id: '1',
+			testStrategy: '  Open a PR with a failing test; the check fails  '
+		});
+
+		expect(saved()).toMatchObject({
+			testStrategy: 'Open a PR with a failing test; the check fails',
+			title: 'Original Task'
+		});
+		expect(generateObject).not.toHaveBeenCalled();
+	});
+
 	it("sets a subtask's title and priority", async () => {
 		write(stored({ subtasks: [{ id: '1', title: 'S1', status: 'pending' }] }));
 
@@ -100,6 +114,7 @@ describe('tasks.updateTask', () => {
 
 	it.each([
 		[{ title: '   ' }, "title can't be empty"],
+		[{ testStrategy: ' ' }, "test strategy can't be empty"],
 		[{ priority: 'urgent' }, '"urgent" isn\'t a priority'],
 		[{ title: 'Fine', priority: 'urgent' }, "isn't a priority"]
 	])(

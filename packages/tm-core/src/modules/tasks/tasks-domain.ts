@@ -66,26 +66,49 @@ import type {
 
 const PICKABLE_STATUSES = statusesWhere('pickable');
 
+/** The fields updateTask sets as given, with no AI call */
+interface FieldEditInput {
+	title?: string;
+	priority?: string;
+	assignee?: string;
+	testStrategy?: string;
+}
+
+/** `text` trimmed; throws INVALID_INPUT when nothing is left */
+function nonEmpty(text: string, field: string, hint: string): string {
+	const value = text.trim();
+	if (!value) {
+		throw errorWithHint(
+			ERROR_CODES.INVALID_INPUT,
+			`A task's ${field} can't be empty`,
+			hint
+		);
+	}
+	return value;
+}
+
 /**
  * The fields updateTask sets without the AI, checked as they will be
  * saved, or null when none is given. Throws INVALID_INPUT for an empty
- * title, a priority not in TASK_PRIORITIES or a value that isn't a login.
+ * title or test strategy, a priority not in TASK_PRIORITIES or a value
+ * that isn't a login.
  */
-function fieldEdits(
-	title: string | undefined,
-	priority: string | undefined,
-	assignee: string | undefined
-): TaskFieldUpdates | null {
+function fieldEdits({
+	title,
+	priority,
+	assignee,
+	testStrategy
+}: FieldEditInput): TaskFieldUpdates | null {
 	const fields: TaskFieldUpdates = {};
 	if (title !== undefined) {
-		fields.title = title.trim();
-		if (!fields.title) {
-			throw errorWithHint(
-				ERROR_CODES.INVALID_INPUT,
-				"A task's title can't be empty",
-				'Give the new title as text'
-			);
-		}
+		fields.title = nonEmpty(title, 'title', 'Give the new title as text');
+	}
+	if (testStrategy !== undefined) {
+		fields.testStrategy = nonEmpty(
+			testStrategy,
+			'test strategy',
+			'Say how to check the task is done'
+		);
 	}
 	if (priority !== undefined) {
 		const value = priority.trim().toLowerCase();
@@ -344,29 +367,25 @@ export class TasksDomain {
 
 	/**
 	 * What `update <id>` and the MCP `update_task` tool run: set `title`,
-	 * `priority` and `assignee` ('' clears it) as given, then rewrite the
-	 * task with the AI or merge `metadata` (`updateWithPrompt`), which starts
-	 * from the values just saved. The fields are checked and saved first, so
-	 * a bad value fails before the AI call is paid for. Throws
-	 * VALIDATION_ERROR when there is nothing to do. A subtask ID (`3.2`)
+	 * `priority`, `testStrategy` and `assignee` ('' clears it) as given,
+	 * then rewrite the task with the AI or merge `metadata`
+	 * (`updateWithPrompt`), which starts from the values just saved. The
+	 * fields are checked and saved first, so a bad value fails before the AI
+	 * call is paid for. Throws VALIDATION_ERROR when there is nothing to do. A subtask ID (`3.2`)
 	 * works only without a prompt or metadata.
 	 * @returns `edited` when a field was set; `update` unless only edited
 	 */
 	async updateTask(
-		input: UpdateTaskInput & {
-			title?: string;
-			priority?: string;
-			assignee?: string;
-		},
+		input: UpdateTaskInput & FieldEditInput,
 		hooks: UpdateHooks & { onEdited?: (item: Task | Subtask) => void } = {}
 	): Promise<{ edited?: Task | Subtask; update?: UpdateTaskResult }> {
-		const { title, priority, assignee, ...rest } = input;
-		const fields = fieldEdits(title, priority, assignee);
+		const { title, priority, assignee, testStrategy, ...rest } = input;
+		const fields = fieldEdits({ title, priority, assignee, testStrategy });
 		const hasPrompt = Boolean(rest.prompt?.trim());
 		if (!hasPrompt && !rest.metadata && !fields) {
 			throw Object.assign(
 				new TaskGraphError(
-					'Nothing to update: give a prompt, metadata, a title, a priority or an assignee',
+					'Nothing to update: give a prompt, metadata, a title, a priority, a test strategy or an assignee',
 					ERROR_CODES.VALIDATION_ERROR
 				),
 				{ hint: 'Say what changed, or set a field directly' }

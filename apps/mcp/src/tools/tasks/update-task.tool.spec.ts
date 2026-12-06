@@ -225,9 +225,15 @@ describe('update_task', () => {
 		}
 	);
 
-	it('sets the title, priority and assignee without the AI', async () => {
+	it('sets the title, priority, test strategy and assignee without the AI', async () => {
 		tasks.updateTask.mockResolvedValueOnce({
-			edited: { id: 3, title: 'T', priority: 'high', assignee: 'octocat' }
+			edited: {
+				id: 3,
+				title: 'T',
+				priority: 'high',
+				testStrategy: 'Run it',
+				assignee: 'octocat'
+			}
 		} as any);
 
 		const result = await tool().execute(
@@ -235,6 +241,7 @@ describe('update_task', () => {
 				id: '3',
 				title: 'T',
 				priority: 'high',
+				testStrategy: 'Run it',
 				assignee: '@OctoCat',
 				projectRoot: project
 			},
@@ -246,6 +253,7 @@ describe('update_task', () => {
 				id: '3',
 				title: 'T',
 				priority: 'high',
+				testStrategy: 'Run it',
 				assignee: '@OctoCat',
 				tag: 'master'
 			}),
@@ -254,6 +262,7 @@ describe('update_task', () => {
 		expect(reply(result).data).toMatchObject({
 			title: 'T',
 			priority: 'high',
+			testStrategy: 'Run it',
 			assignee: 'octocat',
 			updated: true
 		});

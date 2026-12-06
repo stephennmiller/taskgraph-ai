@@ -50,6 +50,7 @@ interface UpdateTaskCommandOptions extends CommonOptions {
 	append?: boolean;
 	title?: string;
 	priority?: string;
+	testStrategy?: string;
 	assignee?: string;
 }
 
@@ -161,7 +162,8 @@ function idAndPrompt(
 
 /**
  * Rewrite one task with the AI, add notes with --append, or set --title,
- * --priority and --assignee without it (before the AI call, when there is one)
+ * --priority, --test-strategy and --assignee without it (before the AI
+ * call, when there is one)
  */
 async function updateOne(
 	command: string,
@@ -176,9 +178,10 @@ async function updateOne(
 		);
 		process.exit(1);
 	}
-	const { title, priority, assignee } = options;
-	const setsField =
-		title !== undefined || priority !== undefined || assignee !== undefined;
+	const { title, priority, testStrategy, assignee } = options;
+	const setsField = [title, priority, testStrategy, assignee].some(
+		(value) => value !== undefined
+	);
 	if (!prompt && !setsField) {
 		printError(
 			'Missing prompt',
@@ -194,6 +197,7 @@ async function updateOne(
 				prompt,
 				title,
 				priority,
+				testStrategy,
 				assignee,
 				research: options.research,
 				append: options.append,
@@ -209,6 +213,7 @@ async function updateOne(
 							{
 								renamed: title !== undefined,
 								priority: priority !== undefined ? edited.priority : undefined,
+								testStrategy: testStrategy !== undefined,
 								...(assignee !== undefined && { assignee: edited.assignee })
 							}
 						)
@@ -265,6 +270,10 @@ export class UpdateTaskCommand extends Command {
 			.option(
 				'--priority <level>',
 				'Set its priority: low, medium, high or critical; no prompt needed'
+			)
+			.option(
+				'--test-strategy <text>',
+				'Set how to check it is done; no prompt needed'
 			)
 			.option(
 				'--assignee <login>',
@@ -328,6 +337,10 @@ export class UpdateCommand extends Command {
 				'One task: set its priority (low, medium, high, critical); no prompt needed'
 			)
 			.option(
+				'--test-strategy <text>',
+				'One task: set how to check it is done; no prompt needed'
+			)
+			.option(
 				'--assignee <login>',
 				"One task: GitHub login of who it is for ('' clears it); no prompt needed"
 			)
@@ -373,12 +386,13 @@ Examples:
 
 	private async executeCommand(options: UpdateCommandOptions): Promise<void> {
 		const from = options.from ?? '1';
-		const oneTask = (['append', 'title', 'priority', 'assignee'] as const).find(
-			(name) => options[name] !== undefined
-		);
+		const oneTask = (
+			['append', 'title', 'priority', 'testStrategy', 'assignee'] as const
+		).find((name) => options[name] !== undefined);
 		if (oneTask) {
+			const flag = oneTask.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
 			printError(
-				`--${oneTask} works on one task`,
+				`--${flag} works on one task`,
 				`Try \`taskgraph update ${terminalSafe(from)} ${oneTask === 'append' ? '--append ' : ''}--prompt="what changed"\``
 			);
 			process.exit(1);

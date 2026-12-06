@@ -37,6 +37,7 @@ export interface AddTaskCommandOptions {
 	title?: string;
 	description?: string;
 	details?: string;
+	testStrategy?: string;
 	dependencies?: string;
 	discoveredFrom?: string;
 	priority?: string;
@@ -72,6 +73,7 @@ export class AddTaskCommand extends Command {
 			.option('--title <title>', 'The same as the [title] argument')
 			.option('-d, --description <description>', 'Task description')
 			.option('--details <details>', 'Implementation details')
+			.option('--test-strategy <text>', 'How to check the task is done')
 			.option(
 				'--dependencies <dependencies>',
 				'Tasks this one depends on, comma separated'
@@ -159,6 +161,7 @@ export class AddTaskCommand extends Command {
 					title: options.title,
 					description: options.description,
 					details: options.details,
+					testStrategy: options.testStrategy,
 					dependencies: options.dependencies
 						?.split(',')
 						.map((id) => id.trim())

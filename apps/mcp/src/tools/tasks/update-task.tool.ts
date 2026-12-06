@@ -54,6 +54,10 @@ const UpdateTaskSchema = z.object({
 		.string()
 		.optional()
 		.describe('New priority: low, medium, high or critical. Needs no prompt'),
+	testStrategy: z
+		.string()
+		.optional()
+		.describe('New test strategy, saved as given. Needs no prompt'),
 	assignee: z
 		.string()
 		.optional()
@@ -145,6 +149,7 @@ export function registerUpdateTaskTool(server: FastMCP) {
 								prompt: args.prompt,
 								title: args.title,
 								priority: args.priority,
+								testStrategy: args.testStrategy,
 								assignee: args.assignee,
 								research: args.research === true,
 								append: args.append === true,
@@ -164,6 +169,7 @@ export function registerUpdateTaskTool(server: FastMCP) {
 									taskId,
 									title: edited?.title,
 									priority: edited?.priority,
+									testStrategy: edited?.testStrategy,
 									assignee: edited?.assignee ?? null,
 									updated: true
 								})

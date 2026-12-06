@@ -117,6 +117,22 @@ describe('update-task and update', () => {
 		]);
 	});
 
+	it('update --test-strategy sets it without a prompt or the AI (#1193)', async () => {
+		editOnly({ ...task, testStrategy: 'Open a failing PR' });
+
+		await update('3', '--test-strategy', 'Open a failing PR');
+
+		expect(updateOne).toHaveBeenCalledWith(
+			expect.objectContaining({
+				id: '3',
+				testStrategy: 'Open a failing PR',
+				prompt: undefined
+			}),
+			expect.anything()
+		);
+		expect(out).toEqual(['✓ Set the test strategy of task 3  Store sessions']);
+	});
+
 	it('update --priority alone prints one line', async () => {
 		editOnly({ ...task, priority: 'low' });
 
@@ -359,6 +375,10 @@ describe('update-task and update', () => {
 		[['3', '--from=3', '--prompt=x'], 'Give a task ID or --from, not both'],
 		[['--from=3', '--append', '--prompt=x'], '--append works on one task'],
 		[['--from=3', '--title=x', '--prompt=x'], '--title works on one task'],
+		[
+			['--from=3', '--test-strategy=x', '--prompt=x'],
+			'--test-strategy works on one task'
+		],
 		[['--from=3'], 'Missing prompt']
 	])('update %o exits 1 before tm-core', async (args, message) => {
 		await expect(update(...args)).rejects.toThrow('exit 1');

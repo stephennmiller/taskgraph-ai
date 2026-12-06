@@ -220,7 +220,7 @@ export class AddTaskService {
 				title: (input.title as string).trim(),
 				description: input.description ?? '',
 				details: input.details,
-				testStrategy: input.testStrategy
+				testStrategy: input.testStrategy?.trim()
 			};
 		} else {
 			const result = await this.generate(

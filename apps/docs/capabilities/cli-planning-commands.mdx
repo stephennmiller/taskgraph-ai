@@ -64,6 +64,9 @@ Each task comes with 2-5 acceptance criteria taken from the PRD, all unchecked. 
 taskgraph add-task 'Fix the login bug'
 taskgraph add-task 'Fix the login bug' -d 'Sessions expire on refresh'
 
+# Add details and a test strategy as written too
+taskgraph add-task 'Run the tests on every pull request' --details='...' --test-strategy='Open a PR with a failing test; the check fails'
+
 # Have the AI write the title, description, details and test strategy
 taskgraph add-task --prompt="Description of the new task"
 
@@ -83,7 +86,7 @@ taskgraph add-task --prompt="Description" --assignee=octocat
 taskgraph add-task --prompt="Description" --ac="Users can log in" --ac="Tokens expire after 15 minutes"
 ```
 
-`--title` is the same as the argument. A title needs no description. `--prompt` together with `--title` and no description still has the AI write the task; a title argument together with `--prompt` is refused, so a prompt typed without quotes isn't cut short.
+`--title` is the same as the argument. A title needs no description. `--details` and `--test-strategy` are saved as written with a title; with `--prompt` alone the AI writes them. MCP clients pass `details` and `testStrategy` to the `add_task` tool. `--prompt` together with `--title` and no description still has the AI write the task; a title argument together with `--prompt` is refused, so a prompt typed without quotes isn't cut short.
 
 ## Expand Tasks
 

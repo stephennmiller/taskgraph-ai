@@ -13,6 +13,7 @@
  *   ✓ Assigned task 3 to octocat  Store sessions in SQLite
  *   ✓ Set task 3 to high priority  Store sessions in SQLite
  *   ✓ Updated task 3: renamed, high priority  Store sessions in SQLite
+ *   ✓ Set the test strategy of task 3  Store sessions in SQLite
  *
  *   ✓ Updated 3 tasks
  *     2  Build the login API
@@ -79,16 +80,23 @@ export function formatTaskUpdated(
 }
 
 /**
- * Format the one line `update --title/--priority/--assignee` prints once
- * the fields are saved, naming what was set; the title shown is the new one.
+ * Format the one line `update --title/--priority/--test-strategy/--assignee`
+ * prints once the fields are saved, naming what was set; the title shown is
+ * the new one.
  *
  * @param task - The task as saved
- * @param set - What was set: `renamed` for --title, the priority saved, and
- *   `assignee` (present only with --assignee; undefined when it was cleared)
+ * @param set - What was set: `renamed` for --title, the priority saved,
+ *   `testStrategy` for --test-strategy, and `assignee` (present only with
+ *   --assignee; undefined when it was cleared)
  */
 export function formatFieldsSet(
 	task: UpdatedTaskRef,
-	set: { renamed?: boolean; priority?: string; assignee?: string },
+	set: {
+		renamed?: boolean;
+		priority?: string;
+		testStrategy?: boolean;
+		assignee?: string;
+	},
 	width = terminalWidth()
 ): string {
 	task = sanitizeForTerminal(task);
@@ -98,12 +106,14 @@ export function formatFieldsSet(
 	const changes = [
 		set.renamed && 'renamed',
 		priority && `${priority} priority`,
+		set.testStrategy && 'new test strategy',
 		'assignee' in set && (assignee ? `assigned to ${assignee}` : 'unassigned')
 	].filter((change): change is string => Boolean(change));
 	let lead = `Updated ${name}: ${changes.join(', ')}`;
 	if (changes.length === 1) {
 		if (set.renamed) lead = `Renamed ${name}`;
 		else if (priority) lead = `Set ${name} to ${priority} priority`;
+		else if (set.testStrategy) lead = `Set the test strategy of ${name}`;
 		else
 			lead = assignee
 				? `Assigned ${name} to ${assignee}`
