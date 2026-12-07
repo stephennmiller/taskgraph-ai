@@ -42,6 +42,8 @@ export interface ExecutorDeps {
 	remote: RemoteIssue[];
 	/** Left out, each issue keeps the choice of its last push */
 	includeDetails?: boolean;
+	/** Milestone title per tag (`github.milestones`); set on new issues only */
+	milestones?: ReadonlyMap<string, string>;
 	delayMs?: number;
 	sleep?: (ms: number) => Promise<void>;
 	now?: () => Date;
@@ -52,6 +54,8 @@ export interface ExecutionCounts {
 	updated: number;
 	skipped: number;
 	closed: number;
+	/** Things the push could not do, such as a configured milestone that is missing */
+	warnings: string[];
 }
 
 const defaultSleep = (ms: number) =>
@@ -78,7 +82,8 @@ export async function executePush(
 		created: 0,
 		updated: 0,
 		skipped: 0,
-		closed: 0
+		closed: 0,
+		warnings: []
 	};
 
 	const byKey = new Map(
@@ -218,12 +223,22 @@ export async function executePush(
 	}
 	if (pending.length > 0) await client.ensureLabels([...labels]);
 
+	const creates = pending.filter((s) => s.action === 'create');
+	const milestoneOf = await resolveMilestones(
+		client,
+		repo,
+		new Set(creates.map((s) => s.tag)),
+		deps.milestones,
+		counts.warnings
+	);
+
 	// Pass 1: create missing issues so every task has a number
-	for (const step of pending.filter((s) => s.action === 'create')) {
+	for (const step of creates) {
 		const target = find(step);
 		if (!target) continue;
 		const rendered = render(target);
 		const assignee = assigneeOf(target.task);
+		const milestone = milestoneOf.get(step.tag);
 		await pace();
 		const issue = await withAssigneeHint(
 			() =>
@@ -231,7 +246,8 @@ export async function executePush(
 					title: rendered.title,
 					body: rendered.body,
 					labels: rendered.labels,
-					...(assignee && { assignees: [assignee] })
+					...(assignee && { assignees: [assignee] }),
+					...(milestone !== undefined && { milestone })
 				}),
 			{ assignee, repo, taskId: step.taskId }
 		);
@@ -308,6 +324,35 @@ export async function executePush(
 	}
 
 	return counts;
+}
+
+/**
+ * The milestone number for each tag that gets new issues and has a
+ * milestone configured, reading the repo's milestones once. A title the
+ * repo doesn't have adds a warning; its issues are created without one
+ */
+async function resolveMilestones(
+	client: GitHubClient,
+	repo: string,
+	tags: Set<string>,
+	titles: ReadonlyMap<string, string> | undefined,
+	warnings: string[]
+): Promise<Map<string, number>> {
+	const numbers = new Map<string, number>();
+	const wanted = [...(titles ?? [])].filter(([tag]) => tags.has(tag));
+	if (wanted.length === 0) return numbers;
+	const byTitle = new Map(
+		(await client.listMilestones()).map((m) => [m.title, m.number])
+	);
+	for (const [tag, title] of wanted) {
+		const number = byTitle.get(title);
+		if (number !== undefined) numbers.set(tag, number);
+		else
+			warnings.push(
+				`Milestone "${title}" (github.milestones for tag ${tag}) is not in ${repo}; new issues for that tag have no milestone`
+			);
+	}
+	return numbers;
 }
 
 /**

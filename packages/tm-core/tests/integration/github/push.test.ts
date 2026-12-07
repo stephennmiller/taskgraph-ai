@@ -34,6 +34,8 @@ class InMemoryGitHub implements GitHubClient {
 	failUpdates = false;
 	/** Runs while an issue is being created, as another session would */
 	duringCreate?: () => Promise<unknown>;
+	milestones = [{ number: 4, title: 'Tidemark v1' }];
+	milestoneLists = 0;
 	private creates = 0;
 
 	async getRepo(): Promise<RepoInfo> {
@@ -78,10 +80,17 @@ class InMemoryGitHub implements GitHubClient {
 	async changeAssignees(): Promise<RemoteIssue> {
 		throw new Error('these tests assign nobody');
 	}
+	async listMilestones() {
+		this.milestoneLists++;
+		return this.milestones;
+	}
 	async ensureLabels(): Promise<void> {
 		this.writes++;
 	}
 }
+
+const milestoneOf = (issue: RemoteIssue) =>
+	(issue as RemoteIssue & { milestone?: number }).milestone;
 
 function makeTask(id: string, overrides: Partial<Task> = {}): Task {
 	return {
@@ -107,7 +116,10 @@ describe('GitHub push - integration', () => {
 	const readTasks = () =>
 		new FileStorage(projectDir).loadTasks('master') as Promise<Task[]>;
 
-	async function setup(tasks: Task[]) {
+	async function setup(
+		tasks: Task[],
+		milestones?: ReadonlyMap<string, string>
+	) {
 		projectDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tm-github-push-'));
 		const tgDir = path.join(projectDir, '.taskgraph');
 		fs.mkdirSync(path.join(tgDir, 'tasks'), { recursive: true });
@@ -121,6 +133,7 @@ describe('GitHub push - integration', () => {
 		github = new InMemoryGitHub();
 		domain = new GitHubDomain(projectDir, {
 			clientFactory: () => github,
+			getMilestones: milestones && (() => milestones),
 			now: () => new Date('2026-01-01T00:00:00.000Z')
 		});
 		domain.setTasksDomain(tmCore.tasks);
@@ -177,6 +190,57 @@ describe('GitHub push - integration', () => {
 		expect(github.issues[1].body).toContain('Blocked by #1');
 		expect(github.issues[2].state).toBe('closed');
 		expect(github.issues[2].stateReason).toBe('completed');
+	});
+
+	// #1194
+	it("puts new issues in the tag's milestone, reading milestones once", async () => {
+		await setup(
+			[makeTask('1'), makeTask('2')],
+			new Map([['master', 'Tidemark v1']])
+		);
+
+		const result = await push();
+
+		expect(github.issues.map(milestoneOf)).toEqual([4, 4]);
+		expect(github.milestoneLists).toBe(1);
+		expect(result.warnings).toEqual([]);
+	});
+
+	it('leaves the milestone of an existing issue alone (#1194)', async () => {
+		await setup([makeTask('1')], new Map([['master', 'Tidemark v1']]));
+		await push();
+		Object.assign(github.issues[0], { milestone: 9 });
+		await tmCore.tasks.updateStatus('1', 'in-progress', 'master');
+
+		await push();
+
+		expect(milestoneOf(github.issues[0])).toBe(9);
+		// Nothing to create, so no lookup
+		expect(github.milestoneLists).toBe(1);
+	});
+
+	it('warns once and creates issues without a milestone the repo lacks (#1194)', async () => {
+		await setup(
+			[makeTask('1'), makeTask('2')],
+			new Map([['master', 'Missing']])
+		);
+
+		const result = await push();
+
+		expect(result.created).toBe(2);
+		expect(github.issues.map(milestoneOf)).toEqual([undefined, undefined]);
+		expect(result.warnings).toEqual([
+			`Milestone "Missing" (github.milestones for tag master) is not in ${REPO}; new issues for that tag have no milestone`
+		]);
+	});
+
+	it('does not read milestones when none is configured for the tag', async () => {
+		await setup([makeTask('1')], new Map([['other', 'Tidemark v1']]));
+
+		await push();
+
+		expect(github.milestoneLists).toBe(0);
+		expect(milestoneOf(github.issues[0])).toBeUndefined();
 	});
 
 	it('makes zero writes on a second push with no changes', async () => {

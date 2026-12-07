@@ -204,6 +204,19 @@ export class GhCliClient implements GitHubClient {
 		return toRemoteIssue(data);
 	}
 
+	async listMilestones(): Promise<Array<{ number: number; title: string }>> {
+		const milestones: Array<{ number: number; title: string }> = [];
+		for (let page = 1; ; page++) {
+			const { data } = await this.request(
+				'GET',
+				`repos/${this.repo}/milestones?state=all&per_page=${PAGE_SIZE}&page=${page}`
+			);
+			const batch = data as Array<{ number: number; title: string }>;
+			milestones.push(...batch.map(({ number, title }) => ({ number, title })));
+			if (batch.length < PAGE_SIZE) return milestones;
+		}
+	}
+
 	async ensureLabels(labels: string[]): Promise<void> {
 		const existing = new Set<string>();
 		for (let page = 1; ; page++) {

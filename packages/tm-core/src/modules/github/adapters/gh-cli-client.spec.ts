@@ -161,6 +161,41 @@ describe('GhCliClient', () => {
 		});
 	});
 
+	it('reads every page of milestones, open and closed', () => {
+		const page1 = Array.from({ length: 100 }, (_, i) => ({
+			number: i + 1,
+			title: `m${i + 1}`,
+			state: 'open'
+		}));
+		respond(200, page1);
+		respond(200, [{ number: 101, title: 'v1', state: 'closed' }]);
+
+		return client.listMilestones().then((milestones) => {
+			expect(callArgs(0)).toEqual([
+				'api',
+				'-i',
+				'-X',
+				'GET',
+				'repos/acme/app/milestones?state=all&per_page=100&page=1'
+			]);
+			expect(callArgs(1)[4]).toBe(
+				'repos/acme/app/milestones?state=all&per_page=100&page=2'
+			);
+			expect(milestones).toHaveLength(101);
+			expect(milestones[100]).toEqual({ number: 101, title: 'v1' });
+		});
+	});
+
+	it('sends the milestone number when creating an issue', () => {
+		respond(201, rawIssue(7));
+
+		return client
+			.createIssue({ title: 't', body: 'b', labels: [], milestone: 3 })
+			.then(() => {
+				expect(JSON.parse(stdinEnd.mock.calls[0][0]).milestone).toBe(3);
+			});
+	});
+
 	it('waits for Retry-After on a rate limit, then retries', () => {
 		respond(403, { message: 'secondary rate limit' }, { 'Retry-After': '3' });
 		respond(201, rawIssue(6));

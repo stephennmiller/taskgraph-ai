@@ -129,6 +129,8 @@ export interface PushResult {
 	skipped: number;
 	closed: number;
 	orphans: OrphanIssue[];
+	/** Things a push could not do, such as a configured milestone that is missing */
+	warnings?: string[];
 }
 
 /**

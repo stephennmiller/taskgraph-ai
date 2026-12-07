@@ -88,7 +88,8 @@ export function formatResult(result: PushResult): string {
 	const prefix = result.dryRun ? 'would be ' : '';
 	return [
 		chalk.bold(result.dryRun ? 'Dry run, nothing written' : 'Push complete'),
-		`  ${prefix}created ${result.created}, ${prefix}updated ${result.updated}, unchanged ${result.skipped}, ${prefix}closed ${result.closed}`
+		`  ${prefix}created ${result.created}, ${prefix}updated ${result.updated}, unchanged ${result.skipped}, ${prefix}closed ${result.closed}`,
+		...sanitizeForTerminal(result.warnings ?? []).map((w) => chalk.yellow(w))
 	].join('\n');
 }
 

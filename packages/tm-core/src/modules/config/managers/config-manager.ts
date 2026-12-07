@@ -236,6 +236,26 @@ export class ConfigManager {
 	}
 
 	/**
+	 * Milestone title per tag that `github push` puts new issues in
+	 * (`github.milestones`); entries whose title isn't a non-empty string are
+	 * left out
+	 */
+	getGitHubMilestones(): Map<string, string> {
+		const raw = (this.config as { github?: { milestones?: unknown } }).github
+			?.milestones;
+		const milestones = new Map<string, string>();
+		if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+			return milestones;
+		}
+		for (const [tag, title] of Object.entries(raw)) {
+			if (typeof title === 'string' && title.trim()) {
+				milestones.set(tag, title.trim());
+			}
+		}
+		return milestones;
+	}
+
+	/**
 	 * Get project root path
 	 */
 	getProjectRoot(): string {

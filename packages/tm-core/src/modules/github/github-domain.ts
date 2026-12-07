@@ -49,6 +49,8 @@ export interface GitHubDomainOptions {
 	clientFactory?: (repo: string) => GitHubClient;
 	/** Tag pushed when a push names none; without it every tag is pushed */
 	getActiveTag?: () => string;
+	/** Milestone title per tag that push puts new issues in (`github.milestones`) */
+	getMilestones?: () => ReadonlyMap<string, string>;
 	sleep?: (ms: number) => Promise<void>;
 	now?: () => Date;
 }
@@ -134,6 +136,7 @@ export class GitHubDomain {
 			tasks: this.requireTasks(),
 			remote,
 			includeDetails: options.includeDetails,
+			milestones: this.options.getMilestones?.(),
 			delayMs: options.delayMs,
 			sleep: this.options.sleep,
 			now: this.options.now
