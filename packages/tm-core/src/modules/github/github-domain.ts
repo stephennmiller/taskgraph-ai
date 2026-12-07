@@ -420,6 +420,7 @@ export class GitHubDomain {
 		} catch (error) {
 			plan.warnings = [blockedByWarning(error)];
 		}
+		if (this.options.getProject?.() !== undefined) plan.projectBoard = true;
 		return { plan, client, tasks, remote, labelPrefix };
 	}
 

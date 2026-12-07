@@ -122,6 +122,11 @@ export interface PushPlan {
 	blockedBy?: BlockedByStep[];
 	/** Problems that did not stop the push, such as issue dependencies being unavailable */
 	warnings?: string[];
+	/**
+	 * `github.project` is set: a real push also brings that board in step
+	 * (#1191), which the plan doesn't read, so it may write with no steps
+	 */
+	projectBoard?: boolean;
 }
 
 export interface PushOptions {

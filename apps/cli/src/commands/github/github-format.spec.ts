@@ -228,4 +228,11 @@ describe('project board (#1191)', () => {
 	it('prints no board line without one', () => {
 		expect(plain(formatResult(result))).not.toContain('project board');
 	});
+
+	it('counts a configured board as a write, so an in-sync push still runs', () => {
+		const plan: PushPlan = { repo: 'acme/app', steps: [], orphans: [] };
+
+		expect(hasWrites(plan)).toBe(false);
+		expect(hasWrites({ ...plan, projectBoard: true })).toBe(true);
+	});
 });

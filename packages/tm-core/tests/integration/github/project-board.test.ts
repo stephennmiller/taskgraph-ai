@@ -205,6 +205,17 @@ describe('GitHub push - project board', () => {
 		}
 	);
 
+	it('marks the plan as syncing a board only when one is configured', async () => {
+		await setup();
+		await push();
+
+		expect((await domain.planPush({ repo: REPO })).projectBoard).toBe(true);
+		project = undefined;
+		expect(
+			(await domain.planPush({ repo: REPO })).projectBoard
+		).toBeUndefined();
+	});
+
 	it('leaves the board alone without github.project', async () => {
 		await setup();
 		project = undefined;
