@@ -119,7 +119,7 @@ The setup has two parts:
 | `merge.taskgraph.driver` and `merge.taskgraph-archive.driver` (the command Git runs) | `.git/config` | **No.** Git never pushes or clones config |
 
 <Warning>
-**Each clone runs `taskgraph init --merge-driver` once.** The committed `.gitattributes` line names the driver, but the command behind it lives in each clone's own `.git/config`. A teammate who clones the repository and skips this step gets Git's normal line-by-line merge of `tasks.json`: nothing breaks, but colliding task IDs conflict as before.
+**Each clone runs `taskgraph init --merge-driver` once.** The committed `.gitattributes` line names the driver, but the command behind it lives in each clone's own `.git/config`. A teammate who clones the repository and skips this step gets Git's normal line-by-line merge of `tasks.json`: nothing breaks, but colliding task IDs conflict as before. `taskgraph doctor` flags such a clone, and `taskgraph doctor --fix` sets the driver up.
 </Warning>
 
 ### A merge setup of your own

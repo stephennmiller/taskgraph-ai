@@ -107,7 +107,14 @@ export class GithubCommand extends Command {
 			.option('--dry-run', 'Show the plan without writing anything')
 			.option('-y, --yes', 'Write without asking for confirmation')
 			.option('--repo <owner/name>', 'Repository (default: detected via gh)')
-			.option('--include-details', 'Include task details in issue bodies')
+			.option(
+				'--include-details',
+				'Include task details in issue bodies (remembered for later pushes)'
+			)
+			.option(
+				'--no-include-details',
+				'Leave task details out of issues pushed with them'
+			)
 			.option('--close-orphans', 'Close open issues whose task is gone')
 			.addOption(projectOption())
 			.option('--json', 'Print JSON (needs --yes or --dry-run)')

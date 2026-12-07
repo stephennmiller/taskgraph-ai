@@ -1,7 +1,9 @@
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import { MERGE_DRIVER_ATTRIBUTES } from '../git/merge-driver/merge-driver-files.js';
 import {
 	type CommandRunner,
 	type DoctorCheck,
@@ -28,6 +30,17 @@ function project(mcp?: object): string {
 	fs.mkdirSync(path.join(root, '.taskgraph'));
 	fs.writeFileSync(path.join(root, '.taskgraph', 'config.json'), '{}');
 	if (mcp) fs.writeFileSync(path.join(root, '.mcp.json'), JSON.stringify(mcp));
+	return root;
+}
+
+const git = (cwd: string, ...args: string[]) =>
+	execFileSync('git', args, { cwd, encoding: 'utf8', stdio: 'pipe' }).trim();
+
+/** A project in a Git repository, with these `.gitattributes` lines */
+function gitProject(attributes: string[]): string {
+	const root = project();
+	git(root, 'init', '-q');
+	fs.writeFileSync(path.join(root, '.gitattributes'), attributes.join('\n'));
 	return root;
 }
 
@@ -101,6 +114,8 @@ describe('runDoctor', () => {
 			{ name: 'data-files', status: 'pass', detail: '1' },
 			// No tasks.json yet: nothing to check
 			{ name: 'tasks', status: 'skip' },
+			// Not a Git repository: no merge driver to check
+			{ name: 'merge-driver', status: 'skip' },
 			{ name: 'plugin', status: 'pass', detail: '0.58.0' },
 			{ name: 'mcp', status: 'pass', detail: '.mcp.json' }
 		]);
@@ -303,6 +318,76 @@ describe('runDoctor', () => {
 			name: 'mcp',
 			status: 'pass',
 			detail: 'Claude Code, all projects'
+		});
+	});
+
+	describe('merge driver (#1192)', () => {
+		const mergeDriver = async (root: string, fix = false) =>
+			byName(
+				(
+					await runDoctor({
+						projectPath: root,
+						nodeVersion: '22.19.0',
+						run: noClaude,
+						fix
+					})
+				).checks
+			)['merge-driver'];
+
+		it('flags a clone whose .gitattributes names the driver its git config lacks', async () => {
+			const root = gitProject(MERGE_DRIVER_ATTRIBUTES);
+
+			expect(await mergeDriver(root)).toEqual({
+				name: 'merge-driver',
+				status: 'fail',
+				problem: 'not-set-up'
+			});
+		});
+
+		it('sets the driver up with fix', async () => {
+			const root = gitProject(MERGE_DRIVER_ATTRIBUTES);
+
+			expect(await mergeDriver(root, true)).toEqual({
+				name: 'merge-driver',
+				status: 'pass',
+				fixed: true
+			});
+			expect(git(root, 'config', '--get', 'merge.taskgraph.driver')).toContain(
+				'merge-driver %O %A %B %P'
+			);
+			expect(await mergeDriver(root)).toEqual({
+				name: 'merge-driver',
+				status: 'pass'
+			});
+		});
+
+		it('says when fix also changed .gitattributes', async () => {
+			const root = gitProject(['.taskgraph/tasks/*.json merge=taskgraph']);
+
+			expect(await mergeDriver(root, true)).toMatchObject({
+				status: 'pass',
+				fixed: true,
+				detail: 'updated .gitattributes'
+			});
+		});
+
+		it('flags a clone set up before archive.json had a driver', async () => {
+			const root = gitProject(MERGE_DRIVER_ATTRIBUTES);
+			git(root, 'config', 'merge.taskgraph.driver', 'taskgraph merge-driver');
+
+			expect((await mergeDriver(root)).status).toBe('fail');
+		});
+
+		it('skips a repository whose .gitattributes does not name the driver', async () => {
+			const root = gitProject(['*.json merge=union']);
+
+			expect(await mergeDriver(root, true)).toEqual({
+				name: 'merge-driver',
+				status: 'skip'
+			});
+			expect(fs.readFileSync(path.join(root, '.gitattributes'), 'utf8')).toBe(
+				'*.json merge=union'
+			);
 		});
 	});
 

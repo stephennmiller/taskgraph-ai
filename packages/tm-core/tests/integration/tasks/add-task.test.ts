@@ -136,6 +136,45 @@ describe('tasks.add', () => {
 			expect(added().title).toBe('Task from the AI');
 		});
 
+		it('keeps the details and test strategy passed with a prompt; the AI writes the rest', async () => {
+			await tmCore.tasks.add({
+				prompt: 'Add login',
+				details: 'Use the session cookie',
+				testStrategy: ' A failing login test passes '
+			});
+
+			expect(added()).toMatchObject({
+				title: 'Task from the AI',
+				description: 'Description from the AI',
+				details: 'Use the session cookie',
+				testStrategy: 'A failing login test passes'
+			});
+		});
+
+		it('keeps a description passed with a prompt and no title', async () => {
+			await tmCore.tasks.add({ prompt: 'p', description: 'Mine' });
+
+			expect(added()).toMatchObject({
+				title: 'Task from the AI',
+				description: 'Mine'
+			});
+		});
+
+		it('uses what the AI wrote for a blank field passed with a prompt', async () => {
+			await tmCore.tasks.add({
+				prompt: 'p',
+				description: ' ',
+				details: '\n',
+				testStrategy: '  '
+			});
+
+			expect(added()).toMatchObject({
+				description: 'Description from the AI',
+				details: 'Details from the AI',
+				testStrategy: 'Tests from the AI'
+			});
+		});
+
 		it('stores empty text, not null, when the AI leaves details out', async () => {
 			generateObject.mockResolvedValueOnce(
 				aiTask({ details: null, testStrategy: undefined }) as any
@@ -213,6 +252,18 @@ describe('tasks.add', () => {
 			});
 		});
 
+		it('saves a test strategy, trimmed, with no AI call (#1193)', async () => {
+			await tmCore.tasks.add({
+				title: 'Run the tests on every pull request',
+				testStrategy: ' Open a PR with a failing test; the check fails '
+			});
+
+			expect(generateObject).not.toHaveBeenCalled();
+			expect(added().testStrategy).toBe(
+				'Open a PR with a failing test; the check fails'
+			);
+		});
+
 		it('saves a title alone as given, with no AI call (#1149)', async () => {
 			await tmCore.tasks.add({ title: '  Only a title ' });
 
@@ -224,10 +275,14 @@ describe('tasks.add', () => {
 			});
 		});
 
-		it('still has the AI write a task given a prompt and a title but no description', async () => {
-			await tmCore.tasks.add({ title: 'Ignored', prompt: 'p' });
+		it('has the AI write the rest of a task given a prompt and a title but no description', async () => {
+			await tmCore.tasks.add({ title: 'My title', prompt: 'p' });
 
 			expect(generateObject).toHaveBeenCalledTimes(1);
+			expect(added()).toMatchObject({
+				title: 'My title',
+				description: 'Description from the AI'
+			});
 		});
 
 		it.each([{}, { title: ' ' }, { description: 'No title' }])(

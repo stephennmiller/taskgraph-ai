@@ -6,7 +6,7 @@ import {
 	formatNothingToUpdate,
 	formatTasksUpdated,
 	formatTaskUpdated,
-	formatAssigned
+	formatFieldsSet
 } from './task-update-formatters.js';
 
 const plain = (text: string) => stripVTControlCharacters(text);
@@ -200,15 +200,43 @@ describe('formatNothingToUpdate', () => {
 	});
 });
 
-describe('formatAssigned', () => {
-	it('names who the task is for, or that nobody is', () => {
-		const task = { id: 3, title: 'Store sessions' };
+describe('formatFieldsSet', () => {
+	const task = { id: 3, title: 'Store sessions' };
 
-		expect(plain(formatAssigned(task, 'octocat', 80))).toBe(
+	it('names who the task is for, or that nobody is', () => {
+		expect(plain(formatFieldsSet(task, { assignee: 'octocat' }, 80))).toBe(
 			'✓ Assigned task 3 to octocat  Store sessions'
 		);
-		expect(plain(formatAssigned(task, undefined, 80))).toBe(
+		expect(plain(formatFieldsSet(task, { assignee: undefined }, 80))).toBe(
 			'✓ Unassigned task 3  Store sessions'
+		);
+	});
+
+	it('names one field in a sentence and several in a list', () => {
+		expect(plain(formatFieldsSet(task, { renamed: true }, 80))).toBe(
+			'✓ Renamed task 3  Store sessions'
+		);
+		expect(plain(formatFieldsSet(task, { priority: 'high' }, 80))).toBe(
+			'✓ Set task 3 to high priority  Store sessions'
+		);
+		expect(plain(formatFieldsSet(task, { testStrategy: true }, 80))).toBe(
+			'✓ Set the test strategy of task 3  Store sessions'
+		);
+		expect(
+			plain(
+				formatFieldsSet(
+					task,
+					{
+						renamed: true,
+						priority: 'low',
+						testStrategy: true,
+						assignee: undefined
+					},
+					120
+				)
+			)
+		).toBe(
+			'✓ Updated task 3: renamed, low priority, new test strategy, unassigned  Store sessions'
 		);
 	});
 });

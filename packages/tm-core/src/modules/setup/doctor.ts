@@ -24,6 +24,8 @@ import {
 	resolveProjectRoot
 } from '../../common/utils/project-root-finder.js';
 import { bundledClaudeBinary } from '../ai/providers/claude-code.js';
+import { missingMergeDrivers } from '../git/merge-driver/merge-driver-files.js';
+import { setUpMergeDriver } from '../init/init.service.js';
 import {
 	type DoctorFinding,
 	type DoctorRepair,
@@ -43,6 +45,8 @@ export type DoctorCheckName =
 	| 'data-files'
 	/** Every tag's statuses, priorities, IDs and dependencies */
 	| 'tasks'
+	/** `.gitattributes` routes tasks.json to the merge driver this clone's git config defines */
+	| 'merge-driver'
 	| 'plugin'
 	| 'mcp';
 
@@ -57,7 +61,10 @@ export type DoctorProblem =
 	/** The optional plugin isn't installed in Claude Code */
 	| 'not-installed'
 	| 'disabled'
-	/** The optional MCP server isn't in the project's .mcp.json */
+	/**
+	 * The optional MCP server isn't in the project's .mcp.json, or this
+	 * clone has no merge driver for the `.gitattributes` line
+	 */
 	| 'not-set-up'
 	/** A data file doesn't parse, or the tasks break a rule: see `findings` */
 	| 'invalid';
@@ -76,8 +83,10 @@ export interface DoctorCheck {
 	findings?: DoctorFinding[];
 	/** `tasks` with `fix`: what was changed in tasks.json */
 	repaired?: DoctorRepair[];
-	/** `tasks` with `fix`: why nothing was repaired */
+	/** `tasks` or `merge-driver` with `fix`: why nothing was repaired */
 	repairError?: string;
+	/** `merge-driver` with `fix`: doctor just set it up */
+	fixed?: boolean;
 }
 
 export interface DoctorReport {
@@ -105,7 +114,7 @@ export interface DoctorOptions {
 	claudeConfigFile?: string;
 	/** The Claude Code bundled with the Agent SDK, null for none; defaults to the installed one */
 	bundledClaude?: string | null;
-	/** Repair what has one safe answer in tasks.json (`doctor --fix`) */
+	/** Repair what has one safe answer: tasks.json, the merge driver (`doctor --fix`) */
 	fix?: boolean;
 }
 
@@ -368,6 +377,41 @@ async function checkData(root: string, fix: boolean): Promise<DoctorCheck[]> {
 	];
 }
 
+/**
+ * `.gitattributes` names the TaskGraph merge driver but this clone's git
+ * config doesn't define it, so git merges tasks.json line by line (#1192).
+ * `fix` sets it up as `init --merge-driver` does.
+ */
+function checkMergeDriver(root: string, fix: boolean): DoctorCheck {
+	const missing = missingMergeDrivers(root);
+	if (missing === null) return { name: 'merge-driver', status: 'skip' };
+	if (missing.length === 0) return { name: 'merge-driver', status: 'pass' };
+	if (fix) {
+		try {
+			const { attributes } = setUpMergeDriver(root);
+			if (missingMergeDrivers(root)?.length === 0) {
+				return {
+					name: 'merge-driver',
+					status: 'pass',
+					fixed: true,
+					// The committed file changed too, so say so (#1192 review)
+					...((attributes === 'created' || attributes === 'updated') && {
+						detail: `${attributes} .gitattributes`
+					})
+				};
+			}
+		} catch (error) {
+			return {
+				name: 'merge-driver',
+				status: 'fail',
+				problem: 'not-set-up',
+				repairError: (error as Error).message
+			};
+		}
+	}
+	return { name: 'merge-driver', status: 'fail', problem: 'not-set-up' };
+}
+
 function readText(file: string): string | null {
 	try {
 		return fs.readFileSync(file, 'utf8');
@@ -378,7 +422,7 @@ function readText(file: string): string | null {
 
 /**
  * Check Node, Claude Code and its sign-in, the project and its data files
- * and tasks (doctor-data.ts), the plugin and the MCP server. Checks that
+ * and tasks (doctor-data.ts), its merge driver, the plugin and the MCP server. Checks that
  * need Claude Code are skipped when it's missing.
  */
 export async function runDoctor(
@@ -426,6 +470,9 @@ export async function runDoctor(
 					{ name: 'data-files', status: 'skip' },
 					{ name: 'tasks', status: 'skip' }
 				] satisfies DoctorCheck[])),
+		inProject
+			? checkMergeDriver(root, options.fix === true)
+			: { name: 'merge-driver', status: 'skip' },
 		claudeFound
 			? checkPlugin(pluginList, cliVersion, root)
 			: { name: 'plugin', status: 'skip' },

@@ -27,11 +27,11 @@ const updateOne = vi.fn(async (input: unknown, hooks: unknown) => ({
 	update: await updateWithPrompt(input, hooks)
 }));
 const updateFrom = vi.fn();
-/** tm-core assigning without an AI call */
-const assignOnly = (assigned: object) =>
+/** tm-core setting fields without an AI call */
+const editOnly = (edited: object) =>
 	updateOne.mockImplementationOnce(async (_input, hooks: any) => {
-		hooks.onAssigned(assigned);
-		return { assigned } as any;
+		hooks.onEdited(edited);
+		return { edited } as any;
 	});
 const strip = (text: string) => text.replace(/\x1b\[[0-9;]*m/g, '');
 
@@ -86,7 +86,7 @@ describe('update-task and update', () => {
 		new UpdateCommand().parseAsync(args, { from: 'user' });
 
 	it('update-task --assignee assigns without a prompt or the AI', async () => {
-		assignOnly({ ...task, assignee: 'octocat' });
+		editOnly({ ...task, assignee: 'octocat' });
 
 		await updateTask('3', '--assignee', '@OctoCat');
 
@@ -95,6 +95,50 @@ describe('update-task and update', () => {
 			expect.anything()
 		);
 		expect(out).toEqual(['✓ Assigned task 3 to octocat  Store sessions']);
+	});
+
+	it('update --title and --priority set them without a prompt or the AI (#1187)', async () => {
+		editOnly({ ...task, title: 'Check headings', priority: 'high' });
+
+		await update('3', '--title', 'Check headings', '--priority', 'high');
+
+		expect(updateOne).toHaveBeenCalledWith(
+			expect.objectContaining({
+				id: '3',
+				title: 'Check headings',
+				priority: 'high',
+				assignee: undefined,
+				prompt: undefined
+			}),
+			expect.anything()
+		);
+		expect(out).toEqual([
+			'✓ Updated task 3: renamed, high priority  Check headings'
+		]);
+	});
+
+	it('update --test-strategy sets it without a prompt or the AI (#1193)', async () => {
+		editOnly({ ...task, testStrategy: 'Open a failing PR' });
+
+		await update('3', '--test-strategy', 'Open a failing PR');
+
+		expect(updateOne).toHaveBeenCalledWith(
+			expect.objectContaining({
+				id: '3',
+				testStrategy: 'Open a failing PR',
+				prompt: undefined
+			}),
+			expect.anything()
+		);
+		expect(out).toEqual(['✓ Set the test strategy of task 3  Store sessions']);
+	});
+
+	it('update --priority alone prints one line', async () => {
+		editOnly({ ...task, priority: 'low' });
+
+		await update('3', '--priority=LOW');
+
+		expect(out).toEqual(['✓ Set task 3 to low priority  Store sessions']);
 	});
 
 	it('update-task hands tm-core the task and prompt, then confirms the rewrite', async () => {
@@ -258,7 +302,7 @@ describe('update-task and update', () => {
 	});
 
 	it('update --id and --assignee work on one task', async () => {
-		assignOnly({ ...task, assignee: 'octocat' });
+		editOnly({ ...task, assignee: 'octocat' });
 
 		await update('--id=3', '--assignee=octocat');
 
@@ -330,6 +374,11 @@ describe('update-task and update', () => {
 	it.each([
 		[['3', '--from=3', '--prompt=x'], 'Give a task ID or --from, not both'],
 		[['--from=3', '--append', '--prompt=x'], '--append works on one task'],
+		[['--from=3', '--title=x', '--prompt=x'], '--title works on one task'],
+		[
+			['--from=3', '--test-strategy=x', '--prompt=x'],
+			'--test-strategy works on one task'
+		],
 		[['--from=3'], 'Missing prompt']
 	])('update %o exits 1 before tm-core', async (args, message) => {
 		await expect(update(...args)).rejects.toThrow('exit 1');

@@ -24,7 +24,10 @@ import {
 } from '../../common/constants/paths.js';
 import { TaskGraphError } from '../../common/errors/taskgraph-error.js';
 import { getLogger } from '../../common/logger/index.js';
-import { setResponseLanguage } from '../config/services/project-settings.js';
+import {
+	setProjectName,
+	setResponseLanguage
+} from '../config/services/project-settings.js';
 import { resolvesWithin } from '../migration/import-paths.js';
 import {
 	findOnPath,
@@ -84,6 +87,8 @@ export interface InitProjectOptions {
 	aliases?: boolean;
 	/** Written to config.json's global.responseLanguage */
 	responseLanguage?: string;
+	/** Written to config.json's global.projectName (default: TaskGraph) */
+	projectName?: string;
 	/** Import the upstream project's folder after setting up */
 	importUpstream?: boolean;
 	/**
@@ -351,6 +356,14 @@ export function initializeProject(
 	const imported = options.importUpstream
 		? importUpstreamProject(targetDir)
 		: undefined;
+
+	// After the import, which would replace it with the upstream project's name
+	if (options.projectName !== undefined) {
+		const result = setProjectName(targetDir, options.projectName);
+		if (!result.success) {
+			report('warn', `Failed to set project name: ${result.error.message}`);
+		}
+	}
 
 	if (options.aliases) {
 		const failed = addShellAliases();

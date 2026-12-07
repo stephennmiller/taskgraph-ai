@@ -4,6 +4,7 @@
 
 import { createHash } from 'node:crypto';
 import type { Task } from '../../../common/types/index.js';
+import { normalizeAcceptanceCriteria } from '../../tasks/utils/acceptance-criteria.js';
 import type { RenderedIssue } from '../types.js';
 
 export const BASE_LABEL = 'taskgraph';
@@ -32,6 +33,12 @@ export function parseMarker(body: string): { tag: string; id: string } | null {
 	} catch {
 		return null;
 	}
+}
+
+/** `taskgraph` and `taskgraph:*` labels belong to push; any other label is left alone */
+export function isTaskgraphLabel(name: string): boolean {
+	const lower = name.toLowerCase();
+	return lower === BASE_LABEL || lower.startsWith(`${BASE_LABEL}:`);
 }
 
 /** Labels are capped at 50 characters by GitHub */
@@ -71,6 +78,13 @@ export function renderIssue(task: Task, ctx: RenderContext): RenderedIssue {
 			return `- [${mark}] ${id}.${st.id} ${st.title}`;
 		});
 		sections.push(`### Subtasks\n${items.join('\n')}`);
+	}
+
+	const criteria = normalizeAcceptanceCriteria(task.acceptanceCriteria).map(
+		(c) => `- [${c.checked ? 'x' : ' '}] ${c.text}`
+	);
+	if (criteria.length) {
+		sections.push(`### Acceptance criteria\n${criteria.join('\n')}`);
 	}
 
 	if (ctx.includeDetails) {

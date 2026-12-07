@@ -37,6 +37,7 @@ export interface AddTaskCommandOptions {
 	title?: string;
 	description?: string;
 	details?: string;
+	testStrategy?: string;
 	dependencies?: string;
 	discoveredFrom?: string;
 	priority?: string;
@@ -67,11 +68,12 @@ export class AddTaskCommand extends Command {
 			.addOption(legacyFileOption())
 			.option(
 				'--prompt <prompt>',
-				'What the task should do; the AI writes the title and description'
+				'What the task should do; the AI writes the fields you leave out'
 			)
 			.option('--title <title>', 'The same as the [title] argument')
 			.option('-d, --description <description>', 'Task description')
 			.option('--details <details>', 'Implementation details')
+			.option('--test-strategy <text>', 'How to check the task is done')
 			.option(
 				'--dependencies <dependencies>',
 				'Tasks this one depends on, comma separated'
@@ -97,8 +99,8 @@ export class AddTaskCommand extends Command {
 			.addOption(tagOption())
 			.addOption(projectOption())
 			.action(async (words: string[], options: AddTaskCommandOptions) => {
-				// The AI writes the title from --prompt, so these words would be
-				// dropped: a title, or the rest of a prompt typed without quotes
+				// These words may be the rest of a prompt typed without quotes;
+				// --title still goes with --prompt
 				if (words.length > 0 && options.prompt !== undefined) {
 					printError(
 						`add-task takes a title or --prompt, not both: "${terminalSafe(words.join(' '))}"`,
@@ -159,6 +161,7 @@ export class AddTaskCommand extends Command {
 					title: options.title,
 					description: options.description,
 					details: options.details,
+					testStrategy: options.testStrategy,
 					dependencies: options.dependencies
 						?.split(',')
 						.map((id) => id.trim())

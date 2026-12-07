@@ -47,6 +47,17 @@ describe('parse-prd prompt: dependencies and priority', () => {
 		);
 	});
 
+	it('asks to respect independence the PRD states and to give a reason for each dependency (#1185)', () => {
+		const { systemPrompt } = load(0);
+
+		expect(systemPrompt).toContain(
+			"when the PRD says parts are independent or can be built in any order, they don't depend on each other"
+		);
+		expect(systemPrompt).toContain(
+			'For each dependency, add one line to "details" saying why'
+		);
+	});
+
 	it('does not ask for pseudo-code', () => {
 		const { systemPrompt } = load(0);
 

@@ -492,7 +492,8 @@ export class ParsePrdService {
 				existingIds: append ? [...keptIds, ...archived.ids] : [],
 				defaultPriority,
 				prd,
-				promptStartId: nextId
+				promptStartId: nextId,
+				warn
 			});
 			return [...kept, ...added];
 		});

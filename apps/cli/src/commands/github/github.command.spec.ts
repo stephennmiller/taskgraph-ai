@@ -379,6 +379,19 @@ describe('GithubCommand', () => {
 			);
 		});
 
+		// #1181: no flag leaves the choice to each issue's last push
+		it.each([
+			[[], undefined],
+			[['--include-details'], true],
+			[['--no-include-details'], false]
+		])('passes %j to core as includeDetails %s', async (flags, expected) => {
+			(command as any).tmCore.close = vi.fn();
+
+			await command.parseAsync(['push', '--yes', ...flags], { from: 'user' });
+
+			expect(github.push.mock.calls[0][0].includeDetails).toBe(expected);
+		});
+
 		it('shows the plan on --dry-run and never writes or asks', async () => {
 			github.push.mockResolvedValue(RESULT({ dryRun: true }));
 

@@ -139,6 +139,7 @@ describe('add_task', () => {
 				prompt: 'ignored',
 				title: 'T',
 				description: 'D',
+				testStrategy: 'S',
 				research: true,
 				tag: 'feature',
 				projectRoot: project
@@ -150,6 +151,7 @@ describe('add_task', () => {
 			expect.objectContaining({
 				prompt: undefined,
 				title: 'T',
+				testStrategy: 'S',
 				research: false,
 				tag: 'feature'
 			}),

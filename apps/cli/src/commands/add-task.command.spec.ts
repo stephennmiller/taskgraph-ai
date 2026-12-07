@@ -121,6 +121,19 @@ describe('add-task', () => {
 		);
 	});
 
+	it('passes --test-strategy to tm-core with the title (#1193)', async () => {
+		await run('Run the tests', '--test-strategy', 'Open a failing PR');
+
+		expect(add).toHaveBeenCalledWith(
+			expect.objectContaining({
+				title: 'Run the tests',
+				testStrategy: 'Open a failing PR',
+				prompt: undefined
+			}),
+			expect.any(Object)
+		);
+	});
+
 	it('refuses a title argument and a different --title', async () => {
 		await expect(run('Fix login', '--title=Fix logout')).rejects.toThrow(
 			'exit 1'
@@ -133,7 +146,7 @@ describe('add-task', () => {
 	});
 
 	it.each([
-		// The title would be dropped: the AI writes one from the prompt
+		// Ambiguous: a title, or a prompt typed without quotes
 		[['Fix', 'it', '--prompt=Users get a 500 on login']],
 		// A prompt typed without quotes: --prompt would be only "Add"
 		[['--prompt', 'Add', 'a', 'health', 'check']],

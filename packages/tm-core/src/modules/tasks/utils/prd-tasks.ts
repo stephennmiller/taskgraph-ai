@@ -9,7 +9,10 @@ import {
 	assignMetadata,
 	reconcileDependencySources
 } from '../../dependencies/dependency-provenance.js';
-import { numberGeneratedTasks } from '../../prd/generated-tasks.js';
+import {
+	addFileDependencies,
+	numberGeneratedTasks
+} from '../../prd/generated-tasks.js';
 import { prdSourceMetadata } from '../../prd/prd-deltas.js';
 import type { PrdSection } from '../../prd/prd-sections.js';
 import { setGeneratedCriteria } from './acceptance-criteria.js';
@@ -124,6 +127,8 @@ export interface PrepareGeneratedTasksOptions {
 	prd?: { path: string; sections: PrdSection[] };
 	/** The first ID the prompt told the model to use; a dependency below it names an existing task */
 	promptStartId?: number;
+	/** Told when a task names a file a later task creates */
+	warn?: (message: string) => void;
 }
 
 /** The model's tasks, numbered from `startId` and ready to store */
@@ -141,6 +146,7 @@ export function prepareGeneratedTasks(
 		startId,
 		existingIds
 	});
+	addFileDependencies(rawTasks, numbered, options.warn);
 
 	const now = new Date().toISOString();
 	return rawTasks.map(({ section, files, complexity, ...task }, index) => {

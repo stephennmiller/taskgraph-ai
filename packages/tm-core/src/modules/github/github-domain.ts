@@ -111,7 +111,7 @@ export class GitHubDomain {
 	}
 
 	async push(options: PushOptions = {}): Promise<PushResult> {
-		const { plan, client, tasks } = await this.prepare(options);
+		const { plan, client, tasks, remote } = await this.prepare(options);
 		const counts = { created: 0, updated: 0, skipped: 0, closed: 0 };
 
 		if (options.dryRun) {
@@ -132,6 +132,7 @@ export class GitHubDomain {
 		const done = await executePush(plan, tasks, {
 			client,
 			tasks: this.requireTasks(),
+			remote,
 			includeDetails: options.includeDetails,
 			delayMs: options.delayMs,
 			sleep: this.options.sleep,
@@ -376,7 +377,7 @@ export class GitHubDomain {
 					)
 				}
 			: full;
-		return { plan, client, tasks };
+		return { plan, client, tasks, remote };
 	}
 
 	private async preparePull(options: PullOptions) {

@@ -33,7 +33,8 @@ taskgraph github unlink 3               # forget the issue task 3 is linked to
 | Option | Effect |
 |--------|--------|
 | `--repo <owner/name>` | Write to this repository instead of the detected one |
-| `--include-details` | Add the task `details` and `testStrategy` fields to issue bodies (left out by default) |
+| `--include-details` | Add the task `details` and `testStrategy` fields to issue bodies (left out by default). Later pushes keep them without the flag |
+| `--no-include-details` | Remove `details` and `testStrategy` from issues pushed with them |
 | `--close-orphans` | Close open issues whose task no longer exists |
 | `--json` | Machine-readable output |
 
@@ -111,7 +112,7 @@ Creates, updates and closes issues. **It is a preview unless you pass `dryRun: f
 | `allTags` | Push every tag. Cannot be combined with `tag` |
 | `id` | Comma-separated top-level task IDs to push |
 | `repo` | Optional `owner/name` |
-| `includeDetails` | Include `details` and `testStrategy` in bodies |
+| `includeDetails` | Include `details` and `testStrategy` in bodies. Left out, each issue keeps the choice of its last push; `false` removes them |
 | `closeOrphans` | Close open issues whose task is gone |
 
 The result has the plan (one step per task: `create`, `update`, `skip` or `close`, with a reason), the counts, and any orphan issues.
@@ -119,8 +120,8 @@ The result has the plan (one step per task: `create`, `update`, `skip` or `close
 ## What an issue looks like
 
 - **Title:** `[<id>] <task title>`
-- **Body:** a hidden marker on the first line, the description, `Blocked by #N` lines for dependencies that already have issues, and a `### Subtasks` checklist. Subtasks are part of the parent's issue, not separate issues.
-- **Labels:** `taskgraph`, `taskgraph:priority/<priority>`, `taskgraph:status/<status>` while the task is open, and `taskgraph:tag/<tag>`. TaskGraph creates missing labels.
+- **Body:** a hidden marker on the first line, the description, `Blocked by #N` lines for dependencies that already have issues, a `### Subtasks` checklist, and the acceptance criteria as an `### Acceptance criteria` checklist, ticked as you check them off. Subtasks are part of the parent's issue, not separate issues.
+- **Labels:** `taskgraph`, `taskgraph:priority/<priority>`, `taskgraph:status/<status>` while the task is open, and `taskgraph:tag/<tag>`. TaskGraph creates missing labels, and changes only labels named `taskgraph` or starting with `taskgraph:`; labels people add on GitHub, such as `bug`, stay.
 - **State:** `done` closes the issue as completed, `cancelled` closes it as not planned, anything else is open.
 
 An unchanged task is skipped, so running `push` again is cheap and safe.
@@ -133,7 +134,7 @@ After the first push, each task stores its issue in its `metadata.github` field.
 
 ## Limits
 
-- **Content is one way.** Only status and the assignee are read back, by `pull`, and an issue's body is read once, by `import`. Edits to an issue's title, body or subtask checkboxes are not, and the next push of a changed task overwrites them along with the labels and state.
+- **Content is one way.** Only status and the assignee are read back, by `pull`, and an issue's body is read once, by `import`. Edits to an issue's title, body or subtask checkboxes are not, and the next push of a changed task overwrites them along with its own labels and the state.
 - **Orphans are reported, not closed,** unless you pass `--close-orphans` or `closeOrphans: true`.
 - **`--id` and `id` match top-level tasks.** Subtasks follow their parent.
 - **Each `gh` call gets 60 seconds.** One that takes longer, for example on a stalled network or a credential prompt nobody can answer, is stopped and the command fails with a non-zero exit. A push keeps the links it saved before that, and the next push carries on from there.

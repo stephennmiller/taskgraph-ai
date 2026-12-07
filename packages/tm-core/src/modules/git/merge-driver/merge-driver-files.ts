@@ -281,6 +281,45 @@ export class NotAGitRepositoryError extends Error {
 const git = (projectRoot: string, args: string[]) =>
 	runGitSync(args, { cwd: projectRoot }).trim();
 
+/** A `git config` value, or '' when it isn't set */
+function gitConfig(projectRoot: string, args: string[]): string {
+	try {
+		return git(projectRoot, ['config', ...args]);
+	} catch {
+		return ''; // not set
+	}
+}
+
+/**
+ * The TaskGraph merge drivers that `.gitattributes` routes tasks.json or
+ * archive.json to but that no git config defines, so git text-merges the
+ * file without a word: a fresh clone has the committed attributes but not
+ * `.git/config` (#1192). Null when no attribute names one of them, or
+ * outside a Git work tree; empty when every one is defined.
+ */
+export function missingMergeDrivers(projectRoot: string): string[] | null {
+	let output: string;
+	try {
+		output = git(projectRoot, [
+			'check-attr',
+			'merge',
+			'--',
+			...MERGED_FILES.map(({ file }) => file)
+		]);
+	} catch {
+		return null; // not a Git work tree, or no git
+	}
+	// `<path>: merge: <value>`, one line per file
+	const ours = MERGED_FILES.map(({ driver }) => driver);
+	const routed = [
+		...new Set(output.split('\n').map((line) => line.split(': ').pop()))
+	].filter((value): value is string => ours.includes(value ?? ''));
+	if (routed.length === 0) return null;
+	return routed.filter(
+		(name) => gitConfig(projectRoot, ['--get', `merge.${name}.driver`]) === ''
+	);
+}
+
 /** Whether `projectRoot` is inside a Git work tree */
 export function isInsideGitWorkTree(projectRoot: string): boolean {
 	try {
@@ -350,18 +389,8 @@ function configureDriver(
 	command: string
 ): MergeDriverInstallResult['config'] {
 	const key = `merge.${name}`;
-	const read = (entry: string) => {
-		try {
-			return git(projectRoot, [
-				'config',
-				'--local',
-				'--get',
-				`${key}.${entry}`
-			]);
-		} catch {
-			return ''; // not set
-		}
-	};
+	const read = (entry: string) =>
+		gitConfig(projectRoot, ['--local', '--get', `${key}.${entry}`]);
 	const driver = read('driver');
 	if (driver === command) return 'unchanged';
 	// Someone set up their own driver under this name; don't replace it

@@ -9,6 +9,7 @@ import {
 	planInit,
 	setUpMergeDriver
 } from './init.service.js';
+import { UPSTREAM_DIR } from '../migration/upstream-import.js';
 import { ALIAS_LINE } from './shell-aliases.js';
 
 const git = (cwd: string, ...args: string[]) =>
@@ -187,6 +188,56 @@ describe('initializeProject', () => {
 
 		expect(read('.gitignore')).toContain('# Task files\n.taskgraph/tasks/\n');
 		expect(exists('.gitattributes')).toBe(false);
+	});
+
+	it('saves the project name to config.json (#1183)', () => {
+		initializeProject({
+			projectRoot: projectDir,
+			claudeCode: false,
+			projectName: ' tidemark '
+		});
+
+		const config = JSON.parse(read('.taskgraph/config.json'));
+		expect(config.global.projectName).toBe('tidemark');
+	});
+
+	it('keeps the --name over the imported project name', () => {
+		write(
+			`${UPSTREAM_DIR}/config.json`,
+			JSON.stringify({ global: { projectName: 'Upstream' } })
+		);
+		write(
+			`${UPSTREAM_DIR}/tasks/tasks.json`,
+			JSON.stringify({ master: { tasks: [] } })
+		);
+
+		initializeProject({
+			projectRoot: projectDir,
+			claudeCode: false,
+			initGit: false,
+			projectName: 'tidemark',
+			importUpstream: true
+		});
+
+		const config = JSON.parse(read('.taskgraph/config.json'));
+		expect(config.global.projectName).toBe('tidemark');
+	});
+
+	it('keeps the default name and warns on a name with a line break', () => {
+		const result = initializeProject({
+			projectRoot: projectDir,
+			claudeCode: false,
+			projectName: 'tide\nmark'
+		});
+
+		const config = JSON.parse(read('.taskgraph/config.json'));
+		expect(config.global.projectName).toBe('TaskGraph');
+		expect(result.problems).toEqual([
+			expect.objectContaining({
+				level: 'warn',
+				message: expect.stringContaining('Failed to set project name')
+			})
+		]);
 	});
 
 	it('skips git init with initGit: false and Claude Code with claudeCode: false', () => {
