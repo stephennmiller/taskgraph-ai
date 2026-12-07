@@ -64,6 +64,12 @@ describe('statusFromIssue', () => {
 		expect(statusFromIssue(custom)).toBe('pending');
 	});
 
+	it('reads status labels whatever their case, as GitHub matches them', () => {
+		const relabelled = issue({ labels: ['tg', 'tg:status/review'] });
+
+		expect(statusFromIssue(relabelled, undefined, 'TG')).toBe('review');
+	});
+
 	it('treats an open issue without a status label as pending', () => {
 		expect(statusFromIssue(issue())).toBe('pending');
 	});

@@ -38,11 +38,14 @@ export function statusFromIssue(
 		return issue.stateReason === 'not_planned' ? 'cancelled' : 'done';
 	}
 	// shortcut: the default prefix is read for every custom one; drop it a release after labelPrefix ships (#1190)
-	const prefixes = ownedPrefixes(labelPrefix).map((p) => `${p}:status/`);
+	// GitHub label names are case-insensitive, so `TG:status/x` is `tg:status/x`
+	const prefixes = ownedPrefixes(labelPrefix).map(
+		(p) => `${p.toLowerCase()}:status/`
+	);
 	const fromLabels = issue.labels
 		.flatMap((label) =>
 			prefixes
-				.filter((p) => label.startsWith(p))
+				.filter((p) => label.toLowerCase().startsWith(p))
 				.map((p) => label.slice(p.length))
 		)
 		.filter((status): status is TaskStatus =>
