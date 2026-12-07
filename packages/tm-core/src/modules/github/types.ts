@@ -100,10 +100,28 @@ export interface OrphanIssue {
 	taskId?: string;
 }
 
+/**
+ * GitHub "blocked by" relationships push adds to or removes from one issue
+ * to match its task's dependencies (#1186)
+ */
+export interface BlockedByStep {
+	tag: string;
+	taskId: string;
+	issueNumber: number;
+	/** Issue numbers to add as blockers */
+	add: number[];
+	/** Issue numbers to remove as blockers; only issues linked to a task */
+	remove: number[];
+}
+
 export interface PushPlan {
 	repo: string;
 	steps: PlanStep[];
 	orphans: OrphanIssue[];
+	/** Left out when GitHub's issue dependencies could not be read */
+	blockedBy?: BlockedByStep[];
+	/** Problems that did not stop the push, such as issue dependencies being unavailable */
+	warnings?: string[];
 }
 
 export interface PushOptions {
@@ -136,9 +154,12 @@ export interface PushResult {
 	updated: number;
 	skipped: number;
 	closed: number;
+	/** "Blocked by" relationships added and removed on GitHub */
+	blockedByAdded: number;
+	blockedByRemoved: number;
 	orphans: OrphanIssue[];
-	/** Things a push could not do, such as a configured milestone that is missing */
-	warnings?: string[];
+	/** The plan's warnings, and things writing the push could not do, such as a missing milestone */
+	warnings: string[];
 }
 
 /**

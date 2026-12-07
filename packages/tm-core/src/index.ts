@@ -169,6 +169,7 @@ export {
 	planSync
 } from './modules/github/index.js';
 export type {
+	BlockedByStep,
 	GitHubClient,
 	GitHubDomainOptions,
 	GitHubLink,

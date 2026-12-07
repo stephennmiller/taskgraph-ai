@@ -288,7 +288,10 @@ Pull (`pull-planner.ts`) is a three-way merge against `lastPushedStatus`:
 | changed       | changed, differs    | conflict, local kept         |
 
 Push runs in two passes: create every missing issue, then update bodies
-and state. Links are recovered by a `(tag, id)` marker in the issue body.
+and state. A third pass then matches each issue's GitHub "blocked by"
+relationships to its task's dependencies (#1186); it removes only
+blockers linked to a task, and a failure there is a warning, not an error.
+Links are recovered by a `(tag, id)` marker in the issue body.
 
 Invariant: `lastPushedStatus` is the status GitHub holds for the issue.
 Pass 1 records the status of the issue it created or recovered, and pass 2

@@ -47,7 +47,10 @@ const pushResult = {
 	updated: 0,
 	skipped: 0,
 	closed: 0,
-	orphans: []
+	blockedByAdded: 0,
+	blockedByRemoved: 0,
+	orphans: [],
+	warnings: []
 };
 
 beforeEach(() => {

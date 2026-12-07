@@ -87,6 +87,11 @@ class InMemoryGitHub implements GitHubClient {
 	async ensureLabels(): Promise<void> {
 		this.writes++;
 	}
+	// Issue dependencies are covered in blocked-by.test.ts
+	async getBlockedBy() {
+		return new Map();
+	}
+	async changeBlockedBy(): Promise<void> {}
 }
 
 const milestoneOf = (issue: RemoteIssue) =>

@@ -19,6 +19,11 @@ import { nextTaskId } from '../tasks/utils/archive.js';
 import { parseTaskIds } from '../tasks/validation/task-id.js';
 import type { GitHubClient } from './adapters/github-client.interface.js';
 import { GhCliClient } from './adapters/gh-cli-client.js';
+import {
+	blockedByWarning,
+	linkedIssueNumbers,
+	planBlockedBy
+} from './services/blocked-by.js';
 import { DEFAULT_LABEL_PREFIX } from './services/issue-renderer.js';
 import { planImport } from './services/import-planner.js';
 import { executePush } from './services/push-executor.js';
@@ -118,6 +123,7 @@ export class GitHubDomain {
 		const { plan, client, tasks, remote, labelPrefix } =
 			await this.prepare(options);
 		const counts = { created: 0, updated: 0, skipped: 0, closed: 0 };
+		const warnings = plan.warnings ?? [];
 
 		if (options.dryRun) {
 			for (const step of plan.steps) {
@@ -131,7 +137,16 @@ export class GitHubDomain {
 				)[step.action];
 				counts[key]++;
 			}
-			return { dryRun: true, plan, ...counts, orphans: plan.orphans };
+			const blockedBy = plan.blockedBy ?? [];
+			return {
+				dryRun: true,
+				plan,
+				...counts,
+				blockedByAdded: blockedBy.reduce((n, s) => n + s.add.length, 0),
+				blockedByRemoved: blockedBy.reduce((n, s) => n + s.remove.length, 0),
+				orphans: plan.orphans,
+				warnings
+			};
 		}
 
 		const done = await executePush(plan, tasks, {
@@ -141,11 +156,18 @@ export class GitHubDomain {
 			labelPrefix,
 			includeDetails: options.includeDetails,
 			milestones: this.options.getMilestones?.(),
+			syncBlockedBy: plan.blockedBy !== undefined,
 			delayMs: options.delayMs,
 			sleep: this.options.sleep,
 			now: this.options.now
 		});
-		return { dryRun: false, plan, ...done, orphans: plan.orphans };
+		return {
+			dryRun: false,
+			plan,
+			...done,
+			orphans: plan.orphans,
+			warnings: [...warnings, ...done.warnings]
+		};
 	}
 
 	/** Work out which task statuses a pull would change, without writing anything */
@@ -386,6 +408,15 @@ export class GitHubDomain {
 					)
 				}
 			: full;
+		// Issue dependencies are an extra: if GitHub can't give them, say so once and push the rest
+		try {
+			const relations = await client.getBlockedBy(
+				linkedIssueNumbers(tasks, repo)
+			);
+			plan.blockedBy = planBlockedBy(repo, plan.steps, tasks, relations);
+		} catch (error) {
+			plan.warnings = [blockedByWarning(error)];
+		}
 		return { plan, client, tasks, remote, labelPrefix };
 	}
 

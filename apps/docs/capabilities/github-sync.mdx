@@ -129,7 +129,7 @@ Creates, updates and closes issues. **It is a preview unless you pass `dryRun: f
 | `includeDetails` | Include `details` and `testStrategy` in bodies. Left out, each issue keeps the choice of its last push; `false` removes them |
 | `closeOrphans` | Close open issues whose task is gone |
 
-The result has the plan (one step per task: `create`, `update`, `skip` or `close`, with a reason), the counts, any orphan issues, and any `warnings`, such as a configured milestone the repository lacks.
+The result has the plan (one step per task: `create`, `update`, `skip` or `close`, with a reason, and a `blockedBy` list of the "blocked by" relationships to add and remove), the counts, any orphan issues, and `warnings`, such as a configured milestone the repository lacks or issue dependencies GitHub can't give.
 
 ## What an issue looks like
 
@@ -137,6 +137,7 @@ The result has the plan (one step per task: `create`, `update`, `skip` or `close
 - **Body:** a hidden marker on the first line, the description, `Blocked by #N` lines for dependencies that already have issues, a `### Subtasks` checklist, and the acceptance criteria as an `### Acceptance criteria` checklist, ticked as you check them off. Subtasks are part of the parent's issue, not separate issues.
 - **Labels:** `taskgraph`, `taskgraph:priority/<priority>`, `taskgraph:status/<status>` while the task is open, and `taskgraph:tag/<tag>`. TaskGraph changes only labels named `taskgraph` or starting with `taskgraph:`; labels people add on GitHub, such as `bug`, stay. To use another word than `taskgraph`, see [Label prefix](#label-prefix).
 - **State:** `done` closes the issue as completed, `cancelled` closes it as not planned, anything else is open.
+- **Relationships:** each dependency that has an issue is also set as a GitHub "blocked by" relationship, so it shows in the issue's Relationships panel and as a blocked icon on project boards. Push adds the ones missing and removes ones that point at an issue linked to another task the task no longer depends on. A "blocked by" you added by hand to any other issue stays. Where GitHub has no issue dependencies, push writes everything else and prints one warning.
 
 An unchanged task is skipped, so running `push` again is cheap and safe.
 

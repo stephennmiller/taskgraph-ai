@@ -57,6 +57,10 @@ class FakeGitHub implements GitHubClient {
 		return [];
 	}
 	async ensureLabels() {}
+	async getBlockedBy() {
+		return new Map();
+	}
+	async changeBlockedBy() {}
 }
 
 const makeTask = (id: string, overrides: Partial<Task> = {}): Task => ({
