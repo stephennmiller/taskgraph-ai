@@ -1,0 +1,84 @@
+/**
+ * @fileoverview Plans GitHub's native "blocked by" relationships from task
+ * dependencies (#1186). Pure; the push reads and writes them.
+ */
+
+import type { IssueRelations } from '../adapters/github-client.interface.js';
+import type { BlockedByStep, PlanStep, SyncTask } from '../types.js';
+import { getLink } from './sync-planner.js';
+
+/** Issue numbers of every task linked in `repo`: the issues push manages */
+export function linkedIssueNumbers(tasks: SyncTask[], repo: string): number[] {
+	return tasks.flatMap(({ task }) => {
+		const link = getLink(task, repo);
+		return link ? [link.issueNumber] : [];
+	});
+}
+
+/**
+ * For each planned task with a linked issue, the blockers to add and remove
+ * so the issue's "blocked by" list matches the task's dependencies that have
+ * issues. Only blockers linked to a task are removed: one added by hand to
+ * any other issue stays
+ * @param tasks Every task loaded, for dependency issue numbers
+ * @param relations What GitHub holds, for the linked issues
+ */
+export function planBlockedBy(
+	repo: string,
+	steps: PlanStep[],
+	tasks: SyncTask[],
+	relations: ReadonlyMap<number, IssueRelations>
+): BlockedByStep[] {
+	const key = (tag: string, id: string) => `${tag}\u0000${id}`;
+	const numbers = new Map<string, number>();
+	for (const { tag, task } of tasks) {
+		const link = getLink(task, repo);
+		if (link) numbers.set(key(tag, String(task.id)), link.issueNumber);
+	}
+	const byKey = new Map(tasks.map((t) => [key(t.tag, String(t.task.id)), t]));
+	const numberOf = new Map(
+		[...relations].map(([number, issue]) => [issue.id, number])
+	);
+
+	const result: BlockedByStep[] = [];
+	for (const step of steps) {
+		if (step.action === 'close') continue;
+		const target = byKey.get(key(step.tag, step.taskId));
+		const link = target && getLink(target.task, repo);
+		// Push never changes an imported issue
+		if (!link || link.imported) continue;
+		const issue = relations.get(link.issueNumber);
+		if (!issue) continue;
+		const wanted = new Set(
+			(target.task.dependencies ?? [])
+				.map((dep) => numbers.get(key(step.tag, String(dep))))
+				.filter(
+					(n): n is number =>
+						n !== undefined && n !== link.issueNumber && relations.has(n)
+				)
+		);
+		const current = new Set(
+			issue.blockedBy
+				.map((id) => numberOf.get(id))
+				.filter((n): n is number => n !== undefined)
+		);
+		const add = [...wanted].filter((n) => !current.has(n));
+		const remove = [...current].filter((n) => !wanted.has(n));
+		if (add.length + remove.length > 0) {
+			result.push({
+				tag: step.tag,
+				taskId: step.taskId,
+				issueNumber: link.issueNumber,
+				add,
+				remove
+			});
+		}
+	}
+	return result;
+}
+
+/** The one warning a push gives when it can't sync "blocked by" relationships */
+export function blockedByWarning(error: unknown): string {
+	const message = error instanceof Error ? error.message : String(error);
+	return `Dependencies were not synced as GitHub "blocked by" relationships (the "Blocked by #N" lines are in the issue bodies): ${message}`;
+}

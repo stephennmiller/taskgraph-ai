@@ -24,12 +24,19 @@ import type {
 	SyncTask
 } from '../types.js';
 import {
-	BASE_LABEL,
+	DEFAULT_LABEL_PREFIX,
 	hashIssue,
 	isTaskgraphLabel,
+	labelSpec,
 	renderIssue
 } from './issue-renderer.js';
+import {
+	blockedByWarning,
+	linkedIssueNumbers,
+	planBlockedBy
+} from './blocked-by.js';
 import { statusFromIssue } from './issue-status.js';
+import { syncProjectBoard } from './project-board.js';
 import { getLink } from './sync-planner.js';
 
 /** The slice of TasksDomain the executor needs */
@@ -42,6 +49,14 @@ export interface ExecutorDeps {
 	remote: RemoteIssue[];
 	/** Left out, each issue keeps the choice of its last push */
 	includeDetails?: boolean;
+	/** Milestone title per tag (`github.milestones`); set on new issues only */
+	milestones?: ReadonlyMap<string, string>;
+	/** `github.labelPrefix`; defaults to `taskgraph` */
+	labelPrefix?: string;
+	/** Sync GitHub's "blocked by" relationships; off when the plan couldn't read them */
+	syncBlockedBy?: boolean;
+	/** `github.project` as configured; left out, no board is synced (#1191) */
+	project?: unknown;
 	delayMs?: number;
 	sleep?: (ms: number) => Promise<void>;
 	now?: () => Date;
@@ -52,6 +67,12 @@ export interface ExecutionCounts {
 	updated: number;
 	skipped: number;
 	closed: number;
+	blockedByAdded: number;
+	blockedByRemoved: number;
+	/** Set when a project board is configured */
+	project?: { added: number; updated: number };
+	/** Things the push could not do, such as a missing milestone or issue dependencies */
+	warnings: string[];
 }
 
 const defaultSleep = (ms: number) =>
@@ -74,11 +95,15 @@ export async function executePush(
 	const sleep = deps.sleep ?? defaultSleep;
 	const now = deps.now ?? (() => new Date());
 	const delayMs = deps.delayMs ?? 400;
+	const prefix = deps.labelPrefix ?? DEFAULT_LABEL_PREFIX;
 	const counts: ExecutionCounts = {
 		created: 0,
 		updated: 0,
 		skipped: 0,
-		closed: 0
+		closed: 0,
+		blockedByAdded: 0,
+		blockedByRemoved: 0,
+		warnings: []
 	};
 
 	const byKey = new Map(
@@ -102,6 +127,7 @@ export async function executePush(
 	const render = ({ tag, task }: SyncTask) =>
 		renderIssue(task, {
 			tag,
+			labelPrefix: prefix,
 			includeDetails: detailsFor(task),
 			issueNumbers: numbers.get(tag)
 		});
@@ -110,7 +136,7 @@ export async function executePush(
 	const labelsOn = new Map(deps.remote.map((i) => [i.number, i.labels]));
 	const withOthers = (own: string[], current: string[]) => [
 		...own,
-		...current.filter((l) => !isTaskgraphLabel(l))
+		...current.filter((l) => !isTaskgraphLabel(l, prefix))
 	];
 
 	/**
@@ -211,19 +237,31 @@ export async function executePush(
 		);
 	}
 
-	const labels = new Set<string>([BASE_LABEL]);
+	const labels = new Set<string>([prefix]);
 	for (const step of pending) {
 		const target = find(step);
 		if (target) for (const l of render(target).labels) labels.add(l);
 	}
-	if (pending.length > 0) await client.ensureLabels([...labels]);
+	if (pending.length > 0) {
+		await client.ensureLabels([...labels].map((l) => labelSpec(l, prefix)));
+	}
+
+	const creates = pending.filter((s) => s.action === 'create');
+	const milestoneOf = await resolveMilestones(
+		client,
+		repo,
+		new Set(creates.map((s) => s.tag)),
+		deps.milestones,
+		counts.warnings
+	);
 
 	// Pass 1: create missing issues so every task has a number
-	for (const step of pending.filter((s) => s.action === 'create')) {
+	for (const step of creates) {
 		const target = find(step);
 		if (!target) continue;
 		const rendered = render(target);
 		const assignee = assigneeOf(target.task);
+		const milestone = milestoneOf.get(step.tag);
 		await pace();
 		const issue = await withAssigneeHint(
 			() =>
@@ -231,7 +269,8 @@ export async function executePush(
 					title: rendered.title,
 					body: rendered.body,
 					labels: rendered.labels,
-					...(assignee && { assignees: [assignee] })
+					...(assignee && { assignees: [assignee] }),
+					...(milestone !== undefined && { milestone })
 				}),
 			{ assignee, repo, taskId: step.taskId }
 		);
@@ -242,7 +281,7 @@ export async function executePush(
 			issue.number,
 			issue.url,
 			hashIssue(asCreated(rendered)),
-			statusFromIssue(issue),
+			statusFromIssue(issue, undefined, prefix),
 			heldBy(issue, assignee)
 		);
 		counts.created++;
@@ -297,6 +336,46 @@ export async function executePush(
 		if (step.action === 'update') counts.updated++;
 	}
 
+	// Pass 3: "blocked by" relationships, now that every issue exists. An
+	// extra, so a failure is one warning and the push goes on (#1186)
+	if (deps.syncBlockedBy) {
+		try {
+			const relations = await client.getBlockedBy(
+				linkedIssueNumbers(tasks, repo)
+			);
+			const idOf = (n: number) => relations.get(n)?.id as string;
+			for (const step of planBlockedBy(repo, plan.steps, tasks, relations)) {
+				for (const change of ['add', 'remove'] as const) {
+					for (const n of step[change]) {
+						await pace();
+						await client.changeBlockedBy(
+							change,
+							idOf(step.issueNumber),
+							idOf(n)
+						);
+						counts[change === 'add' ? 'blockedByAdded' : 'blockedByRemoved']++;
+					}
+				}
+			}
+		} catch (error) {
+			counts.warnings.push(blockedByWarning(error));
+		}
+	}
+
+	// Pass 4: the project board, now that every issue exists (#1191)
+	if (deps.project !== undefined) {
+		const { warnings, ...board } = await syncProjectBoard(
+			client,
+			deps.project,
+			repo,
+			plan.steps,
+			tasks,
+			pace
+		);
+		counts.project = board;
+		counts.warnings.push(...warnings);
+	}
+
 	for (const step of plan.steps.filter((s) => s.action === 'close')) {
 		if (step.issueNumber === undefined) continue;
 		await pace();
@@ -308,6 +387,35 @@ export async function executePush(
 	}
 
 	return counts;
+}
+
+/**
+ * The milestone number for each tag that gets new issues and has a
+ * milestone configured, reading the repo's milestones once. A title the
+ * repo doesn't have adds a warning; its issues are created without one
+ */
+async function resolveMilestones(
+	client: GitHubClient,
+	repo: string,
+	tags: Set<string>,
+	titles: ReadonlyMap<string, string> | undefined,
+	warnings: string[]
+): Promise<Map<string, number>> {
+	const numbers = new Map<string, number>();
+	const wanted = [...(titles ?? [])].filter(([tag]) => tags.has(tag));
+	if (wanted.length === 0) return numbers;
+	const byTitle = new Map(
+		(await client.listMilestones()).map((m) => [m.title, m.number])
+	);
+	for (const [tag, title] of wanted) {
+		const number = byTitle.get(title);
+		if (number !== undefined) numbers.set(tag, number);
+		else
+			warnings.push(
+				`Milestone "${title}" (github.milestones for tag ${tag}) is not in ${repo}; new issues for that tag have no milestone`
+			);
+	}
+	return numbers;
 }
 
 /**

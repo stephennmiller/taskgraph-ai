@@ -13,6 +13,7 @@
  */
 
 import {
+	type BlockedByStep,
 	type GitHubStatus,
 	type ImportResult,
 	type PlanStep,
@@ -48,8 +49,26 @@ function countSteps(plan: PushPlan): Record<PlanStep['action'], number> {
 /** True when the plan would change something on GitHub */
 export function hasWrites(plan: PushPlan): boolean {
 	const counts = countSteps(plan);
-	return counts.create + counts.update + counts.close > 0;
+	return (
+		counts.create + counts.update + counts.close > 0 ||
+		(plan.blockedBy?.length ?? 0) > 0 ||
+		plan.projectBoard === true
+	);
 }
+
+const issueList = (numbers: number[]) => numbers.map((n) => `#${n}`).join(', ');
+
+/** `  blocked-by [master] 3 #12: add #10, remove #11` */
+function describeBlockedBy(step: BlockedByStep): string {
+	const changes = [
+		step.add.length > 0 ? `add ${issueList(step.add)}` : '',
+		step.remove.length > 0 ? `remove ${issueList(step.remove)}` : ''
+	].filter(Boolean);
+	return `  ${chalk.yellow('blocked-by')} [${step.tag}] ${step.taskId} #${step.issueNumber}: ${changes.join(', ')}`;
+}
+
+const warningLines = (warnings: string[]) =>
+	warnings.map((w) => chalk.yellow(`Warning: ${w}`));
 
 function describeStep(step: PlanStep): string {
 	const label = ACTION_LABEL[step.action](step.action.padEnd(6));
@@ -69,6 +88,7 @@ export function formatPlan(plan: PushPlan): string {
 	for (const step of plan.steps.filter((s) => s.action !== 'skip')) {
 		lines.push(describeStep(step));
 	}
+	for (const step of plan.blockedBy ?? []) lines.push(describeBlockedBy(step));
 	if (plan.orphans.length > 0) {
 		const orphans = plan.orphans.length;
 		lines.push(
@@ -81,14 +101,32 @@ export function formatPlan(plan: PushPlan): string {
 			lines.push(`  #${orphan.issueNumber} ${orphan.title}`);
 		}
 	}
+	if (plan.warnings?.length) lines.push('', ...warningLines(plan.warnings));
 	return lines.join('\n');
 }
 
 export function formatResult(result: PushResult): string {
+	result = sanitizeForTerminal(result);
 	const prefix = result.dryRun ? 'would be ' : '';
+	const relations = result.blockedByAdded + result.blockedByRemoved > 0;
+	// formatPlan already printed the plan's own warnings
+	const fromWrite = result.warnings.filter(
+		(w) => !result.plan.warnings?.includes(w)
+	);
 	return [
 		chalk.bold(result.dryRun ? 'Dry run, nothing written' : 'Push complete'),
-		`  ${prefix}created ${result.created}, ${prefix}updated ${result.updated}, unchanged ${result.skipped}, ${prefix}closed ${result.closed}`
+		`  ${prefix}created ${result.created}, ${prefix}updated ${result.updated}, unchanged ${result.skipped}, ${prefix}closed ${result.closed}`,
+		...(relations
+			? [
+					`  blocked-by relationships: ${prefix}added ${result.blockedByAdded}, ${prefix}removed ${result.blockedByRemoved}`
+				]
+			: []),
+		...(result.project
+			? [
+					`  project board: added ${result.project.added}, fields set ${result.project.updated}`
+				]
+			: []),
+		...warningLines(fromWrite)
 	].join('\n');
 }
 

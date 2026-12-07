@@ -19,7 +19,12 @@ import { nextTaskId } from '../tasks/utils/archive.js';
 import { parseTaskIds } from '../tasks/validation/task-id.js';
 import type { GitHubClient } from './adapters/github-client.interface.js';
 import { GhCliClient } from './adapters/gh-cli-client.js';
-import { BASE_LABEL } from './services/issue-renderer.js';
+import {
+	blockedByWarning,
+	linkedIssueNumbers,
+	planBlockedBy
+} from './services/blocked-by.js';
+import { DEFAULT_LABEL_PREFIX } from './services/issue-renderer.js';
 import { planImport } from './services/import-planner.js';
 import { executePush } from './services/push-executor.js';
 import { planPull } from './services/pull-planner.js';
@@ -49,6 +54,12 @@ export interface GitHubDomainOptions {
 	clientFactory?: (repo: string) => GitHubClient;
 	/** Tag pushed when a push names none; without it every tag is pushed */
 	getActiveTag?: () => string;
+	/** Milestone title per tag that push puts new issues in (`github.milestones`) */
+	getMilestones?: () => ReadonlyMap<string, string>;
+	/** `github.labelPrefix`; without it labels start with `taskgraph` */
+	getLabelPrefix?: () => string;
+	/** `github.project` from config.json: the board push keeps in step (#1191) */
+	getProject?: () => unknown;
 	sleep?: (ms: number) => Promise<void>;
 	now?: () => Date;
 }
@@ -111,8 +122,10 @@ export class GitHubDomain {
 	}
 
 	async push(options: PushOptions = {}): Promise<PushResult> {
-		const { plan, client, tasks, remote } = await this.prepare(options);
+		const { plan, client, tasks, remote, labelPrefix } =
+			await this.prepare(options);
 		const counts = { created: 0, updated: 0, skipped: 0, closed: 0 };
+		const warnings = plan.warnings ?? [];
 
 		if (options.dryRun) {
 			for (const step of plan.steps) {
@@ -126,19 +139,38 @@ export class GitHubDomain {
 				)[step.action];
 				counts[key]++;
 			}
-			return { dryRun: true, plan, ...counts, orphans: plan.orphans };
+			const blockedBy = plan.blockedBy ?? [];
+			return {
+				dryRun: true,
+				plan,
+				...counts,
+				blockedByAdded: blockedBy.reduce((n, s) => n + s.add.length, 0),
+				blockedByRemoved: blockedBy.reduce((n, s) => n + s.remove.length, 0),
+				orphans: plan.orphans,
+				warnings
+			};
 		}
 
 		const done = await executePush(plan, tasks, {
 			client,
 			tasks: this.requireTasks(),
 			remote,
+			labelPrefix,
 			includeDetails: options.includeDetails,
+			milestones: this.options.getMilestones?.(),
+			syncBlockedBy: plan.blockedBy !== undefined,
+			project: this.options.getProject?.(),
 			delayMs: options.delayMs,
 			sleep: this.options.sleep,
 			now: this.options.now
 		});
-		return { dryRun: false, plan, ...done, orphans: plan.orphans };
+		return {
+			dryRun: false,
+			plan,
+			...done,
+			orphans: plan.orphans,
+			warnings: [...warnings, ...done.warnings]
+		};
 	}
 
 	/** Work out which task statuses a pull would change, without writing anything */
@@ -326,7 +358,8 @@ export class GitHubDomain {
 		const client = this.client(repo);
 		const tag = this.resolveTag(options);
 		const tasks = await this.loadTasks(tag);
-		const remote = await client.listIssues(BASE_LABEL);
+		const labelPrefix = this.options.getLabelPrefix?.() ?? DEFAULT_LABEL_PREFIX;
+		const remote = await client.listIssues(labelPrefix);
 		const wanted = this.resolveTaskIds(options.taskIds);
 		if (wanted) {
 			const known = new Set(tasks.map((t) => String(t.task.id)));
@@ -338,11 +371,11 @@ export class GitHubDomain {
 				);
 			}
 		}
-		return { repo, client, tag, tasks, remote, wanted };
+		return { repo, client, tag, tasks, remote, wanted, labelPrefix };
 	}
 
 	private async prepare(options: PushOptions) {
-		const { repo, client, tag, tasks, remote, wanted } =
+		const { repo, client, tag, tasks, remote, wanted, labelPrefix } =
 			await this.scope(options);
 		// A token that cannot read its own user (Actions' GITHUB_TOKEN) only
 		// turns off link recovery; any other failure, a rate limit (also 403)
@@ -365,7 +398,8 @@ export class GitHubDomain {
 			includeDetails: options.includeDetails,
 			closeOrphans: options.closeOrphans,
 			scopeTags: tag ? [tag] : undefined,
-			viewer
+			viewer,
+			labelPrefix
 		});
 		// Plan against every task so unselected ones are not mistaken for
 		// orphans, then keep only the selected steps
@@ -377,15 +411,27 @@ export class GitHubDomain {
 					)
 				}
 			: full;
-		return { plan, client, tasks, remote };
+		// Issue dependencies are an extra: if GitHub can't give them, say so once and push the rest
+		try {
+			const relations = await client.getBlockedBy(
+				linkedIssueNumbers(tasks, repo)
+			);
+			plan.blockedBy = planBlockedBy(repo, plan.steps, tasks, relations);
+		} catch (error) {
+			plan.warnings = [blockedByWarning(error)];
+		}
+		if (this.options.getProject?.() !== undefined) plan.projectBoard = true;
+		return { plan, client, tasks, remote, labelPrefix };
 	}
 
 	private async preparePull(options: PullOptions) {
-		const { repo, client, tasks, wanted, ...rest } = await this.scope(options);
+		const { repo, client, tasks, wanted, labelPrefix, ...rest } =
+			await this.scope(options);
 		const selected = wanted
 			? tasks.filter((t) => wanted.includes(String(t.task.id)))
 			: tasks;
-		// Imported issues don't carry the taskgraph label: read every issue
+		// Imported issues don't carry the bare label, nor do issues pushed
+		// before a prefix change: read every issue
 		let remote = rest.remote;
 		const labeled = new Set(remote.map((i) => i.number));
 		const missing = selected.some((t) => {
@@ -394,7 +440,7 @@ export class GitHubDomain {
 		});
 		if (missing) remote = await client.listIssues(undefined, 'all');
 		return {
-			plan: planPull({ repo, tasks: selected, remote }),
+			plan: planPull({ repo, tasks: selected, remote, labelPrefix }),
 			tasks: selected
 		};
 	}

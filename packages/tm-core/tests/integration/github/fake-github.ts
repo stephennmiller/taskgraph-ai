@@ -5,8 +5,10 @@
 
 import type { Task } from '../../../src/common/types/index.js';
 import type {
+	BoardField,
 	CreateIssueInput,
 	GitHubClient,
+	ProjectBoard,
 	UpdateIssueInput
 } from '../../../src/modules/github/adapters/github-client.interface.js';
 import type { RemoteIssue } from '../../../src/modules/github/types.js';
@@ -15,6 +17,19 @@ export const REPO = 'acme/app';
 
 export class FakeGitHub implements GitHubClient {
 	issues: RemoteIssue[] = [];
+	/** "Blocked by" relationships by node id (`I<number>`, or any id for another repo's issue) */
+	blockedBy = new Map<string, Set<string>>();
+	/** Answer getBlockedBy as a GitHub without issue dependencies does */
+	noDependencies = false;
+	relationWrites = 0;
+	/** The project board; null answers as a board that can't be found */
+	board: ProjectBoard | null = null;
+	/** Board items by issue number, with each field's option id */
+	items = new Map<
+		number,
+		{ id: string } & Partial<Record<BoardField, string>>
+	>();
+	boardWrites = 0;
 	async getRepo() {
 		return { fullName: REPO, url: `https://github.com/${REPO}` };
 	}
@@ -60,7 +75,71 @@ export class FakeGitHub implements GitHubClient {
 				: issue.assignees.filter((a) => !lower.includes(a));
 		return { ...issue };
 	}
+	async listMilestones() {
+		return [];
+	}
 	async ensureLabels() {}
+	async getBlockedBy(numbers: number[]) {
+		if (this.noDependencies) {
+			throw new Error("Field 'blockedBy' doesn't exist on type 'Issue'");
+		}
+		const found = this.issues.filter((i) => numbers.includes(i.number));
+		return new Map(
+			found.map((i) => [
+				i.number,
+				{
+					id: `I${i.number}`,
+					blockedBy: [...(this.blockedBy.get(`I${i.number}`) ?? [])]
+				}
+			])
+		);
+	}
+	async changeBlockedBy(
+		change: 'add' | 'remove',
+		issueId: string,
+		blockingIssueId: string
+	) {
+		this.relationWrites++;
+		const set = this.blockedBy.get(issueId) ?? new Set<string>();
+		if (change === 'add') set.add(blockingIssueId);
+		else set.delete(blockingIssueId);
+		this.blockedBy.set(issueId, set);
+	}
+	async getProject() {
+		return this.board;
+	}
+	async getProjectItems(numbers: number[]) {
+		const found = this.issues.filter((i) => numbers.includes(i.number));
+		return new Map(
+			found.map((i) => {
+				const item = this.items.get(i.number);
+				return [
+					i.number,
+					{ id: `I${i.number}`, ...(item && { item: { ...item } }) }
+				];
+			})
+		);
+	}
+	async addToProject(_projectId: string, contentId: string) {
+		this.boardWrites++;
+		const number = Number(contentId.slice(1));
+		this.items.set(number, { id: `PVTI_${number}` });
+		return `PVTI_${number}`;
+	}
+	async setProjectField(
+		_projectId: string,
+		itemId: string,
+		fieldId: string,
+		optionId: string
+	) {
+		this.boardWrites++;
+		const item = [...this.items.values()].find((i) => i.id === itemId);
+		if (!item) throw new Error(`no item ${itemId}`);
+		const kind = Object.entries(this.board?.fields ?? {}).find(
+			([, f]) => f?.id === fieldId
+		)?.[0] as BoardField;
+		item[kind] = optionId;
+	}
 }
 
 export const makeTask = (id: string, overrides: Partial<Task> = {}): Task => ({

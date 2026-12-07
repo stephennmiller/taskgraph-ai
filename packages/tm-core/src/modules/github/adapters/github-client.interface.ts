@@ -5,6 +5,7 @@
 
 import type {
 	IssueState,
+	LabelSpec,
 	IssueStateReason,
 	RemoteIssue,
 	RepoInfo
@@ -16,12 +17,37 @@ export interface CreateIssueInput {
 	labels: string[];
 	/** Logins to assign to the new issue */
 	assignees?: string[];
+	/** Milestone number to put the new issue in */
+	milestone?: number;
 }
 
 export interface UpdateIssueInput
-	extends Partial<Omit<CreateIssueInput, 'assignees'>> {
+	extends Partial<Omit<CreateIssueInput, 'assignees' | 'milestone'>> {
 	state?: IssueState;
 	stateReason?: IssueStateReason;
+}
+
+/** An issue's GraphQL node id, and the node ids of the issues blocking it */
+export interface IssueRelations {
+	id: string;
+	blockedBy: string[];
+}
+
+/** The two single-select fields push sets on a project board (#1191) */
+export type BoardField = 'status' | 'priority';
+
+/** A Projects (v2) board: its node id and, per field found, its options */
+export interface ProjectBoard {
+	id: string;
+	fields: Partial<
+		Record<BoardField, { id: string; options: { id: string; name: string }[] }>
+	>;
+}
+
+/** An issue's node id, and its item on the board with each field's option id */
+export interface ProjectIssue {
+	id: string;
+	item?: { id: string } & Partial<Record<BoardField, string>>;
 }
 
 export interface GitHubClient {
@@ -38,6 +64,44 @@ export interface GitHubClient {
 		change: 'add' | 'remove',
 		logins: string[]
 	): Promise<RemoteIssue>;
-	/** Create any of the labels that do not exist yet */
-	ensureLabels(labels: string[]): Promise<void>;
+	/** Every milestone in the repository, open and closed */
+	listMilestones(): Promise<Array<{ number: number; title: string }>>;
+	/** Create any of the labels that do not exist yet; an existing one keeps its colour */
+	ensureLabels(labels: LabelSpec[]): Promise<void>;
+	/**
+	 * Each issue's node id and "blocked by" issues, by issue number; an issue
+	 * that doesn't exist is left out. Throws where GitHub has no issue
+	 * dependencies
+	 */
+	getBlockedBy(numbers: number[]): Promise<Map<number, IssueRelations>>;
+	/** Add or remove one "blocked by" relationship, by node ids */
+	changeBlockedBy(
+		change: 'add' | 'remove',
+		issueId: string,
+		blockingIssueId: string
+	): Promise<void>;
+	/**
+	 * The board `number` of user or organization `owner`, with the
+	 * single-select fields of these names; null when it can't be found
+	 */
+	getProject(
+		owner: string,
+		number: number,
+		fieldNames: Record<BoardField, string>
+	): Promise<ProjectBoard | null>;
+	/** Each issue's node id and item on board `projectId`; missing issues left out */
+	getProjectItems(
+		numbers: number[],
+		projectId: string,
+		fieldNames: Record<BoardField, string>
+	): Promise<Map<number, ProjectIssue>>;
+	/** Add an issue to a board; returns the new item's id */
+	addToProject(projectId: string, contentId: string): Promise<string>;
+	/** Set a single-select field on a board item */
+	setProjectField(
+		projectId: string,
+		itemId: string,
+		fieldId: string,
+		optionId: string
+	): Promise<void>;
 }

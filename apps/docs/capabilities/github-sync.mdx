@@ -38,6 +38,61 @@ taskgraph github unlink 3               # forget the issue task 3 is linked to
 | `--close-orphans` | Close open issues whose task no longer exists |
 | `--json` | Machine-readable output |
 
+### Milestones
+
+To put the issues push creates into a milestone, name it by title for each tag in `.taskgraph/config.json`:
+
+```json
+{
+  "github": {
+    "milestones": { "master": "Tidemark v1" }
+  }
+}
+```
+
+Push reads the repository's milestones once per run, open and closed, and sets the milestone only on issues it creates. It never changes the milestone of an existing issue, so one someone moved stays where they put it. Push doesn't create milestones: when the repository has none with that title, push creates the tag's issues without one and says so after the counts (`warnings` in `--json` output and the MCP result). `--dry-run` doesn't check the title.
+
+### Project board
+
+To keep a GitHub Projects board in step, name it in `.taskgraph/config.json`: the user or organization that owns it, and its number (the `3` in `github.com/orgs/acme/projects/3`):
+
+```json
+{
+  "github": {
+    "project": { "owner": "acme", "number": 3 }
+  }
+}
+```
+
+Push then adds each issue it manages to the board, new and existing, and sets two single-select fields:
+
+| Field | Task | Option |
+|-------|------|--------|
+| Status | `pending`, its dependencies done | Ready |
+| Status | `pending`, a dependency not done | Blocked |
+| Status | `in-progress` | In progress |
+| Status | `review` | In review |
+| Status | `done` | Done |
+| Status | `deferred`, `cancelled`, `blocked` | Deferred, Cancelled, Blocked |
+| Priority | `critical`, `high`, `medium`, `low` | Critical, High, Medium, Low |
+
+So a task moves from Blocked to Ready on the next push after its dependencies are done. Option names are matched without regard to case. When your board names them differently, set the field name or any option name; the rest keep the defaults:
+
+```json
+{
+  "github": {
+    "project": {
+      "owner": "acme",
+      "number": 3,
+      "status": { "field": "Stage", "options": { "pending": "Todo", "review": "QA" } },
+      "priority": { "options": { "critical": "P0", "high": "P1", "medium": "P2", "low": "P3" } }
+    }
+  }
+}
+```
+
+Push reads the board's fields once per run and changes a value only when it differs from what the board holds. It doesn't create boards, fields or options, and it leaves imported issues alone. A board push can't find or read, a field it lacks, or an option name it doesn't have is a warning after the counts (`warnings` in `--json` output and the MCP result), and the rest of the push goes ahead. `gh` needs the `project` scope to write to a board: run `gh auth refresh -s project` once. `--dry-run` doesn't read the board, so with one configured push runs (and asks to confirm) even when no issue changes.
+
 ## Pulling status
 
 `taskgraph github pull` reads the issues once and updates task statuses. It never writes to GitHub. It takes the same `--tag`, `--all-tags`, `--id`, `--repo`, `--dry-run`, `--yes` and `--json` options as `push`, and it asks before changing a status unless you pass `--yes`.
@@ -56,7 +111,7 @@ For each linked task, pull compares three statuses: the one at the last push or 
 - **Both changed to the same status:** pull records them as in sync.
 - **Both changed to different statuses:** this is a conflict. The task keeps its local status and is listed in the plan. Run `taskgraph github push` to overwrite GitHub with it.
 
-Tasks that were never pushed or imported, or whose issue is gone, are skipped. Pull reads issues with the `taskgraph` label; when a linked issue lacks it (an imported one), pull reads every issue in the repository instead.
+Tasks that were never pushed or imported, or whose issue is gone, are skipped. Pull reads issues with the `taskgraph` label (or your [label prefix](#label-prefix)); when a linked issue lacks it (an imported one, or one not relabelled yet after a prefix change), pull reads every issue in the repository instead.
 
 ## Assignees
 
@@ -115,16 +170,40 @@ Creates, updates and closes issues. **It is a preview unless you pass `dryRun: f
 | `includeDetails` | Include `details` and `testStrategy` in bodies. Left out, each issue keeps the choice of its last push; `false` removes them |
 | `closeOrphans` | Close open issues whose task is gone |
 
-The result has the plan (one step per task: `create`, `update`, `skip` or `close`, with a reason), the counts, and any orphan issues.
+The result has the plan (one step per task: `create`, `update`, `skip` or `close`, with a reason, and a `blockedBy` list of the "blocked by" relationships to add and remove), the counts, any orphan issues, `warnings`, such as a configured milestone the repository lacks or issue dependencies GitHub can't give, and with a project board configured, `project`: how many issues were added to it and how many Status and Priority values were set.
 
 ## What an issue looks like
 
 - **Title:** `[<id>] <task title>`
 - **Body:** a hidden marker on the first line, the description, `Blocked by #N` lines for dependencies that already have issues, a `### Subtasks` checklist, and the acceptance criteria as an `### Acceptance criteria` checklist, ticked as you check them off. Subtasks are part of the parent's issue, not separate issues.
-- **Labels:** `taskgraph`, `taskgraph:priority/<priority>`, `taskgraph:status/<status>` while the task is open, and `taskgraph:tag/<tag>`. TaskGraph creates missing labels, and changes only labels named `taskgraph` or starting with `taskgraph:`; labels people add on GitHub, such as `bug`, stay.
+- **Labels:** `taskgraph`, `taskgraph:priority/<priority>`, `taskgraph:status/<status>` while the task is open, and `taskgraph:tag/<tag>`. TaskGraph changes only labels named `taskgraph` or starting with `taskgraph:`; labels people add on GitHub, such as `bug`, stay. To use another word than `taskgraph`, see [Label prefix](#label-prefix).
 - **State:** `done` closes the issue as completed, `cancelled` closes it as not planned, anything else is open.
+- **Relationships:** each dependency that has an issue is also set as a GitHub "blocked by" relationship, so it shows in the issue's Relationships panel and as a blocked icon on project boards. Push adds the ones missing and removes ones that point at an issue linked to another task the task no longer depends on. A "blocked by" you added by hand to any other issue stays. Where GitHub has no issue dependencies, push writes everything else and prints one warning.
 
 An unchanged task is skipped, so running `push` again is cheap and safe.
+
+TaskGraph creates the labels a push needs when the repository doesn't have them yet, each kind with its own colour and a description. A label that already exists keeps the colour and description it has, so you can restyle them on GitHub.
+
+| Label | Colour | Description |
+|-------|--------|-------------|
+| `taskgraph` | gray | Managed by TaskGraph; don't remove |
+| `priority/critical`, `high`, `medium`, `low` | dark red, red, yellow, gray | Critical / High / Medium / Low priority |
+| `status/pending`, `in-progress`, `review`, `blocked`, `deferred` | light gray, blue, purple, red, gray | Pending / In progress / In review / Blocked / Deferred |
+| `tag/<name>` | gray | TaskGraph tag: `<name>` |
+
+### Label prefix
+
+Set `github.labelPrefix` in `.taskgraph/config.json` to start the labels with another word than `taskgraph`:
+
+```json
+{
+  "github": { "labelPrefix": "tg" }
+}
+```
+
+Push then writes `tg`, `tg:priority/high`, `tg:status/pending` and `tg:tag/master`, and push and pull find their issues by the bare `tg` label. The prefix is up to 30 characters, with no comma and no spaces at either end; anything else stops push and pull with an error that names the setting.
+
+After you change it, the next push relabels every issue it linked: it replaces the `taskgraph` labels with the new ones and keeps everyone else's. Until then, pull still reads status from the `taskgraph:status/<x>` labels, so no task reads as `pending` in between. Only the default `taskgraph` prefix is read that way: if you change a prefix you set to another one, or back to `taskgraph`, push before you pull, and remove the old labels from the issues yourself.
 
 ## How tasks stay linked
 

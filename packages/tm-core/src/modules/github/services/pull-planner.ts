@@ -20,8 +20,10 @@ import { getLink } from './sync-planner.js';
 export interface PullPlanInput {
 	repo: string;
 	tasks: SyncTask[];
-	/** Issues carrying the taskgraph label, open and closed, plus imported ones */
+	/** Issues carrying the prefix's bare label, open and closed, plus imported ones */
 	remote: RemoteIssue[];
+	/** `github.labelPrefix`; defaults to `taskgraph` */
+	labelPrefix?: string;
 }
 
 export function planPull(input: PullPlanInput): PullPlan {
@@ -54,7 +56,7 @@ export function planPull(input: PullPlanInput): PullPlan {
 		const to =
 			link.imported && issue.state === 'open'
 				? 'pending'
-				: statusFromIssue(issue, link.lastPushedStatus);
+				: statusFromIssue(issue, link.lastPushedStatus, input.labelPrefix);
 		const step = {
 			...base,
 			issueNumber: link.issueNumber,

@@ -53,7 +53,25 @@ class FakeGitHub implements GitHubClient {
 	async changeAssignees(): Promise<RemoteIssue> {
 		throw new Error('these tests assign nobody');
 	}
+	async listMilestones() {
+		return [];
+	}
 	async ensureLabels() {}
+	async getBlockedBy() {
+		return new Map();
+	}
+	async changeBlockedBy() {}
+	// Project boards are covered in project-board.test.ts
+	async getProject(): Promise<null> {
+		return null;
+	}
+	async getProjectItems() {
+		return new Map();
+	}
+	async addToProject(): Promise<string> {
+		throw new Error('no project board here');
+	}
+	async setProjectField(): Promise<void> {}
 }
 
 const makeTask = (id: string, overrides: Partial<Task> = {}): Task => ({

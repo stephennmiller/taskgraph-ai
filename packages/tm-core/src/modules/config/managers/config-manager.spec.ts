@@ -257,6 +257,26 @@ describe('ConfigManager', () => {
 			}
 		);
 
+		it('reads github.milestones per tag, leaving out entries that are not titles', () => {
+			(manager as any).config = JSON.parse(
+				'{"github":{"milestones":{"master":" Tidemark v1 ","__proto__":"Proto","bad":3,"empty":" "}}}'
+			);
+
+			expect([...manager.getGitHubMilestones()]).toEqual([
+				['master', 'Tidemark v1'],
+				['__proto__', 'Proto']
+			]);
+		});
+
+		it.each([undefined, 'v1', ['v1']])(
+			'has no milestones when github.milestones is %j',
+			(milestones) => {
+				(manager as any).config = { github: { milestones } };
+
+				expect(manager.getGitHubMilestones().size).toBe(0);
+			}
+		);
+
 		it('should return project root', () => {
 			expect(manager.getProjectRoot()).toBe(testProjectRoot);
 		});

@@ -40,6 +40,14 @@ export interface RenderedIssue {
 	stateReason?: IssueStateReason;
 }
 
+/** A label as push creates it when the repo doesn't have it yet */
+export interface LabelSpec {
+	name: string;
+	/** Hex colour without the `#` */
+	color: string;
+	description: string;
+}
+
 /** An issue as read back from GitHub */
 export interface RemoteIssue {
 	number: number;
@@ -92,10 +100,33 @@ export interface OrphanIssue {
 	taskId?: string;
 }
 
+/**
+ * GitHub "blocked by" relationships push adds to or removes from one issue
+ * to match its task's dependencies (#1186)
+ */
+export interface BlockedByStep {
+	tag: string;
+	taskId: string;
+	issueNumber: number;
+	/** Issue numbers to add as blockers */
+	add: number[];
+	/** Issue numbers to remove as blockers; only issues linked to a task */
+	remove: number[];
+}
+
 export interface PushPlan {
 	repo: string;
 	steps: PlanStep[];
 	orphans: OrphanIssue[];
+	/** Left out when GitHub's issue dependencies could not be read */
+	blockedBy?: BlockedByStep[];
+	/** Problems that did not stop the push, such as issue dependencies being unavailable */
+	warnings?: string[];
+	/**
+	 * `github.project` is set: a real push also brings that board in step
+	 * (#1191), which the plan doesn't read, so it may write with no steps
+	 */
+	projectBoard?: boolean;
 }
 
 export interface PushOptions {
@@ -128,7 +159,17 @@ export interface PushResult {
 	updated: number;
 	skipped: number;
 	closed: number;
+	/** "Blocked by" relationships added and removed on GitHub */
+	blockedByAdded: number;
+	blockedByRemoved: number;
+	/**
+	 * Issues added to the `github.project` board and Status/Priority values
+	 * set there; only on a real push with a board configured (#1191)
+	 */
+	project?: { added: number; updated: number };
 	orphans: OrphanIssue[];
+	/** The plan's warnings, and things writing the push could not do, such as a missing milestone */
+	warnings: string[];
 }
 
 /**

@@ -18,7 +18,7 @@ import { statusFromIssue } from './issue-status.js';
 export interface PlanInput {
 	repo: string;
 	tasks: SyncTask[];
-	/** Issues carrying the taskgraph label, open and closed */
+	/** Issues carrying the prefix's bare label, open and closed */
 	remote: RemoteIssue[];
 	includeDetails?: boolean;
 	closeOrphans?: boolean;
@@ -26,6 +26,8 @@ export interface PlanInput {
 	scopeTags?: string[];
 	/** Login push runs as; a lost link is recovered only from its issues */
 	viewer?: string;
+	/** `github.labelPrefix`; defaults to `taskgraph` */
+	labelPrefix?: string;
 }
 
 const keyOf = (tag: string, id: string) => `${tag}\u0000${id}`;
@@ -81,7 +83,9 @@ export function planSync(input: PlanInput): PushPlan {
 					issueNumber: number,
 					recovered: true,
 					url: recovered?.url,
-					remoteStatus: recovered && statusFromIssue(recovered),
+					remoteStatus:
+						recovered &&
+						statusFromIssue(recovered, undefined, input.labelPrefix),
 					reason: 'link recovered from issue marker'
 				};
 			}
@@ -95,6 +99,7 @@ export function planSync(input: PlanInput): PushPlan {
 			}
 			const rendered = renderIssue(task, {
 				tag,
+				labelPrefix: input.labelPrefix,
 				includeDetails: input.includeDetails ?? link.includeDetails,
 				issueNumbers: numbers.get(tag)
 			});

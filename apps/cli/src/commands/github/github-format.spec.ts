@@ -4,9 +4,15 @@
  */
 
 import { stripVTControlCharacters } from 'node:util';
-import type { PullPlan, PushPlan } from '@tm/core';
+import type { PullPlan, PushPlan, PushResult } from '@tm/core';
 import { describe, expect, it } from 'vitest';
-import { formatPlan, formatPullPlan, formatStatus } from './github-format.js';
+import {
+	formatPlan,
+	formatPullPlan,
+	formatResult,
+	formatStatus,
+	hasWrites
+} from './github-format.js';
 
 const plain = (text: string) => stripVTControlCharacters(text);
 
@@ -129,5 +135,104 @@ describe('plurals in the push and pull plans', () => {
 		expect(plain(formatPlan(pushPlan([orphan(9), orphan(10)])))).toContain(
 			'2 open issues have no local task (pass --close-orphans to close them):'
 		);
+	});
+});
+
+describe('formatResult', () => {
+	it('prints each warning under the counts, without terminal controls', () => {
+		const text = formatResult({
+			dryRun: false,
+			plan: { repo: 'acme/app', steps: [], orphans: [] },
+			created: 1,
+			updated: 0,
+			skipped: 0,
+			closed: 0,
+			blockedByAdded: 0,
+			blockedByRemoved: 0,
+			orphans: [],
+			warnings: ['Milestone "v1\u001b[2J" is missing']
+		});
+
+		expect(plain(text)).toBe(
+			[
+				'Push complete',
+				'  created 1, updated 0, unchanged 0, closed 0',
+				'Warning: Milestone "v1" is missing'
+			].join('\n')
+		);
+	});
+});
+
+describe('blocked-by relationships (#1186)', () => {
+	const plan: PushPlan = {
+		repo: 'acme/app',
+		steps: [],
+		orphans: [],
+		blockedBy: [
+			{ tag: 'master', taskId: '3', issueNumber: 12, add: [10], remove: [11] }
+		]
+	};
+
+	it('lists each issue whose blockers change, and counts it as a write', () => {
+		expect(plain(formatPlan(plan))).toContain(
+			'  blocked-by [master] 3 #12: add #10, remove #11'
+		);
+		expect(hasWrites(plan)).toBe(true);
+	});
+
+	it('prints the plan warning once, and a warning from the write in the result', () => {
+		const planWarning = 'issue dependencies unavailable';
+		const result: PushResult = {
+			dryRun: false,
+			plan: { ...plan, blockedBy: undefined, warnings: [planWarning] },
+			created: 0,
+			updated: 0,
+			skipped: 0,
+			closed: 0,
+			blockedByAdded: 1,
+			blockedByRemoved: 0,
+			orphans: [],
+			warnings: [planWarning, 'write failed']
+		};
+
+		expect(plain(formatPlan(result.plan))).toContain(`Warning: ${planWarning}`);
+		const text = plain(formatResult(result));
+		expect(text).toContain('  blocked-by relationships: added 1, removed 0');
+		expect(text).toContain('Warning: write failed');
+		expect(text).not.toContain(planWarning);
+	});
+});
+
+describe('project board (#1191)', () => {
+	const result: PushResult = {
+		dryRun: false,
+		plan: { repo: 'acme/app', steps: [], orphans: [] },
+		created: 0,
+		updated: 0,
+		skipped: 2,
+		closed: 0,
+		blockedByAdded: 0,
+		blockedByRemoved: 0,
+		orphans: [],
+		warnings: []
+	};
+
+	it('counts the board changes when a board is configured', () => {
+		const text = plain(
+			formatResult({ ...result, project: { added: 1, updated: 3 } })
+		);
+
+		expect(text).toContain('  project board: added 1, fields set 3');
+	});
+
+	it('prints no board line without one', () => {
+		expect(plain(formatResult(result))).not.toContain('project board');
+	});
+
+	it('counts a configured board as a write, so an in-sync push still runs', () => {
+		const plan: PushPlan = { repo: 'acme/app', steps: [], orphans: [] };
+
+		expect(hasWrites(plan)).toBe(false);
+		expect(hasWrites({ ...plan, projectBoard: true })).toBe(true);
 	});
 });

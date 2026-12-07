@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest';
 import type { Task } from '../../../common/types/index.js';
 import {
 	hashIssue,
+	isTaskgraphLabel,
+	labelPrefixFrom,
+	labelSpec,
 	markerFor,
 	parseMarker,
 	renderIssue
@@ -43,6 +46,17 @@ describe('renderIssue', () => {
 			'taskgraph:tag/master'
 		]);
 		expect(issue.state).toBe('open');
+	});
+
+	it('starts every label with github.labelPrefix when set', () => {
+		const issue = renderIssue(makeTask(), { tag: 'master', labelPrefix: 'tg' });
+
+		expect(issue.labels).toEqual([
+			'tg',
+			'tg:priority/high',
+			'tg:status/pending',
+			'tg:tag/master'
+		]);
 	});
 
 	it('closes done as completed', () => {
@@ -161,4 +175,50 @@ describe('hashIssue', () => {
 		expect(hashIssue(a)).toBe(hashIssue(b));
 		expect(hashIssue(a)).not.toBe(hashIssue(c));
 	});
+});
+
+describe('labels', () => {
+	it('owns the prefix labels and the default ones a prefix change leaves behind', () => {
+		expect(isTaskgraphLabel('TG:status/pending', 'tg')).toBe(true);
+		expect(isTaskgraphLabel('tg', 'tg')).toBe(true);
+		expect(isTaskgraphLabel('taskgraph:status/pending', 'tg')).toBe(true);
+		expect(isTaskgraphLabel('tgx', 'tg')).toBe(false);
+		expect(isTaskgraphLabel('bug', 'tg')).toBe(false);
+	});
+
+	it('gives each kind of label its own colour and a description', () => {
+		expect(labelSpec('tg', 'tg')).toEqual({
+			name: 'tg',
+			color: 'bfbfbf',
+			description: "Managed by TaskGraph; don't remove"
+		});
+		expect(labelSpec('taskgraph:priority/high')).toMatchObject({
+			color: 'd73a4a',
+			description: 'High priority'
+		});
+		expect(labelSpec('taskgraph:status/in-progress')).toMatchObject({
+			color: '1d76db',
+			description: 'In progress'
+		});
+		expect(labelSpec('tg:tag/feature-x', 'tg')).toMatchObject({
+			color: 'bfbfbf',
+			description: 'TaskGraph tag: feature-x'
+		});
+		expect(labelSpec('taskgraph:priority/whatever').description).toBe('');
+	});
+
+	it('reads github.labelPrefix, defaulting to taskgraph', () => {
+		expect(labelPrefixFrom(undefined)).toBe('taskgraph');
+		expect(labelPrefixFrom({})).toBe('taskgraph');
+		expect(labelPrefixFrom({ labelPrefix: 'tg' })).toBe('tg');
+	});
+
+	it.each(['', ' tg', 'a,b', 'x'.repeat(31), 42])(
+		'refuses github.labelPrefix %j',
+		(labelPrefix) => {
+			expect(() => labelPrefixFrom({ labelPrefix })).toThrow(
+				/github\.labelPrefix/
+			);
+		}
+	);
 });

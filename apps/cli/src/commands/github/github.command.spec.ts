@@ -52,7 +52,10 @@ const RESULT = (overrides: Partial<PushResult> = {}): PushResult => ({
 	updated: 1,
 	skipped: 1,
 	closed: 0,
+	blockedByAdded: 0,
+	blockedByRemoved: 0,
 	orphans: PLAN.orphans,
+	warnings: [],
 	...overrides
 });
 
@@ -614,6 +617,8 @@ describe('GithubCommand', () => {
 
 			expect(printed()).toMatchInlineSnapshot(`
 				{
+				  "blockedByAdded": "number",
+				  "blockedByRemoved": "number",
 				  "closed": "number",
 				  "created": "number",
 				  "dryRun": "boolean",
@@ -653,6 +658,7 @@ describe('GithubCommand', () => {
 				  "schemaVersion": "number",
 				  "skipped": "number",
 				  "updated": "number",
+				  "warnings": [],
 				}
 			`);
 		});

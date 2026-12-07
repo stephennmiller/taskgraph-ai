@@ -7,6 +7,7 @@ import path from 'node:path';
 import { ConfigDomain } from './modules/config/config-domain.js';
 import { ConfigManager } from './modules/config/managers/config-manager.js';
 import { GitHubDomain } from './modules/github/github-domain.js';
+import { labelPrefixFrom } from './modules/github/services/issue-renderer.js';
 import { LoopDomain } from './modules/loop/loop-domain.js';
 import { TasksDomain } from './modules/tasks/tasks-domain.js';
 
@@ -167,7 +168,18 @@ export class TmCore {
 			// Wire up cross-domain dependencies
 			// GitHubDomain reads and writes task links through TasksDomain
 			this._github = new GitHubDomain(this._projectPath, {
-				getActiveTag: () => this._configManager.getActiveTag()
+				getActiveTag: () => this._configManager.getActiveTag(),
+				getMilestones: () => this._configManager.getGitHubMilestones(),
+				getLabelPrefix: () =>
+					labelPrefixFrom(
+						(this._configManager.getConfig() as { github?: unknown }).github
+					),
+				getProject: () =>
+					(
+						this._configManager.getConfig() as {
+							github?: { project?: unknown };
+						}
+					).github?.project
 			});
 			this._github.setTasksDomain(this._tasks);
 

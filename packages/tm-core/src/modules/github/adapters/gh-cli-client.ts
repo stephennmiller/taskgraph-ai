@@ -11,10 +11,14 @@ import {
 	TaskGraphError
 } from '../../../common/errors/taskgraph-error.js';
 import { runGh } from '../../../common/utils/git-utils.js';
-import type { RemoteIssue, RepoInfo } from '../types.js';
+import type { LabelSpec, RemoteIssue, RepoInfo } from '../types.js';
 import type {
+	BoardField,
 	CreateIssueInput,
 	GitHubClient,
+	IssueRelations,
+	ProjectBoard,
+	ProjectIssue,
 	UpdateIssueInput
 } from './github-client.interface.js';
 
@@ -42,7 +46,8 @@ function isGitHubRepo(repo: string): boolean {
 const PAGE_SIZE = 100;
 const MAX_RETRIES = 3;
 const MAX_WAIT_MS = 120_000;
-const LABEL_COLOR = '5319e7';
+/** Issues read per GraphQL query */
+const GRAPHQL_BATCH = 50;
 
 export interface GhCliClientOptions {
 	cwd?: string;
@@ -204,7 +209,20 @@ export class GhCliClient implements GitHubClient {
 		return toRemoteIssue(data);
 	}
 
-	async ensureLabels(labels: string[]): Promise<void> {
+	async listMilestones(): Promise<Array<{ number: number; title: string }>> {
+		const milestones: Array<{ number: number; title: string }> = [];
+		for (let page = 1; ; page++) {
+			const { data } = await this.request(
+				'GET',
+				`repos/${this.repo}/milestones?state=all&per_page=${PAGE_SIZE}&page=${page}`
+			);
+			const batch = data as Array<{ number: number; title: string }>;
+			milestones.push(...batch.map(({ number, title }) => ({ number, title })));
+			if (batch.length < PAGE_SIZE) return milestones;
+		}
+	}
+
+	async ensureLabels(labels: LabelSpec[]): Promise<void> {
 		const existing = new Set<string>();
 		for (let page = 1; ; page++) {
 			const { data } = await this.request(
@@ -216,13 +234,175 @@ export class GhCliClient implements GitHubClient {
 			}
 			if ((data as unknown[]).length < PAGE_SIZE) break;
 		}
-		for (const name of new Set(labels)) {
-			if (existing.has(name.toLowerCase())) continue;
-			await this.request('POST', `repos/${this.repo}/labels`, {
-				name,
-				color: LABEL_COLOR
-			});
+		for (const label of labels) {
+			const key = label.name.toLowerCase();
+			if (existing.has(key)) continue;
+			existing.add(key);
+			await this.request('POST', `repos/${this.repo}/labels`, label);
 		}
+	}
+
+	async getBlockedBy(numbers: number[]): Promise<Map<number, IssueRelations>> {
+		const [owner, name] = this.repo.split('/');
+		// Numbers come from tasks.json; only positive integers go into the query
+		const valid = [
+			...new Set(numbers.filter((n) => Number.isSafeInteger(n) && n > 0))
+		];
+		const relations = new Map<number, IssueRelations>();
+		for (let i = 0; i < valid.length; i += GRAPHQL_BATCH) {
+			const batch = valid.slice(i, i + GRAPHQL_BATCH);
+			// One aliased field per issue, so a batch is one call
+			const fields = batch
+				.map(
+					(n) =>
+						`i${n}: issue(number: ${n}) { id blockedBy(first: 100) { nodes { id } } }`
+				)
+				.join(' ');
+			const data = await this.graphql(
+				`query($owner: String!, $name: String!) { repository(owner: $owner, name: $name) { ${fields} } }`,
+				{ owner, name }
+			);
+			for (const n of batch) {
+				const issue = data?.repository?.[`i${n}`];
+				if (!issue) continue;
+				relations.set(n, {
+					id: issue.id,
+					blockedBy: issue.blockedBy.nodes.map((b: { id: string }) => b.id)
+				});
+			}
+		}
+		return relations;
+	}
+
+	async changeBlockedBy(
+		change: 'add' | 'remove',
+		issueId: string,
+		blockingIssueId: string
+	): Promise<void> {
+		const mutation = change === 'add' ? 'addBlockedBy' : 'removeBlockedBy';
+		const input =
+			change === 'add' ? 'AddBlockedByInput' : 'RemoveBlockedByInput';
+		await this.graphql(
+			`mutation($input: ${input}!) { ${mutation}(input: $input) { clientMutationId } }`,
+			{ input: { issueId, blockingIssueId } }
+		);
+	}
+
+	async getProject(
+		owner: string,
+		number: number,
+		fieldNames: Record<BoardField, string>
+	): Promise<ProjectBoard | null> {
+		const field = (alias: BoardField) =>
+			`${alias}: field(name: $${alias}) { ... on ProjectV2SingleSelectField { id options { id name } } }`;
+		// The owner is a user or an organization; the other one answers NOT_FOUND
+		const data = await this.graphql(
+			`query($owner: String!, $number: Int!, $status: String!, $priority: String!) { user(login: $owner) { projectV2(number: $number) { ...board } } organization(login: $owner) { projectV2(number: $number) { ...board } } } fragment board on ProjectV2 { id ${field('status')} ${field('priority')} }`,
+			{ owner, number, ...fieldNames }
+		);
+		const project =
+			data?.user?.projectV2 ?? data?.organization?.projectV2 ?? null;
+		if (!project) return null;
+		const fields: ProjectBoard['fields'] = {};
+		for (const kind of ['status', 'priority'] as const) {
+			// A field of another type matches no fragment and comes back empty
+			if (project[kind]?.id) fields[kind] = project[kind];
+		}
+		return { id: project.id, fields };
+	}
+
+	async getProjectItems(
+		numbers: number[],
+		projectId: string,
+		fieldNames: Record<BoardField, string>
+	): Promise<Map<number, ProjectIssue>> {
+		const [owner, name] = this.repo.split('/');
+		const valid = [
+			...new Set(numbers.filter((n) => Number.isSafeInteger(n) && n > 0))
+		];
+		const value = (alias: BoardField) =>
+			`${alias}: fieldValueByName(name: $${alias}) { ... on ProjectV2ItemFieldSingleSelectValue { optionId } }`;
+		const issues = new Map<number, ProjectIssue>();
+		for (let i = 0; i < valid.length; i += GRAPHQL_BATCH) {
+			const batch = valid.slice(i, i + GRAPHQL_BATCH);
+			const fields = batch.map((n) => `i${n}: issue(number: ${n}) { ...item }`);
+			const data = await this.graphql(
+				`query($owner: String!, $name: String!, $status: String!, $priority: String!) { repository(owner: $owner, name: $name) { ${fields.join(' ')} } } fragment item on Issue { id projectItems(first: 100) { nodes { id project { id } ${value('status')} ${value('priority')} } } }`,
+				{ owner, name, ...fieldNames }
+			);
+			for (const n of batch) {
+				const issue = data?.repository?.[`i${n}`];
+				if (!issue) continue;
+				const item = issue.projectItems.nodes.find(
+					(node: { project: { id: string } }) => node.project.id === projectId
+				);
+				issues.set(n, {
+					id: issue.id,
+					...(item && {
+						item: {
+							id: item.id,
+							status: item.status?.optionId ?? undefined,
+							priority: item.priority?.optionId ?? undefined
+						}
+					})
+				});
+			}
+		}
+		return issues;
+	}
+
+	async addToProject(projectId: string, contentId: string): Promise<string> {
+		const data = await this.graphql(
+			'mutation($input: AddProjectV2ItemByIdInput!) { addProjectV2ItemById(input: $input) { item { id } } }',
+			{ input: { projectId, contentId } }
+		);
+		return data.addProjectV2ItemById.item.id;
+	}
+
+	async setProjectField(
+		projectId: string,
+		itemId: string,
+		fieldId: string,
+		optionId: string
+	): Promise<void> {
+		await this.graphql(
+			'mutation($input: UpdateProjectV2ItemFieldValueInput!) { updateProjectV2ItemFieldValue(input: $input) { clientMutationId } }',
+			{
+				input: {
+					projectId,
+					itemId,
+					fieldId,
+					value: { singleSelectOptionId: optionId }
+				}
+			}
+		);
+	}
+
+	/**
+	 * A GraphQL call. GitHub answers errors with status 200 and an `errors`
+	 * list; NOT_FOUND (an issue number that doesn't exist) leaves that field
+	 * null, any other error throws
+	 */
+	private async graphql(
+		query: string,
+		variables: Record<string, unknown>
+	): Promise<any> {
+		const { data } = await this.request('POST', 'graphql', {
+			query,
+			variables
+		});
+		const errors: Array<{ type?: string; message?: string }> =
+			data?.errors ?? [];
+		if (!data?.data || errors.some((e) => e.type !== 'NOT_FOUND')) {
+			const message =
+				errors.map((e) => e.message).join('; ') || 'no data returned';
+			throw new TaskGraphError(
+				`GitHub GraphQL request failed: ${message}`,
+				ERROR_CODES.API_ERROR,
+				{ operation: 'gh-api', resource: 'graphql' }
+			);
+		}
+		return data.data;
 	}
 
 	private async request(
