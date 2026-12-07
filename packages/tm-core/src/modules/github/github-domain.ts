@@ -58,6 +58,8 @@ export interface GitHubDomainOptions {
 	getMilestones?: () => ReadonlyMap<string, string>;
 	/** `github.labelPrefix`; without it labels start with `taskgraph` */
 	getLabelPrefix?: () => string;
+	/** `github.project` from config.json: the board push keeps in step (#1191) */
+	getProject?: () => unknown;
 	sleep?: (ms: number) => Promise<void>;
 	now?: () => Date;
 }
@@ -157,6 +159,7 @@ export class GitHubDomain {
 			includeDetails: options.includeDetails,
 			milestones: this.options.getMilestones?.(),
 			syncBlockedBy: plan.blockedBy !== undefined,
+			project: this.options.getProject?.(),
 			delayMs: options.delayMs,
 			sleep: this.options.sleep,
 			now: this.options.now
@@ -417,6 +420,7 @@ export class GitHubDomain {
 		} catch (error) {
 			plan.warnings = [blockedByWarning(error)];
 		}
+		if (this.options.getProject?.() !== undefined) plan.projectBoard = true;
 		return { plan, client, tasks, remote, labelPrefix };
 	}
 

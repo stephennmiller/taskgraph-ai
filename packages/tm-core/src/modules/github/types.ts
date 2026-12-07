@@ -122,6 +122,11 @@ export interface PushPlan {
 	blockedBy?: BlockedByStep[];
 	/** Problems that did not stop the push, such as issue dependencies being unavailable */
 	warnings?: string[];
+	/**
+	 * `github.project` is set: a real push also brings that board in step
+	 * (#1191), which the plan doesn't read, so it may write with no steps
+	 */
+	projectBoard?: boolean;
 }
 
 export interface PushOptions {
@@ -157,6 +162,11 @@ export interface PushResult {
 	/** "Blocked by" relationships added and removed on GitHub */
 	blockedByAdded: number;
 	blockedByRemoved: number;
+	/**
+	 * Issues added to the `github.project` board and Status/Priority values
+	 * set there; only on a real push with a board configured (#1191)
+	 */
+	project?: { added: number; updated: number };
 	orphans: OrphanIssue[];
 	/** The plan's warnings, and things writing the push could not do, such as a missing milestone */
 	warnings: string[];

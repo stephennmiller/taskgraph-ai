@@ -36,6 +36,7 @@ import {
 	planBlockedBy
 } from './blocked-by.js';
 import { statusFromIssue } from './issue-status.js';
+import { syncProjectBoard } from './project-board.js';
 import { getLink } from './sync-planner.js';
 
 /** The slice of TasksDomain the executor needs */
@@ -54,6 +55,8 @@ export interface ExecutorDeps {
 	labelPrefix?: string;
 	/** Sync GitHub's "blocked by" relationships; off when the plan couldn't read them */
 	syncBlockedBy?: boolean;
+	/** `github.project` as configured; left out, no board is synced (#1191) */
+	project?: unknown;
 	delayMs?: number;
 	sleep?: (ms: number) => Promise<void>;
 	now?: () => Date;
@@ -66,6 +69,8 @@ export interface ExecutionCounts {
 	closed: number;
 	blockedByAdded: number;
 	blockedByRemoved: number;
+	/** Set when a project board is configured */
+	project?: { added: number; updated: number };
 	/** Things the push could not do, such as a missing milestone or issue dependencies */
 	warnings: string[];
 }
@@ -355,6 +360,20 @@ export async function executePush(
 		} catch (error) {
 			counts.warnings.push(blockedByWarning(error));
 		}
+	}
+
+	// Pass 4: the project board, now that every issue exists (#1191)
+	if (deps.project !== undefined) {
+		const { warnings, ...board } = await syncProjectBoard(
+			client,
+			deps.project,
+			repo,
+			plan.steps,
+			tasks,
+			pace
+		);
+		counts.project = board;
+		counts.warnings.push(...warnings);
 	}
 
 	for (const step of plan.steps.filter((s) => s.action === 'close')) {

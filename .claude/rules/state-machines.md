@@ -291,6 +291,9 @@ Push runs in two passes: create every missing issue, then update bodies
 and state. A third pass then matches each issue's GitHub "blocked by"
 relationships to its task's dependencies (#1186); it removes only
 blockers linked to a task, and a failure there is a warning, not an error.
+With `github.project` set, a fourth pass adds each issue to that Projects
+board and sets its Status and Priority where they differ (#1191); a
+problem there is also a warning.
 Links are recovered by a `(tag, id)` marker in the issue body.
 
 Invariant: `lastPushedStatus` is the status GitHub holds for the issue.

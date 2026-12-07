@@ -173,7 +173,13 @@ export class TmCore {
 				getLabelPrefix: () =>
 					labelPrefixFrom(
 						(this._configManager.getConfig() as { github?: unknown }).github
-					)
+					),
+				getProject: () =>
+					(
+						this._configManager.getConfig() as {
+							github?: { project?: unknown };
+						}
+					).github?.project
 			});
 			this._github.setTasksDomain(this._tasks);
 

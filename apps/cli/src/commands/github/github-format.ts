@@ -51,7 +51,8 @@ export function hasWrites(plan: PushPlan): boolean {
 	const counts = countSteps(plan);
 	return (
 		counts.create + counts.update + counts.close > 0 ||
-		(plan.blockedBy?.length ?? 0) > 0
+		(plan.blockedBy?.length ?? 0) > 0 ||
+		plan.projectBoard === true
 	);
 }
 
@@ -118,6 +119,11 @@ export function formatResult(result: PushResult): string {
 		...(relations
 			? [
 					`  blocked-by relationships: ${prefix}added ${result.blockedByAdded}, ${prefix}removed ${result.blockedByRemoved}`
+				]
+			: []),
+		...(result.project
+			? [
+					`  project board: added ${result.project.added}, fields set ${result.project.updated}`
 				]
 			: []),
 		...warningLines(fromWrite)

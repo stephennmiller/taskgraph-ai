@@ -33,6 +33,23 @@ export interface IssueRelations {
 	blockedBy: string[];
 }
 
+/** The two single-select fields push sets on a project board (#1191) */
+export type BoardField = 'status' | 'priority';
+
+/** A Projects (v2) board: its node id and, per field found, its options */
+export interface ProjectBoard {
+	id: string;
+	fields: Partial<
+		Record<BoardField, { id: string; options: { id: string; name: string }[] }>
+	>;
+}
+
+/** An issue's node id, and its item on the board with each field's option id */
+export interface ProjectIssue {
+	id: string;
+	item?: { id: string } & Partial<Record<BoardField, string>>;
+}
+
 export interface GitHubClient {
 	getRepo(): Promise<RepoInfo>;
 	/** Login of the account the client acts as */
@@ -62,5 +79,29 @@ export interface GitHubClient {
 		change: 'add' | 'remove',
 		issueId: string,
 		blockingIssueId: string
+	): Promise<void>;
+	/**
+	 * The board `number` of user or organization `owner`, with the
+	 * single-select fields of these names; null when it can't be found
+	 */
+	getProject(
+		owner: string,
+		number: number,
+		fieldNames: Record<BoardField, string>
+	): Promise<ProjectBoard | null>;
+	/** Each issue's node id and item on board `projectId`; missing issues left out */
+	getProjectItems(
+		numbers: number[],
+		projectId: string,
+		fieldNames: Record<BoardField, string>
+	): Promise<Map<number, ProjectIssue>>;
+	/** Add an issue to a board; returns the new item's id */
+	addToProject(projectId: string, contentId: string): Promise<string>;
+	/** Set a single-select field on a board item */
+	setProjectField(
+		projectId: string,
+		itemId: string,
+		fieldId: string,
+		optionId: string
 	): Promise<void>;
 }

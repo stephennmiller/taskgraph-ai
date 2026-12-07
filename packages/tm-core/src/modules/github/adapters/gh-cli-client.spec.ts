@@ -197,6 +197,148 @@ describe('GhCliClient', () => {
 		}
 	);
 
+	const fieldNames = { status: 'Status', priority: 'Priority' };
+
+	it('reads a board by owner and number, passing every value as a variable', () => {
+		const status = { id: 'F_s', options: [{ id: 'O_1', name: 'Ready' }] };
+		respond(200, {
+			data: {
+				user: null,
+				organization: { projectV2: { id: 'PVT_1', status, priority: {} } }
+			},
+			errors: [{ type: 'NOT_FOUND', message: 'no user acme' }]
+		});
+
+		return client.getProject('acme', 3, fieldNames).then((board) => {
+			const body = JSON.parse(stdinEnd.mock.calls[0][0]);
+			expect(body.variables).toEqual({
+				owner: 'acme',
+				number: 3,
+				...fieldNames
+			});
+			expect(body.query).toContain(
+				'user(login: $owner) { projectV2(number: $number)'
+			);
+			expect(body.query).toContain('organization(login: $owner)');
+			expect(body.query).toContain(
+				'status: field(name: $status) { ... on ProjectV2SingleSelectField { id options { id name } } }'
+			);
+			// Priority is not a single-select field there
+			expect(board).toEqual({ id: 'PVT_1', fields: { status } });
+		});
+	});
+
+	it('answers null when neither a user nor an organization has the board', () => {
+		respond(200, {
+			data: { user: null, organization: null },
+			errors: [
+				{ type: 'NOT_FOUND', message: 'a' },
+				{ type: 'NOT_FOUND', message: 'b' }
+			]
+		});
+
+		return expect(client.getProject('acme', 3, fieldNames)).resolves.toBeNull();
+	});
+
+	it('throws when the token may not read projects', () => {
+		respond(200, {
+			data: { user: null, organization: null },
+			errors: [{ type: 'INSUFFICIENT_SCOPES', message: 'needs read:project' }]
+		});
+
+		return expect(client.getProject('acme', 3, fieldNames)).rejects.toThrow(
+			'needs read:project'
+		);
+	});
+
+	it("reads each issue's item on the board, ignoring other boards", () => {
+		respond(200, {
+			data: {
+				repository: {
+					i3: {
+						id: 'I_3',
+						projectItems: {
+							nodes: [
+								{
+									id: 'PVTI_x',
+									project: { id: 'PVT_other' },
+									status: null,
+									priority: null
+								},
+								{
+									id: 'PVTI_3',
+									project: { id: 'PVT_1' },
+									status: { optionId: 'O_1' },
+									priority: {}
+								}
+							]
+						}
+					},
+					i4: { id: 'I_4', projectItems: { nodes: [] } }
+				}
+			}
+		});
+
+		return client
+			.getProjectItems([3, 4, 0], 'PVT_1', fieldNames)
+			.then((issues) => {
+				const body = JSON.parse(stdinEnd.mock.calls[0][0]);
+				expect(body.variables).toEqual({
+					owner: 'acme',
+					name: 'app',
+					...fieldNames
+				});
+				expect(body.query).toContain('i3: issue(number: 3) { ...item }');
+				expect(body.query).not.toContain('issue(number: 0)');
+				expect([...issues]).toEqual([
+					[
+						3,
+						{
+							id: 'I_3',
+							item: { id: 'PVTI_3', status: 'O_1', priority: undefined }
+						}
+					],
+					[4, { id: 'I_4' }]
+				]);
+			});
+	});
+
+	it('adds an issue to a board and sets a single-select field, by input variables', () => {
+		respond(200, {
+			data: { addProjectV2ItemById: { item: { id: 'PVTI_3' } } }
+		});
+		respond(200, {
+			data: { updateProjectV2ItemFieldValue: { clientMutationId: null } }
+		});
+
+		return client
+			.addToProject('PVT_1', 'I_3')
+			.then((itemId) => {
+				expect(itemId).toBe('PVTI_3');
+				return client.setProjectField('PVT_1', 'PVTI_3', 'F_s', 'O_1');
+			})
+			.then(() => {
+				const [add, set] = stdinEnd.mock.calls.map((c) => JSON.parse(c[0]));
+				expect(add.query).toBe(
+					'mutation($input: AddProjectV2ItemByIdInput!) { addProjectV2ItemById(input: $input) { item { id } } }'
+				);
+				expect(add.variables).toEqual({
+					input: { projectId: 'PVT_1', contentId: 'I_3' }
+				});
+				expect(set.query).toBe(
+					'mutation($input: UpdateProjectV2ItemFieldValueInput!) { updateProjectV2ItemFieldValue(input: $input) { clientMutationId } }'
+				);
+				expect(set.variables).toEqual({
+					input: {
+						projectId: 'PVT_1',
+						itemId: 'PVTI_3',
+						fieldId: 'F_s',
+						value: { singleSelectOptionId: 'O_1' }
+					}
+				});
+			});
+	});
+
 	it('closes an issue with a state reason', () => {
 		respond(200, rawIssue(5, { state: 'closed', state_reason: 'not_planned' }));
 
