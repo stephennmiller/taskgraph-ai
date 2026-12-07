@@ -55,6 +55,21 @@ describe('statusFromIssue', () => {
 		expect(statusFromIssue(open)).toBe('blocked');
 	});
 
+	it('reads a custom prefix, and the default one issues keep until the next push', () => {
+		const custom = issue({ labels: ['tg', 'tg:status/review'] });
+		const old = issue({ labels: ['taskgraph', 'taskgraph:status/blocked'] });
+
+		expect(statusFromIssue(custom, undefined, 'tg')).toBe('review');
+		expect(statusFromIssue(old, undefined, 'tg')).toBe('blocked');
+		expect(statusFromIssue(custom)).toBe('pending');
+	});
+
+	it('reads status labels whatever their case, as GitHub matches them', () => {
+		const relabelled = issue({ labels: ['tg', 'tg:status/review'] });
+
+		expect(statusFromIssue(relabelled, undefined, 'TG')).toBe('review');
+	});
+
 	it('treats an open issue without a status label as pending', () => {
 		expect(statusFromIssue(issue())).toBe('pending');
 	});

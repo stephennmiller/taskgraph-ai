@@ -40,6 +40,14 @@ export interface RenderedIssue {
 	stateReason?: IssueStateReason;
 }
 
+/** A label as push creates it when the repo doesn't have it yet */
+export interface LabelSpec {
+	name: string;
+	/** Hex colour without the `#` */
+	color: string;
+	description: string;
+}
+
 /** An issue as read back from GitHub */
 export interface RemoteIssue {
 	number: number;

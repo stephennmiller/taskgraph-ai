@@ -270,6 +270,40 @@ describe('GitHub pull', () => {
 		}
 	);
 
+	it('reads the old labels after github.labelPrefix changes, until a push relabels the issues', async () => {
+		await setup();
+		setStatusLabel(1, 'review');
+		issue(1).labels.push('bug');
+		const renamed = new GitHubDomain(projectDir, {
+			clientFactory: () => github,
+			getActiveTag: () => 'master',
+			getLabelPrefix: () => 'tg'
+		});
+		renamed.setTasksDomain(tmCore.tasks);
+
+		const pulled = await renamed.pull({ repo: REPO });
+		const pushed = await renamed.push({ repo: REPO, delayMs: 0 });
+
+		expect(pulled).toMatchObject({ applied: 1, skipped: 2 });
+		expect((await readTask('1')).status).toBe('review');
+		expect(pushed).toMatchObject({ created: 0, updated: 3 });
+		expect([...issue(1).labels].sort()).toEqual([
+			'bug',
+			'tg',
+			'tg:priority/medium',
+			'tg:status/review',
+			'tg:tag/master'
+		]);
+		expect(issue(2).labels).not.toContain('taskgraph');
+		expect(await renamed.planPull({ repo: REPO })).toMatchObject({
+			steps: [
+				{ taskId: '1', action: 'skip' },
+				{ taskId: '2', action: 'skip' },
+				{ taskId: '3', action: 'skip' }
+			]
+		});
+	});
+
 	it('rejects tag together with allTags', async () => {
 		await setup();
 

@@ -11,7 +11,7 @@ import {
 	TaskGraphError
 } from '../../../common/errors/taskgraph-error.js';
 import { runGh } from '../../../common/utils/git-utils.js';
-import type { RemoteIssue, RepoInfo } from '../types.js';
+import type { LabelSpec, RemoteIssue, RepoInfo } from '../types.js';
 import type {
 	CreateIssueInput,
 	GitHubClient,
@@ -42,7 +42,6 @@ function isGitHubRepo(repo: string): boolean {
 const PAGE_SIZE = 100;
 const MAX_RETRIES = 3;
 const MAX_WAIT_MS = 120_000;
-const LABEL_COLOR = '5319e7';
 
 export interface GhCliClientOptions {
 	cwd?: string;
@@ -217,7 +216,7 @@ export class GhCliClient implements GitHubClient {
 		}
 	}
 
-	async ensureLabels(labels: string[]): Promise<void> {
+	async ensureLabels(labels: LabelSpec[]): Promise<void> {
 		const existing = new Set<string>();
 		for (let page = 1; ; page++) {
 			const { data } = await this.request(
@@ -229,12 +228,11 @@ export class GhCliClient implements GitHubClient {
 			}
 			if ((data as unknown[]).length < PAGE_SIZE) break;
 		}
-		for (const name of new Set(labels)) {
-			if (existing.has(name.toLowerCase())) continue;
-			await this.request('POST', `repos/${this.repo}/labels`, {
-				name,
-				color: LABEL_COLOR
-			});
+		for (const label of labels) {
+			const key = label.name.toLowerCase();
+			if (existing.has(key)) continue;
+			existing.add(key);
+			await this.request('POST', `repos/${this.repo}/labels`, label);
 		}
 	}
 

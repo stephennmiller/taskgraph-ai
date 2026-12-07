@@ -152,13 +152,22 @@ describe('GhCliClient', () => {
 		respond(200, [{ name: 'taskgraph' }]);
 		respond(201, { name: 'taskgraph:tag/a' });
 
-		return client.ensureLabels(['taskgraph', 'taskgraph:tag/a']).then(() => {
-			expect(execFileMock).toHaveBeenCalledTimes(2);
-			expect(callArgs(1)).toContain('repos/acme/app/labels');
-			expect(JSON.parse(stdinEnd.mock.calls[1][0]).name).toBe(
-				'taskgraph:tag/a'
-			);
-		});
+		const tagLabel = {
+			name: 'taskgraph:tag/a',
+			color: 'bfbfbf',
+			description: 'TaskGraph tag: a'
+		};
+		return client
+			.ensureLabels([
+				{ name: 'Taskgraph', color: 'bfbfbf', description: '' },
+				tagLabel,
+				tagLabel
+			])
+			.then(() => {
+				expect(execFileMock).toHaveBeenCalledTimes(2);
+				expect(callArgs(1)).toContain('repos/acme/app/labels');
+				expect(JSON.parse(stdinEnd.mock.calls[1][0])).toEqual(tagLabel);
+			});
 	});
 
 	it('reads every page of milestones, open and closed', () => {

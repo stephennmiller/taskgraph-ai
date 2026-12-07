@@ -5,6 +5,7 @@
 
 import type {
 	IssueState,
+	LabelSpec,
 	IssueStateReason,
 	RemoteIssue,
 	RepoInfo
@@ -42,6 +43,6 @@ export interface GitHubClient {
 	): Promise<RemoteIssue>;
 	/** Every milestone in the repository, open and closed */
 	listMilestones(): Promise<Array<{ number: number; title: string }>>;
-	/** Create any of the labels that do not exist yet */
-	ensureLabels(labels: string[]): Promise<void>;
+	/** Create any of the labels that do not exist yet; an existing one keeps its colour */
+	ensureLabels(labels: LabelSpec[]): Promise<void>;
 }
