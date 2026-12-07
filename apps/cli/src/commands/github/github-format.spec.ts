@@ -202,3 +202,30 @@ describe('blocked-by relationships (#1186)', () => {
 		expect(text).not.toContain(planWarning);
 	});
 });
+
+describe('project board (#1191)', () => {
+	const result: PushResult = {
+		dryRun: false,
+		plan: { repo: 'acme/app', steps: [], orphans: [] },
+		created: 0,
+		updated: 0,
+		skipped: 2,
+		closed: 0,
+		blockedByAdded: 0,
+		blockedByRemoved: 0,
+		orphans: [],
+		warnings: []
+	};
+
+	it('counts the board changes when a board is configured', () => {
+		const text = plain(
+			formatResult({ ...result, project: { added: 1, updated: 3 } })
+		);
+
+		expect(text).toContain('  project board: added 1, fields set 3');
+	});
+
+	it('prints no board line without one', () => {
+		expect(plain(formatResult(result))).not.toContain('project board');
+	});
+});

@@ -52,6 +52,47 @@ To put the issues push creates into a milestone, name it by title for each tag i
 
 Push reads the repository's milestones once per run, open and closed, and sets the milestone only on issues it creates. It never changes the milestone of an existing issue, so one someone moved stays where they put it. Push doesn't create milestones: when the repository has none with that title, push creates the tag's issues without one and says so after the counts (`warnings` in `--json` output and the MCP result). `--dry-run` doesn't check the title.
 
+### Project board
+
+To keep a GitHub Projects board in step, name it in `.taskgraph/config.json`: the user or organization that owns it, and its number (the `3` in `github.com/orgs/acme/projects/3`):
+
+```json
+{
+  "github": {
+    "project": { "owner": "acme", "number": 3 }
+  }
+}
+```
+
+Push then adds each issue it manages to the board, new and existing, and sets two single-select fields:
+
+| Field | Task | Option |
+|-------|------|--------|
+| Status | `pending`, its dependencies done | Ready |
+| Status | `pending`, a dependency not done | Blocked |
+| Status | `in-progress` | In progress |
+| Status | `review` | In review |
+| Status | `done` | Done |
+| Status | `deferred`, `cancelled`, `blocked` | Deferred, Cancelled, Blocked |
+| Priority | `critical`, `high`, `medium`, `low` | Critical, High, Medium, Low |
+
+So a task moves from Blocked to Ready on the next push after its dependencies are done. Option names are matched without regard to case. When your board names them differently, set the field name or any option name; the rest keep the defaults:
+
+```json
+{
+  "github": {
+    "project": {
+      "owner": "acme",
+      "number": 3,
+      "status": { "field": "Stage", "options": { "pending": "Todo", "review": "QA" } },
+      "priority": { "options": { "critical": "P0", "high": "P1", "medium": "P2", "low": "P3" } }
+    }
+  }
+}
+```
+
+Push reads the board's fields once per run and changes a value only when it differs from what the board holds. It doesn't create boards, fields or options, and it leaves imported issues alone. A board push can't find or read, a field it lacks, or an option name it doesn't have is a warning after the counts (`warnings` in `--json` output and the MCP result), and the rest of the push goes ahead. `gh` needs the `project` scope to write to a board: run `gh auth refresh -s project` once. `--dry-run` doesn't read the board.
+
 ## Pulling status
 
 `taskgraph github pull` reads the issues once and updates task statuses. It never writes to GitHub. It takes the same `--tag`, `--all-tags`, `--id`, `--repo`, `--dry-run`, `--yes` and `--json` options as `push`, and it asks before changing a status unless you pass `--yes`.
@@ -129,7 +170,7 @@ Creates, updates and closes issues. **It is a preview unless you pass `dryRun: f
 | `includeDetails` | Include `details` and `testStrategy` in bodies. Left out, each issue keeps the choice of its last push; `false` removes them |
 | `closeOrphans` | Close open issues whose task is gone |
 
-The result has the plan (one step per task: `create`, `update`, `skip` or `close`, with a reason, and a `blockedBy` list of the "blocked by" relationships to add and remove), the counts, any orphan issues, and `warnings`, such as a configured milestone the repository lacks or issue dependencies GitHub can't give.
+The result has the plan (one step per task: `create`, `update`, `skip` or `close`, with a reason, and a `blockedBy` list of the "blocked by" relationships to add and remove), the counts, any orphan issues, `warnings`, such as a configured milestone the repository lacks or issue dependencies GitHub can't give, and with a project board configured, `project`: how many issues were added to it and how many Status and Priority values were set.
 
 ## What an issue looks like
 

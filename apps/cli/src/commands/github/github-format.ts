@@ -120,6 +120,11 @@ export function formatResult(result: PushResult): string {
 					`  blocked-by relationships: ${prefix}added ${result.blockedByAdded}, ${prefix}removed ${result.blockedByRemoved}`
 				]
 			: []),
+		...(result.project
+			? [
+					`  project board: added ${result.project.added}, fields set ${result.project.updated}`
+				]
+			: []),
 		...warningLines(fromWrite)
 	].join('\n');
 }

@@ -92,6 +92,17 @@ class InMemoryGitHub implements GitHubClient {
 		return new Map();
 	}
 	async changeBlockedBy(): Promise<void> {}
+	// Project boards are covered in project-board.test.ts
+	async getProject(): Promise<null> {
+		return null;
+	}
+	async getProjectItems() {
+		return new Map();
+	}
+	async addToProject(): Promise<string> {
+		throw new Error('no project board here');
+	}
+	async setProjectField(): Promise<void> {}
 }
 
 const milestoneOf = (issue: RemoteIssue) =>
