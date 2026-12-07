@@ -30,6 +30,11 @@ import {
 	labelSpec,
 	renderIssue
 } from './issue-renderer.js';
+import {
+	blockedByWarning,
+	linkedIssueNumbers,
+	planBlockedBy
+} from './blocked-by.js';
 import { statusFromIssue } from './issue-status.js';
 import { getLink } from './sync-planner.js';
 
@@ -47,6 +52,8 @@ export interface ExecutorDeps {
 	milestones?: ReadonlyMap<string, string>;
 	/** `github.labelPrefix`; defaults to `taskgraph` */
 	labelPrefix?: string;
+	/** Sync GitHub's "blocked by" relationships; off when the plan couldn't read them */
+	syncBlockedBy?: boolean;
 	delayMs?: number;
 	sleep?: (ms: number) => Promise<void>;
 	now?: () => Date;
@@ -57,7 +64,9 @@ export interface ExecutionCounts {
 	updated: number;
 	skipped: number;
 	closed: number;
-	/** Things the push could not do, such as a configured milestone that is missing */
+	blockedByAdded: number;
+	blockedByRemoved: number;
+	/** Things the push could not do, such as a missing milestone or issue dependencies */
 	warnings: string[];
 }
 
@@ -87,6 +96,8 @@ export async function executePush(
 		updated: 0,
 		skipped: 0,
 		closed: 0,
+		blockedByAdded: 0,
+		blockedByRemoved: 0,
 		warnings: []
 	};
 
@@ -318,6 +329,32 @@ export async function executePush(
 			base
 		);
 		if (step.action === 'update') counts.updated++;
+	}
+
+	// Pass 3: "blocked by" relationships, now that every issue exists. An
+	// extra, so a failure is one warning and the push goes on (#1186)
+	if (deps.syncBlockedBy) {
+		try {
+			const relations = await client.getBlockedBy(
+				linkedIssueNumbers(tasks, repo)
+			);
+			const idOf = (n: number) => relations.get(n)?.id as string;
+			for (const step of planBlockedBy(repo, plan.steps, tasks, relations)) {
+				for (const change of ['add', 'remove'] as const) {
+					for (const n of step[change]) {
+						await pace();
+						await client.changeBlockedBy(
+							change,
+							idOf(step.issueNumber),
+							idOf(n)
+						);
+						counts[change === 'add' ? 'blockedByAdded' : 'blockedByRemoved']++;
+					}
+				}
+			}
+		} catch (error) {
+			counts.warnings.push(blockedByWarning(error));
+		}
 	}
 
 	for (const step of plan.steps.filter((s) => s.action === 'close')) {

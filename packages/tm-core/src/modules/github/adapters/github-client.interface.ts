@@ -27,6 +27,12 @@ export interface UpdateIssueInput
 	stateReason?: IssueStateReason;
 }
 
+/** An issue's GraphQL node id, and the node ids of the issues blocking it */
+export interface IssueRelations {
+	id: string;
+	blockedBy: string[];
+}
+
 export interface GitHubClient {
 	getRepo(): Promise<RepoInfo>;
 	/** Login of the account the client acts as */
@@ -45,4 +51,16 @@ export interface GitHubClient {
 	listMilestones(): Promise<Array<{ number: number; title: string }>>;
 	/** Create any of the labels that do not exist yet; an existing one keeps its colour */
 	ensureLabels(labels: LabelSpec[]): Promise<void>;
+	/**
+	 * Each issue's node id and "blocked by" issues, by issue number; an issue
+	 * that doesn't exist is left out. Throws where GitHub has no issue
+	 * dependencies
+	 */
+	getBlockedBy(numbers: number[]): Promise<Map<number, IssueRelations>>;
+	/** Add or remove one "blocked by" relationship, by node ids */
+	changeBlockedBy(
+		change: 'add' | 'remove',
+		issueId: string,
+		blockingIssueId: string
+	): Promise<void>;
 }

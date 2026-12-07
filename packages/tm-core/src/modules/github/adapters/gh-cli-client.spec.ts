@@ -129,6 +129,74 @@ describe('GhCliClient', () => {
 		});
 	});
 
+	it('reads blocked-by for many issues in one GraphQL query, skipping bad and missing numbers', () => {
+		respond(200, {
+			data: {
+				repository: {
+					i3: { id: 'I_3', blockedBy: { nodes: [{ id: 'I_1' }] } },
+					i4: null
+				}
+			},
+			errors: [{ type: 'NOT_FOUND', message: 'no issue 4' }]
+		});
+
+		return client.getBlockedBy([3, 4, 3, -1, 1.5]).then((relations) => {
+			expect(callArgs(0)).toEqual([
+				'api',
+				'-i',
+				'-X',
+				'POST',
+				'graphql',
+				'--input',
+				'-'
+			]);
+			const body = JSON.parse(stdinEnd.mock.calls[0][0]);
+			expect(body.variables).toEqual({ owner: 'acme', name: 'app' });
+			expect(body.query).toContain(
+				'i3: issue(number: 3) { id blockedBy(first: 100) { nodes { id } } }'
+			);
+			expect(body.query).toContain('i4: issue(number: 4)');
+			expect(body.query).not.toContain('-1');
+			expect(body.query).not.toContain('1.5');
+			expect([...relations]).toEqual([[3, { id: 'I_3', blockedBy: ['I_1'] }]]);
+		});
+	});
+
+	it('throws when GitHub has no issue dependencies', () => {
+		respond(200, {
+			errors: [
+				{
+					type: 'undefinedField',
+					message: "Field 'blockedBy' doesn't exist on type 'Issue'"
+				}
+			]
+		});
+
+		return expect(client.getBlockedBy([3])).rejects.toThrow(
+			"Field 'blockedBy' doesn't exist"
+		);
+	});
+
+	it.each([
+		['add', 'addBlockedBy', 'AddBlockedByInput'],
+		['remove', 'removeBlockedBy', 'RemoveBlockedByInput']
+	] as const)(
+		'%ss a blocked-by relationship by node ids',
+		(change, mutation, input) => {
+			respond(200, { data: { [mutation]: { clientMutationId: null } } });
+
+			return client.changeBlockedBy(change, 'I_3', 'I_1').then(() => {
+				const body = JSON.parse(stdinEnd.mock.calls[0][0]);
+				expect(body.query).toBe(
+					`mutation($input: ${input}!) { ${mutation}(input: $input) { clientMutationId } }`
+				);
+				expect(body.variables).toEqual({
+					input: { issueId: 'I_3', blockingIssueId: 'I_1' }
+				});
+			});
+		}
+	);
+
 	it('closes an issue with a state reason', () => {
 		respond(200, rawIssue(5, { state: 'closed', state_reason: 'not_planned' }));
 

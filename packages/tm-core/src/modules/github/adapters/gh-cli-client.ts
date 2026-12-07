@@ -15,6 +15,7 @@ import type { LabelSpec, RemoteIssue, RepoInfo } from '../types.js';
 import type {
 	CreateIssueInput,
 	GitHubClient,
+	IssueRelations,
 	UpdateIssueInput
 } from './github-client.interface.js';
 
@@ -42,6 +43,8 @@ function isGitHubRepo(repo: string): boolean {
 const PAGE_SIZE = 100;
 const MAX_RETRIES = 3;
 const MAX_WAIT_MS = 120_000;
+/** Issues read per GraphQL query */
+const GRAPHQL_BATCH = 50;
 
 export interface GhCliClientOptions {
 	cwd?: string;
@@ -234,6 +237,79 @@ export class GhCliClient implements GitHubClient {
 			existing.add(key);
 			await this.request('POST', `repos/${this.repo}/labels`, label);
 		}
+	}
+
+	async getBlockedBy(numbers: number[]): Promise<Map<number, IssueRelations>> {
+		const [owner, name] = this.repo.split('/');
+		// Numbers come from tasks.json; only positive integers go into the query
+		const valid = [
+			...new Set(numbers.filter((n) => Number.isSafeInteger(n) && n > 0))
+		];
+		const relations = new Map<number, IssueRelations>();
+		for (let i = 0; i < valid.length; i += GRAPHQL_BATCH) {
+			const batch = valid.slice(i, i + GRAPHQL_BATCH);
+			// One aliased field per issue, so a batch is one call
+			const fields = batch
+				.map(
+					(n) =>
+						`i${n}: issue(number: ${n}) { id blockedBy(first: 100) { nodes { id } } }`
+				)
+				.join(' ');
+			const data = await this.graphql(
+				`query($owner: String!, $name: String!) { repository(owner: $owner, name: $name) { ${fields} } }`,
+				{ owner, name }
+			);
+			for (const n of batch) {
+				const issue = data?.repository?.[`i${n}`];
+				if (!issue) continue;
+				relations.set(n, {
+					id: issue.id,
+					blockedBy: issue.blockedBy.nodes.map((b: { id: string }) => b.id)
+				});
+			}
+		}
+		return relations;
+	}
+
+	async changeBlockedBy(
+		change: 'add' | 'remove',
+		issueId: string,
+		blockingIssueId: string
+	): Promise<void> {
+		const mutation = change === 'add' ? 'addBlockedBy' : 'removeBlockedBy';
+		const input =
+			change === 'add' ? 'AddBlockedByInput' : 'RemoveBlockedByInput';
+		await this.graphql(
+			`mutation($input: ${input}!) { ${mutation}(input: $input) { clientMutationId } }`,
+			{ input: { issueId, blockingIssueId } }
+		);
+	}
+
+	/**
+	 * A GraphQL call. GitHub answers errors with status 200 and an `errors`
+	 * list; NOT_FOUND (an issue number that doesn't exist) leaves that field
+	 * null, any other error throws
+	 */
+	private async graphql(
+		query: string,
+		variables: Record<string, unknown>
+	): Promise<any> {
+		const { data } = await this.request('POST', 'graphql', {
+			query,
+			variables
+		});
+		const errors: Array<{ type?: string; message?: string }> =
+			data?.errors ?? [];
+		if (!data?.data || errors.some((e) => e.type !== 'NOT_FOUND')) {
+			const message =
+				errors.map((e) => e.message).join('; ') || 'no data returned';
+			throw new TaskGraphError(
+				`GitHub GraphQL request failed: ${message}`,
+				ERROR_CODES.API_ERROR,
+				{ operation: 'gh-api', resource: 'graphql' }
+			);
+		}
+		return data.data;
 	}
 
 	private async request(

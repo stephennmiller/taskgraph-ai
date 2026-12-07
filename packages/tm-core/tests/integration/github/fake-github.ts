@@ -15,6 +15,11 @@ export const REPO = 'acme/app';
 
 export class FakeGitHub implements GitHubClient {
 	issues: RemoteIssue[] = [];
+	/** "Blocked by" relationships by node id (`I<number>`, or any id for another repo's issue) */
+	blockedBy = new Map<string, Set<string>>();
+	/** Answer getBlockedBy as a GitHub without issue dependencies does */
+	noDependencies = false;
+	relationWrites = 0;
 	async getRepo() {
 		return { fullName: REPO, url: `https://github.com/${REPO}` };
 	}
@@ -64,6 +69,32 @@ export class FakeGitHub implements GitHubClient {
 		return [];
 	}
 	async ensureLabels() {}
+	async getBlockedBy(numbers: number[]) {
+		if (this.noDependencies) {
+			throw new Error("Field 'blockedBy' doesn't exist on type 'Issue'");
+		}
+		const found = this.issues.filter((i) => numbers.includes(i.number));
+		return new Map(
+			found.map((i) => [
+				i.number,
+				{
+					id: `I${i.number}`,
+					blockedBy: [...(this.blockedBy.get(`I${i.number}`) ?? [])]
+				}
+			])
+		);
+	}
+	async changeBlockedBy(
+		change: 'add' | 'remove',
+		issueId: string,
+		blockingIssueId: string
+	) {
+		this.relationWrites++;
+		const set = this.blockedBy.get(issueId) ?? new Set<string>();
+		if (change === 'add') set.add(blockingIssueId);
+		else set.delete(blockingIssueId);
+		this.blockedBy.set(issueId, set);
+	}
 }
 
 export const makeTask = (id: string, overrides: Partial<Task> = {}): Task => ({

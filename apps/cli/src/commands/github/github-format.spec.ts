@@ -4,13 +4,14 @@
  */
 
 import { stripVTControlCharacters } from 'node:util';
-import type { PullPlan, PushPlan } from '@tm/core';
+import type { PullPlan, PushPlan, PushResult } from '@tm/core';
 import { describe, expect, it } from 'vitest';
 import {
 	formatPlan,
 	formatPullPlan,
 	formatResult,
-	formatStatus
+	formatStatus,
+	hasWrites
 } from './github-format.js';
 
 const plain = (text: string) => stripVTControlCharacters(text);
@@ -146,6 +147,8 @@ describe('formatResult', () => {
 			updated: 0,
 			skipped: 0,
 			closed: 0,
+			blockedByAdded: 0,
+			blockedByRemoved: 0,
 			orphans: [],
 			warnings: ['Milestone "v1\u001b[2J" is missing']
 		});
@@ -154,8 +157,48 @@ describe('formatResult', () => {
 			[
 				'Push complete',
 				'  created 1, updated 0, unchanged 0, closed 0',
-				'Milestone "v1" is missing'
+				'Warning: Milestone "v1" is missing'
 			].join('\n')
 		);
+	});
+});
+
+describe('blocked-by relationships (#1186)', () => {
+	const plan: PushPlan = {
+		repo: 'acme/app',
+		steps: [],
+		orphans: [],
+		blockedBy: [
+			{ tag: 'master', taskId: '3', issueNumber: 12, add: [10], remove: [11] }
+		]
+	};
+
+	it('lists each issue whose blockers change, and counts it as a write', () => {
+		expect(plain(formatPlan(plan))).toContain(
+			'  blocked-by [master] 3 #12: add #10, remove #11'
+		);
+		expect(hasWrites(plan)).toBe(true);
+	});
+
+	it('prints the plan warning once, and a warning from the write in the result', () => {
+		const planWarning = 'issue dependencies unavailable';
+		const result: PushResult = {
+			dryRun: false,
+			plan: { ...plan, blockedBy: undefined, warnings: [planWarning] },
+			created: 0,
+			updated: 0,
+			skipped: 0,
+			closed: 0,
+			blockedByAdded: 1,
+			blockedByRemoved: 0,
+			orphans: [],
+			warnings: [planWarning, 'write failed']
+		};
+
+		expect(plain(formatPlan(result.plan))).toContain(`Warning: ${planWarning}`);
+		const text = plain(formatResult(result));
+		expect(text).toContain('  blocked-by relationships: added 1, removed 0');
+		expect(text).toContain('Warning: write failed');
+		expect(text).not.toContain(planWarning);
 	});
 });
