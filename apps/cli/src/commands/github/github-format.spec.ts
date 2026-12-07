@@ -6,7 +6,12 @@
 import { stripVTControlCharacters } from 'node:util';
 import type { PullPlan, PushPlan } from '@tm/core';
 import { describe, expect, it } from 'vitest';
-import { formatPlan, formatPullPlan, formatStatus } from './github-format.js';
+import {
+	formatPlan,
+	formatPullPlan,
+	formatResult,
+	formatStatus
+} from './github-format.js';
 
 const plain = (text: string) => stripVTControlCharacters(text);
 
@@ -128,6 +133,29 @@ describe('plurals in the push and pull plans', () => {
 		);
 		expect(plain(formatPlan(pushPlan([orphan(9), orphan(10)])))).toContain(
 			'2 open issues have no local task (pass --close-orphans to close them):'
+		);
+	});
+});
+
+describe('formatResult', () => {
+	it('prints each warning under the counts, without terminal controls', () => {
+		const text = formatResult({
+			dryRun: false,
+			plan: { repo: 'acme/app', steps: [], orphans: [] },
+			created: 1,
+			updated: 0,
+			skipped: 0,
+			closed: 0,
+			orphans: [],
+			warnings: ['Milestone "v1\u001b[2J" is missing']
+		});
+
+		expect(plain(text)).toBe(
+			[
+				'Push complete',
+				'  created 1, updated 0, unchanged 0, closed 0',
+				'Milestone "v1" is missing'
+			].join('\n')
 		);
 	});
 });

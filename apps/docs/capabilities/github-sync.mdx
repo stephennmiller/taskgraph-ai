@@ -38,6 +38,20 @@ taskgraph github unlink 3               # forget the issue task 3 is linked to
 | `--close-orphans` | Close open issues whose task no longer exists |
 | `--json` | Machine-readable output |
 
+### Milestones
+
+To put the issues push creates into a milestone, name it by title for each tag in `.taskgraph/config.json`:
+
+```json
+{
+  "github": {
+    "milestones": { "master": "Tidemark v1" }
+  }
+}
+```
+
+Push reads the repository's milestones once per run, open and closed, and sets the milestone only on issues it creates. It never changes the milestone of an existing issue, so one someone moved stays where they put it. Push doesn't create milestones: when the repository has none with that title, push creates the tag's issues without one and says so after the counts (`warnings` in `--json` output and the MCP result). `--dry-run` doesn't check the title.
+
 ## Pulling status
 
 `taskgraph github pull` reads the issues once and updates task statuses. It never writes to GitHub. It takes the same `--tag`, `--all-tags`, `--id`, `--repo`, `--dry-run`, `--yes` and `--json` options as `push`, and it asks before changing a status unless you pass `--yes`.
@@ -115,7 +129,7 @@ Creates, updates and closes issues. **It is a preview unless you pass `dryRun: f
 | `includeDetails` | Include `details` and `testStrategy` in bodies. Left out, each issue keeps the choice of its last push; `false` removes them |
 | `closeOrphans` | Close open issues whose task is gone |
 
-The result has the plan (one step per task: `create`, `update`, `skip` or `close`, with a reason), the counts, and any orphan issues.
+The result has the plan (one step per task: `create`, `update`, `skip` or `close`, with a reason), the counts, any orphan issues, and any `warnings`, such as a configured milestone the repository lacks.
 
 ## What an issue looks like
 

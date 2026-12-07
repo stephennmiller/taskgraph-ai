@@ -60,6 +60,9 @@ export class FakeGitHub implements GitHubClient {
 				: issue.assignees.filter((a) => !lower.includes(a));
 		return { ...issue };
 	}
+	async listMilestones() {
+		return [];
+	}
 	async ensureLabels() {}
 }
 

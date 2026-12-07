@@ -53,6 +53,9 @@ class FakeGitHub implements GitHubClient {
 	async changeAssignees(): Promise<RemoteIssue> {
 		throw new Error('these tests assign nobody');
 	}
+	async listMilestones() {
+		return [];
+	}
 	async ensureLabels() {}
 }
 
