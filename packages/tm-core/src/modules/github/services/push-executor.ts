@@ -24,9 +24,10 @@ import type {
 	SyncTask
 } from '../types.js';
 import {
-	BASE_LABEL,
+	DEFAULT_LABEL_PREFIX,
 	hashIssue,
 	isTaskgraphLabel,
+	labelSpec,
 	renderIssue
 } from './issue-renderer.js';
 import { statusFromIssue } from './issue-status.js';
@@ -44,6 +45,8 @@ export interface ExecutorDeps {
 	includeDetails?: boolean;
 	/** Milestone title per tag (`github.milestones`); set on new issues only */
 	milestones?: ReadonlyMap<string, string>;
+	/** `github.labelPrefix`; defaults to `taskgraph` */
+	labelPrefix?: string;
 	delayMs?: number;
 	sleep?: (ms: number) => Promise<void>;
 	now?: () => Date;
@@ -78,6 +81,7 @@ export async function executePush(
 	const sleep = deps.sleep ?? defaultSleep;
 	const now = deps.now ?? (() => new Date());
 	const delayMs = deps.delayMs ?? 400;
+	const prefix = deps.labelPrefix ?? DEFAULT_LABEL_PREFIX;
 	const counts: ExecutionCounts = {
 		created: 0,
 		updated: 0,
@@ -107,6 +111,7 @@ export async function executePush(
 	const render = ({ tag, task }: SyncTask) =>
 		renderIssue(task, {
 			tag,
+			labelPrefix: prefix,
 			includeDetails: detailsFor(task),
 			issueNumbers: numbers.get(tag)
 		});
@@ -115,7 +120,7 @@ export async function executePush(
 	const labelsOn = new Map(deps.remote.map((i) => [i.number, i.labels]));
 	const withOthers = (own: string[], current: string[]) => [
 		...own,
-		...current.filter((l) => !isTaskgraphLabel(l))
+		...current.filter((l) => !isTaskgraphLabel(l, prefix))
 	];
 
 	/**
@@ -216,12 +221,14 @@ export async function executePush(
 		);
 	}
 
-	const labels = new Set<string>([BASE_LABEL]);
+	const labels = new Set<string>([prefix]);
 	for (const step of pending) {
 		const target = find(step);
 		if (target) for (const l of render(target).labels) labels.add(l);
 	}
-	if (pending.length > 0) await client.ensureLabels([...labels]);
+	if (pending.length > 0) {
+		await client.ensureLabels([...labels].map((l) => labelSpec(l, prefix)));
+	}
 
 	const creates = pending.filter((s) => s.action === 'create');
 	const milestoneOf = await resolveMilestones(
@@ -258,7 +265,7 @@ export async function executePush(
 			issue.number,
 			issue.url,
 			hashIssue(asCreated(rendered)),
-			statusFromIssue(issue),
+			statusFromIssue(issue, undefined, prefix),
 			heldBy(issue, assignee)
 		);
 		counts.created++;

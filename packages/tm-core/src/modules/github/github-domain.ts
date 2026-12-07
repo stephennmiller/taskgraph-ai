@@ -19,7 +19,7 @@ import { nextTaskId } from '../tasks/utils/archive.js';
 import { parseTaskIds } from '../tasks/validation/task-id.js';
 import type { GitHubClient } from './adapters/github-client.interface.js';
 import { GhCliClient } from './adapters/gh-cli-client.js';
-import { BASE_LABEL } from './services/issue-renderer.js';
+import { DEFAULT_LABEL_PREFIX } from './services/issue-renderer.js';
 import { planImport } from './services/import-planner.js';
 import { executePush } from './services/push-executor.js';
 import { planPull } from './services/pull-planner.js';
@@ -51,6 +51,8 @@ export interface GitHubDomainOptions {
 	getActiveTag?: () => string;
 	/** Milestone title per tag that push puts new issues in (`github.milestones`) */
 	getMilestones?: () => ReadonlyMap<string, string>;
+	/** `github.labelPrefix`; without it labels start with `taskgraph` */
+	getLabelPrefix?: () => string;
 	sleep?: (ms: number) => Promise<void>;
 	now?: () => Date;
 }
@@ -113,7 +115,8 @@ export class GitHubDomain {
 	}
 
 	async push(options: PushOptions = {}): Promise<PushResult> {
-		const { plan, client, tasks, remote } = await this.prepare(options);
+		const { plan, client, tasks, remote, labelPrefix } =
+			await this.prepare(options);
 		const counts = { created: 0, updated: 0, skipped: 0, closed: 0 };
 
 		if (options.dryRun) {
@@ -135,6 +138,7 @@ export class GitHubDomain {
 			client,
 			tasks: this.requireTasks(),
 			remote,
+			labelPrefix,
 			includeDetails: options.includeDetails,
 			milestones: this.options.getMilestones?.(),
 			delayMs: options.delayMs,
@@ -329,7 +333,8 @@ export class GitHubDomain {
 		const client = this.client(repo);
 		const tag = this.resolveTag(options);
 		const tasks = await this.loadTasks(tag);
-		const remote = await client.listIssues(BASE_LABEL);
+		const labelPrefix = this.options.getLabelPrefix?.() ?? DEFAULT_LABEL_PREFIX;
+		const remote = await client.listIssues(labelPrefix);
 		const wanted = this.resolveTaskIds(options.taskIds);
 		if (wanted) {
 			const known = new Set(tasks.map((t) => String(t.task.id)));
@@ -341,11 +346,11 @@ export class GitHubDomain {
 				);
 			}
 		}
-		return { repo, client, tag, tasks, remote, wanted };
+		return { repo, client, tag, tasks, remote, wanted, labelPrefix };
 	}
 
 	private async prepare(options: PushOptions) {
-		const { repo, client, tag, tasks, remote, wanted } =
+		const { repo, client, tag, tasks, remote, wanted, labelPrefix } =
 			await this.scope(options);
 		// A token that cannot read its own user (Actions' GITHUB_TOKEN) only
 		// turns off link recovery; any other failure, a rate limit (also 403)
@@ -368,7 +373,8 @@ export class GitHubDomain {
 			includeDetails: options.includeDetails,
 			closeOrphans: options.closeOrphans,
 			scopeTags: tag ? [tag] : undefined,
-			viewer
+			viewer,
+			labelPrefix
 		});
 		// Plan against every task so unselected ones are not mistaken for
 		// orphans, then keep only the selected steps
@@ -380,15 +386,17 @@ export class GitHubDomain {
 					)
 				}
 			: full;
-		return { plan, client, tasks, remote };
+		return { plan, client, tasks, remote, labelPrefix };
 	}
 
 	private async preparePull(options: PullOptions) {
-		const { repo, client, tasks, wanted, ...rest } = await this.scope(options);
+		const { repo, client, tasks, wanted, labelPrefix, ...rest } =
+			await this.scope(options);
 		const selected = wanted
 			? tasks.filter((t) => wanted.includes(String(t.task.id)))
 			: tasks;
-		// Imported issues don't carry the taskgraph label: read every issue
+		// Imported issues don't carry the bare label, nor do issues pushed
+		// before a prefix change: read every issue
 		let remote = rest.remote;
 		const labeled = new Set(remote.map((i) => i.number));
 		const missing = selected.some((t) => {
@@ -397,7 +405,7 @@ export class GitHubDomain {
 		});
 		if (missing) remote = await client.listIssues(undefined, 'all');
 		return {
-			plan: planPull({ repo, tasks: selected, remote }),
+			plan: planPull({ repo, tasks: selected, remote, labelPrefix }),
 			tasks: selected
 		};
 	}

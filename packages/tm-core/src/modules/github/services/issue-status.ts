@@ -7,8 +7,7 @@ import { statusesWhere } from '../../../common/constants/index.js';
 import type { TaskStatus } from '../../../common/types/index.js';
 import { normalizeTaskStatus } from '../../tasks/utils/legacy-status.js';
 import type { RemoteIssue } from '../types.js';
-
-const STATUS_LABEL_PREFIX = 'taskgraph:status/';
+import { DEFAULT_LABEL_PREFIX, ownedPrefixes } from './issue-renderer.js';
 
 /** Statuses the renderer puts on an open issue as a label */
 const OPEN_STATUSES = statusesWhere('open');
@@ -26,18 +25,26 @@ export function sameStatus(a: TaskStatus, b: TaskStatus): boolean {
  * when closed as not planned) whatever its labels say. An open issue takes its
  * status label; with none, someone reopened it, so it is pending. When several
  * status labels are present, the one that differs from `base` wins, because
- * that is the one a person added.
+ * that is the one a person added. Labels with the default `taskgraph` prefix
+ * count too, so issues not yet relabelled after a prefix change don't read
+ * as pending.
  */
 export function statusFromIssue(
 	issue: RemoteIssue,
-	base?: TaskStatus
+	base?: TaskStatus,
+	labelPrefix = DEFAULT_LABEL_PREFIX
 ): TaskStatus {
 	if (issue.state === 'closed') {
 		return issue.stateReason === 'not_planned' ? 'cancelled' : 'done';
 	}
+	// shortcut: the default prefix is read for every custom one; drop it a release after labelPrefix ships (#1190)
+	const prefixes = ownedPrefixes(labelPrefix).map((p) => `${p}:status/`);
 	const fromLabels = issue.labels
-		.filter((label) => label.startsWith(STATUS_LABEL_PREFIX))
-		.map((label) => label.slice(STATUS_LABEL_PREFIX.length))
+		.flatMap((label) =>
+			prefixes
+				.filter((p) => label.startsWith(p))
+				.map((p) => label.slice(p.length))
+		)
 		.filter((status): status is TaskStatus =>
 			OPEN_STATUSES.includes(status as TaskStatus)
 		);

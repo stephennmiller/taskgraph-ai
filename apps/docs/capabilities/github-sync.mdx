@@ -70,7 +70,7 @@ For each linked task, pull compares three statuses: the one at the last push or 
 - **Both changed to the same status:** pull records them as in sync.
 - **Both changed to different statuses:** this is a conflict. The task keeps its local status and is listed in the plan. Run `taskgraph github push` to overwrite GitHub with it.
 
-Tasks that were never pushed or imported, or whose issue is gone, are skipped. Pull reads issues with the `taskgraph` label; when a linked issue lacks it (an imported one), pull reads every issue in the repository instead.
+Tasks that were never pushed or imported, or whose issue is gone, are skipped. Pull reads issues with the `taskgraph` label (or your [label prefix](#label-prefix)); when a linked issue lacks it (an imported one, or one not relabelled yet after a prefix change), pull reads every issue in the repository instead.
 
 ## Assignees
 
@@ -135,10 +135,33 @@ The result has the plan (one step per task: `create`, `update`, `skip` or `close
 
 - **Title:** `[<id>] <task title>`
 - **Body:** a hidden marker on the first line, the description, `Blocked by #N` lines for dependencies that already have issues, a `### Subtasks` checklist, and the acceptance criteria as an `### Acceptance criteria` checklist, ticked as you check them off. Subtasks are part of the parent's issue, not separate issues.
-- **Labels:** `taskgraph`, `taskgraph:priority/<priority>`, `taskgraph:status/<status>` while the task is open, and `taskgraph:tag/<tag>`. TaskGraph creates missing labels, and changes only labels named `taskgraph` or starting with `taskgraph:`; labels people add on GitHub, such as `bug`, stay.
+- **Labels:** `taskgraph`, `taskgraph:priority/<priority>`, `taskgraph:status/<status>` while the task is open, and `taskgraph:tag/<tag>`. TaskGraph changes only labels named `taskgraph` or starting with `taskgraph:`; labels people add on GitHub, such as `bug`, stay. To use another word than `taskgraph`, see [Label prefix](#label-prefix).
 - **State:** `done` closes the issue as completed, `cancelled` closes it as not planned, anything else is open.
 
 An unchanged task is skipped, so running `push` again is cheap and safe.
+
+TaskGraph creates the labels a push needs when the repository doesn't have them yet, each kind with its own colour and a description. A label that already exists keeps the colour and description it has, so you can restyle them on GitHub.
+
+| Label | Colour | Description |
+|-------|--------|-------------|
+| `taskgraph` | gray | Managed by TaskGraph; don't remove |
+| `priority/critical`, `high`, `medium`, `low` | dark red, red, yellow, gray | Critical / High / Medium / Low priority |
+| `status/pending`, `in-progress`, `review`, `blocked`, `deferred` | light gray, blue, purple, red, gray | Pending / In progress / In review / Blocked / Deferred |
+| `tag/<name>` | gray | TaskGraph tag: `<name>` |
+
+### Label prefix
+
+Set `github.labelPrefix` in `.taskgraph/config.json` to start the labels with another word than `taskgraph`:
+
+```json
+{
+  "github": { "labelPrefix": "tg" }
+}
+```
+
+Push then writes `tg`, `tg:priority/high`, `tg:status/pending` and `tg:tag/master`, and push and pull find their issues by the bare `tg` label. The prefix is up to 30 characters, with no comma and no spaces at either end; anything else stops push and pull with an error that names the setting.
+
+After you change it, the next push relabels every issue it linked: it replaces the `taskgraph` labels with the new ones and keeps everyone else's. Until then, pull still reads status from the `taskgraph:status/<x>` labels, so no task reads as `pending` in between. Only the default `taskgraph` prefix is read that way: if you change a prefix you set to another one, or back to `taskgraph`, push before you pull, and remove the old labels from the issues yourself.
 
 ## How tasks stay linked
 
