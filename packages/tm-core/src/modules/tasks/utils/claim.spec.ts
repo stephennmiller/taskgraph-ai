@@ -191,6 +191,16 @@ describe('claimNextInTasks', () => {
 			})
 		).toBeNull();
 	});
+
+	it('passes over the tasks it is told to skip', () => {
+		const tasks = [task('1', { priority: 'high' }), task('2')];
+
+		expect(
+			claimNextInTasks(tasks, 'alice', undefined, undefined, {
+				except: new Set(['1'])
+			})?.claim.task.id
+		).toBe('2');
+	});
 });
 
 describe('claimNextInTasks and the claiming process (#1044)', () => {

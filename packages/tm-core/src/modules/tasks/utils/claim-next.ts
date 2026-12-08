@@ -43,6 +43,7 @@ export function claimNextInTasks(
 		}
 	).filter((item) => {
 		const parentId = (item as Task & { parentId?: string }).parentId;
+		if (options.except?.has(String(item.id))) return false;
 		return (
 			!options.among ||
 			(parentId === undefined && options.among.has(String(item.id)))

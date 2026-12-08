@@ -1,0 +1,326 @@
+/**
+ * @fileoverview `github.progress: "github"` (experimental, #1228): status
+ * and assignee live on GitHub. A change is saved to the local cache as
+ * pending (the outbox, see progress-cache.ts), then written straight to its
+ * issue and board card, and taken out of the outbox. When GitHub can't be
+ * reached, or inside a loop run, it stays queued until the loop ends or the
+ * next `github push`. In mode 'file' nothing here does anything.
+ */
+
+import path from 'node:path';
+import {
+	LOOP_CHILD_ENV,
+	PARALLEL_WORKER_ENV
+} from '../../common/constants/auto-update.js';
+import { TASKGRAPH_PROGRESS_FILE } from '../../common/constants/paths.js';
+import type { Task } from '../../common/types/index.js';
+import { FileOperations } from '../storage/adapters/file-storage/file-operations.js';
+import {
+	ProgressStore,
+	type SentProgress
+} from '../storage/adapters/file-storage/progress-cache.js';
+import { type TaskClaim, withoutClaim } from '../tasks/utils/claim.js';
+import type { GitHubDomain, GitHubDomainOptions } from './github-domain.js';
+import { DEFAULT_LABEL_PREFIX } from './services/issue-renderer.js';
+import { statusFromIssue } from './services/issue-status.js';
+import { writeProgress } from './services/progress-writer.js';
+import { getLink } from './services/sync-planner.js';
+import type { GitHubLink, PullPlan, PushPlan, SyncTask } from './types.js';
+
+type Host = Pick<
+	GitHubDomain,
+	'resolveRepo' | 'client' | 'loadTasks' | 'requireTasks' | 'currentLogin'
+>;
+
+/** What a status change did on GitHub; empty in mode 'file' */
+export interface ProgressSyncResult {
+	/** Whether the change reached GitHub, or waits in the outbox */
+	githubSync?: 'written' | 'queued';
+	/** Why it is queued, when a GitHub call failed */
+	reason?: string;
+}
+
+/** Tries before `next --claim` gives up on tasks others took on GitHub */
+const CLAIM_ATTEMPTS = 3;
+
+const messageOf = (error: unknown) =>
+	error instanceof Error ? error.message : String(error);
+const sentOf = ({ status, assignee }: Task): SentProgress => ({
+	status,
+	assignee
+});
+
+/** Each task and subtask of the tasks, by its key in progress.json */
+function itemsByKey(tasks: SyncTask[]): Map<string, Task> {
+	const items = new Map<string, Task>();
+	for (const { task } of tasks) {
+		items.set(String(task.id), task);
+		for (const sub of task.subtasks ?? []) {
+			items.set(`${task.id}.${sub.id}`, sub as unknown as Task);
+		}
+	}
+	return items;
+}
+
+export class GitHubProgress {
+	private readonly store: ProgressStore;
+
+	constructor(
+		private readonly host: Host,
+		projectRoot: string,
+		private readonly options: GitHubDomainOptions,
+		private readonly env: NodeJS.ProcessEnv = process.env
+	) {
+		this.store = new ProgressStore(
+			new FileOperations(),
+			path.join(projectRoot, TASKGRAPH_PROGRESS_FILE),
+			options.getProgressMode?.() ?? 'file'
+		);
+	}
+
+	private get enabled(): boolean {
+		return this.store.mode === 'github';
+	}
+
+	/** A loop run's sessions leave their changes queued for the loop's end */
+	private get inLoop(): boolean {
+		return (
+			this.env[LOOP_CHILD_ENV] === '1' || this.env[PARALLEL_WORKER_ENV] === '1'
+		);
+	}
+
+	private tagOf(tag?: string): string {
+		return tag || this.options.getActiveTag?.() || 'master';
+	}
+
+	/**
+	 * After `set-status`: write the changed tasks' progress to GitHub. Never
+	 * throws; a failure leaves it queued, with the reason. Inside a loop run
+	 * it stays queued until the loop ends
+	 */
+	async afterChange(
+		tag: string | undefined,
+		ids: string[]
+	): Promise<ProgressSyncResult> {
+		if (!this.enabled) return {};
+		if (this.inLoop) return { githubSync: 'queued' };
+		try {
+			const left = await this.write(this.tagOf(tag), ids);
+			return { githubSync: left.length > 0 ? 'queued' : 'written' };
+		} catch (error) {
+			return { githubSync: 'queued', reason: messageOf(error) };
+		}
+	}
+
+	/**
+	 * Send the outbox: every pending entry in the tag, or in every tag.
+	 * Throws on a failed GitHub call; what was sent before it is settled
+	 */
+	async flush(tag?: string): Promise<void> {
+		if (!this.enabled) return;
+		for (const name of (await this.store.pendingKeys()).keys()) {
+			if (tag === undefined || name === tag) await this.write(name);
+		}
+	}
+
+	/**
+	 * Write the pending entries among `ids` (each task's subtasks and parent
+	 * included), or every pending entry in the tag
+	 * @returns The keys still pending: tasks with no issue yet wait for push
+	 */
+	private async write(tag: string, ids?: string[]): Promise<string[]> {
+		const pending = (await this.store.pendingKeys()).get(tag) ?? [];
+		const wanted = ids && new Set(ids.flatMap((id) => [id, id.split('.')[0]]));
+		const keys = pending.filter((key) => !wanted || wanted.has(key));
+		if (keys.length === 0) return [];
+		const tasks = await this.host.loadTasks(tag);
+		const items = itemsByKey(tasks);
+		const sent = new Map<string, SentProgress>();
+		try {
+			// Subtasks have no issue: their progress stays in this clone
+			for (const key of keys.filter((k) => k.includes('.'))) {
+				const item = items.get(key);
+				if (item) sent.set(key, sentOf(item));
+			}
+			const top = keys.filter((k) => !k.includes('.') && items.has(k));
+			if (top.length === 0) return keys.filter((k) => !sent.has(k));
+			const repo = await this.host.resolveRepo();
+			const targets = top
+				.map((k) => items.get(k) as Task)
+				.filter((task) => getLink(task, repo));
+			if (targets.length > 0) {
+				await writeProgress({
+					client: this.host.client(repo),
+					repo,
+					tag,
+					tasks,
+					targets,
+					labelPrefix: this.options.getLabelPrefix?.() ?? DEFAULT_LABEL_PREFIX,
+					project: this.options.getProject?.(),
+					writer: this.host.requireTasks(),
+					syncedAt: (this.options.now?.() ?? new Date()).toISOString(),
+					sent
+				});
+			}
+		} finally {
+			await this.store.settle(tag, sent);
+		}
+		return keys.filter((k) => !sent.has(k));
+	}
+
+	/**
+	 * `next --claim`: claim the next task, assigned to the signed-in user.
+	 * In mode 'github' the claim is written to its issue and card and the
+	 * issue read back; when someone else holds it there, this clone takes
+	 * GitHub's state and claims the next task, up to CLAIM_ATTEMPTS times.
+	 * Two clones that assign themselves at once: the login that sorts first
+	 * keeps it (no lock label)
+	 */
+	async claimNext(
+		options: { tag?: string } = {}
+	): Promise<{ claim: TaskClaim | null } & ProgressSyncResult> {
+		const login = (await this.host.currentLogin()) ?? undefined;
+		const tasks = this.host.requireTasks();
+		const except = new Set<string>();
+		for (let attempt = 1; ; attempt++) {
+			const claim = await tasks.claimNext({
+				tag: options.tag,
+				assignee: login,
+				...(except.size > 0 && { except })
+			});
+			if (!claim || !this.enabled || !login) return { claim };
+			if (this.inLoop) return { claim, githubSync: 'queued' };
+			const id = String(claim.task.id);
+			const tag = this.tagOf(options.tag);
+			let lost = false;
+			try {
+				lost = await this.heldElsewhere(tag, id, login, false);
+				if (!lost) {
+					const result = await this.afterChange(tag, [id]);
+					if (result.githubSync !== 'written') return { claim, ...result };
+					lost = await this.heldElsewhere(tag, id, login, true);
+				}
+			} catch (error) {
+				return { claim, githubSync: 'queued', reason: messageOf(error) };
+			}
+			if (!lost) return { claim, githubSync: 'written' };
+			// This clone let it go: nothing is claimed
+			if (attempt === CLAIM_ATTEMPTS) return { claim: null };
+			except.add(id);
+		}
+	}
+
+	/**
+	 * Whether another login holds task `id`'s issue. When one does, this
+	 * clone backs off: it leaves the issue (if `assigned` itself) and takes
+	 * GitHub's status and assignee, synced, without its claim
+	 */
+	private async heldElsewhere(
+		tag: string,
+		id: string,
+		login: string,
+		assigned: boolean
+	): Promise<boolean> {
+		if (id.includes('.')) return false;
+		const repo = await this.host.resolveRepo();
+		const task = itemsByKey(await this.host.loadTasks(tag)).get(id);
+		const link = task && getLink(task, repo);
+		if (!link || link.imported) return false;
+		const client = this.host.client(repo);
+		const issue = await client.getIssue(link.issueNumber);
+		const others = issue.assignees.filter((a) => a !== login);
+		const mine = assigned && issue.assignees.includes(login);
+		if (others.length === 0 || (mine && others.every((a) => a > login))) {
+			return false;
+		}
+		if (mine) await client.changeAssignees(link.issueNumber, 'remove', [login]);
+		const status = statusFromIssue(
+			issue,
+			link.lastPushedStatus,
+			this.options.getLabelPrefix?.()
+		);
+		const assignee = others[0];
+		const saved = await this.host.requireTasks().modifyTask(
+			id,
+			(current) => {
+				const github: GitHubLink = {
+					...(getLink(current as Task, repo) ?? link),
+					lastPushedStatus: status,
+					assignee
+				};
+				return {
+					status,
+					assignee,
+					metadata: { ...withoutClaim(current.metadata), github }
+				};
+			},
+			tag
+		);
+		await this.store.settle(tag, new Map([[id, sentOf(saved as Task)]]));
+		return true;
+	}
+
+	/** After a push: its created and updated tasks are on GitHub now */
+	async settlePushed(plan: PushPlan, tasks: SyncTask[]): Promise<void> {
+		const written = new Set(
+			plan.steps
+				.filter((s) => s.action === 'create' || s.action === 'update')
+				.map((s) => `${s.tag}\u0000${s.taskId}`)
+		);
+		for (const tag of new Set(tasks.map((t) => t.tag))) {
+			const sent = new Map<string, SentProgress>();
+			for (const { task } of tasks.filter((t) => t.tag === tag)) {
+				if (written.has(`${tag}\u0000${task.id}`)) {
+					sent.set(String(task.id), sentOf(task));
+				}
+			}
+			await this.store.settle(tag, sent);
+		}
+	}
+
+	/**
+	 * A pull never overwrites a change still in the outbox: a status GitHub
+	 * changed too is a conflict, and the assignee stays
+	 */
+	async guardPull(plan: PullPlan): Promise<PullPlan> {
+		const pending = await this.store.pendingKeys();
+		if (pending.size === 0) return plan;
+		const steps = plan.steps.map((step) => {
+			if (!pending.get(step.tag)?.includes(step.taskId)) return step;
+			const { assignTo, ...rest } = step;
+			const kept = assignTo === undefined ? {} : { githubAssignee: assignTo };
+			return step.action === 'apply'
+				? {
+						...rest,
+						...kept,
+						action: 'conflict' as const,
+						reason:
+							'changed here and not on GitHub yet, the local status is kept'
+					}
+				: { ...rest, ...kept };
+		});
+		return { ...plan, steps };
+	}
+
+	/** After a pull: what it took from GitHub is not news for GitHub */
+	async settlePulled(plan: PullPlan, tasks: SyncTask[]): Promise<void> {
+		const byKey = new Map(tasks.map((t) => [`${t.tag}\u0000${t.task.id}`, t]));
+		for (const tag of new Set(plan.steps.map((s) => s.tag))) {
+			const sent = new Map<string, SentProgress>();
+			for (const step of plan.steps.filter((s) => s.tag === tag)) {
+				const task = byKey.get(`${tag}\u0000${step.taskId}`)?.task;
+				if (!task || (step.action !== 'apply' && step.assignTo === undefined)) {
+					continue;
+				}
+				sent.set(step.taskId, {
+					status: step.action === 'apply' ? step.to : task.status,
+					assignee:
+						step.assignTo === undefined
+							? task.assignee
+							: (step.assignTo ?? undefined)
+				});
+			}
+			await this.store.settle(tag, sent);
+		}
+	}
+}

@@ -4,6 +4,7 @@
  */
 
 import {
+	type ProgressSyncResult,
 	type ReadyTask,
 	type TaskChecklist,
 	type TaskStatus,
@@ -22,6 +23,7 @@ import {
 	formatUncheckedCriteria
 } from '../ui/formatters/checklist-formatters.js';
 import {
+	formatGitHubQueued,
 	formatReadyAfterDone,
 	formatStatusChanges
 } from '../ui/formatters/status-change-formatters.js';
@@ -231,6 +233,7 @@ export class SetStatusCommand extends Command {
 			}> = [];
 			let ready: ReadyTask[] = [];
 			let failure: unknown;
+			let sync: ProgressSyncResult = {};
 
 			if (options.status) {
 				try {
@@ -247,6 +250,11 @@ export class SetStatusCommand extends Command {
 							oldStatus,
 							newStatus
 						}))
+					);
+					// github.progress "github": the change goes straight to GitHub
+					sync = await this.tmCore.github.progress.afterChange(
+						options.tag,
+						taskIds
 					);
 				} catch (error: any) {
 					hasError = true;
@@ -292,6 +300,13 @@ export class SetStatusCommand extends Command {
 				!(hasError && options.format === 'json');
 			if (showResults || !hasError) {
 				this.displayResults(this.lastResult, options);
+			}
+			if (
+				sync.githubSync === 'queued' &&
+				options.format !== 'json' &&
+				!options.silent
+			) {
+				console.log(formatGitHubQueued(sync.reason));
 			}
 			if (failure !== undefined && !options.silent) {
 				const gate = getUncheckedCriteria(failure);

@@ -42,6 +42,11 @@ export class InMemoryGitHub implements GitHubClient {
 			.filter((i) => i.labels.includes(label))
 			.map((i) => ({ ...i }));
 	}
+	async getIssue(number: number) {
+		const issue = this.issues.find((i) => i.number === number);
+		if (!issue) throw new Error(`GitHub API error (404): no issue ${number}`);
+		return { ...issue };
+	}
 	async createIssue(input: CreateIssueInput): Promise<RemoteIssue> {
 		this.creates++;
 		if (this.creates === this.failCreateOn) throw new Error('network down');

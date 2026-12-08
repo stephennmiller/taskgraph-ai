@@ -17,7 +17,9 @@ import { untrustLoop } from '../loop/loop-trust.js';
 import type { TasksDomain } from '../tasks/tasks-domain.js';
 import { nextTaskId } from '../tasks/utils/archive.js';
 import { parseTaskIds } from '../tasks/validation/task-id.js';
+import type { ProgressMode } from '../storage/adapters/file-storage/progress-cache.js';
 import type { GitHubClient } from './adapters/github-client.interface.js';
+import { GitHubProgress } from './github-progress.js';
 import { GhCliClient } from './adapters/gh-cli-client.js';
 import {
 	blockedByWarning,
@@ -74,6 +76,8 @@ export interface GitHubDomainOptions {
 	getLabelPrefix?: () => string;
 	/** `github.project` from config.json: the board push keeps in step (#1191) */
 	getProject?: () => unknown;
+	/** `github.progress`: 'github' writes status changes through (#1228) */
+	getProgressMode?: () => ProgressMode;
 	sleep?: (ms: number) => Promise<void>;
 	now?: () => Date;
 }
@@ -85,11 +89,15 @@ export class GitHubDomain {
 	private login?: Promise<string | null>;
 	/** What planPush read, so push runs that plan without reading GitHub again */
 	private readonly prepared = new WeakMap<PushPlan, Prepared>();
+	/** Status changes written straight to GitHub, and the outbox */
+	readonly progress: GitHubProgress;
 
 	constructor(
 		private readonly projectRoot: string,
 		private readonly options: GitHubDomainOptions = {}
-	) {}
+	) {
+		this.progress = new GitHubProgress(this, projectRoot, options);
+	}
 
 	/** Wired by TmCore after the tasks domain is initialized */
 	setTasksDomain(tasks: TasksDomain): void {
@@ -148,6 +156,8 @@ export class GitHubDomain {
 		options: PushOptions = {},
 		planned?: PushPlan
 	): Promise<PushResult> {
+		// The queued status changes go first (#1228)
+		if (!options.dryRun) await this.progress.flush(this.resolveTag(options));
 		const { plan, client, tasks, remote, labelPrefix, board, renamed } =
 			(planned && this.prepared.get(planned)) ?? (await this.prepare(options));
 		const counts = { created: 0, updated: 0, skipped: 0, closed: 0 };
@@ -198,6 +208,7 @@ export class GitHubDomain {
 			sleep: this.options.sleep,
 			now: this.options.now
 		});
+		await this.progress.settlePushed(plan, tasks);
 		return {
 			dryRun: false,
 			plan,
@@ -260,6 +271,7 @@ export class GitHubDomain {
 				else counts.synced++;
 			}
 		}
+		if (!options.dryRun) await this.progress.settlePulled(plan, tasks);
 		return { dryRun: Boolean(options.dryRun), plan, ...counts };
 	}
 
@@ -529,13 +541,9 @@ export class GitHubDomain {
 			project === undefined
 				? { cards: undefined, warnings: [] }
 				: await readCards(client, project, repo, selected, tasks);
-		const plan = planPull({
-			repo,
-			tasks: selected,
-			remote,
-			labelPrefix,
-			cards
-		});
+		const plan = await this.progress.guardPull(
+			planPull({ repo, tasks: selected, remote, labelPrefix, cards })
+		);
 		return {
 			plan: warnings.length > 0 ? { ...plan, warnings } : plan,
 			tasks: selected,
@@ -543,7 +551,7 @@ export class GitHubDomain {
 		};
 	}
 
-	private async resolveRepo(repo?: string): Promise<string> {
+	async resolveRepo(repo?: string): Promise<string> {
 		const resolved = repo ?? (await this.detectRepo());
 		if (!resolved) {
 			throw errorWithHint(
@@ -555,7 +563,7 @@ export class GitHubDomain {
 		return resolved;
 	}
 
-	private client(repo: string): GitHubClient {
+	client(repo: string): GitHubClient {
 		return this.options.clientFactory
 			? this.options.clientFactory(repo)
 			: new GhCliClient(repo, { cwd: this.projectRoot });
@@ -586,7 +594,7 @@ export class GitHubDomain {
 		return info ? `${info.owner.login}/${info.name}` : null;
 	}
 
-	private requireTasks(): TasksDomain {
+	requireTasks(): TasksDomain {
 		if (!this.tasksDomain) {
 			throw new TaskGraphError(
 				'GitHubDomain is not wired to the tasks domain',
@@ -596,7 +604,7 @@ export class GitHubDomain {
 		return this.tasksDomain;
 	}
 
-	private async loadTasks(tag?: string): Promise<SyncTask[]> {
+	async loadTasks(tag?: string): Promise<SyncTask[]> {
 		const tasksDomain = this.requireTasks();
 		const tags = tag
 			? [tag]

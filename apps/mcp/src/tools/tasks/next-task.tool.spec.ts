@@ -8,12 +8,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const tasks = {
 	getNext: vi.fn(),
-	claimNext: vi.fn(),
 	getComplexityReport: vi.fn(),
 	requireTasksFile: vi.fn()
 };
 const config = { getActiveTag: vi.fn(() => 'master') };
-const github = { currentLogin: vi.fn(async () => 'octocat') };
+const github = { progress: { claimNext: vi.fn() } };
 
 vi.mock('@tm/core', async (importOriginal) => ({
 	...(await importOriginal<typeof import('@tm/core')>()),
@@ -162,30 +161,43 @@ describe('next_task', () => {
 	});
 
 	it('claims the task with claim: true', async () => {
-		tasks.claimNext.mockResolvedValue({
-			task: {
-				id: '3',
-				title: 'Claimed',
-				subtasks: [{ id: 1, parentId: '3' }]
-			},
-			claimedBy: 'me',
-			claimedAt: '2026-01-01T00:00:00.000Z'
+		github.progress.claimNext.mockResolvedValue({
+			claim: {
+				task: {
+					id: '3',
+					title: 'Claimed',
+					subtasks: [{ id: 1, parentId: '3' }]
+				},
+				claimedBy: 'me',
+				claimedAt: '2026-01-01T00:00:00.000Z'
+			}
 		});
 
 		const result = reply(
 			await register().execute({ projectRoot, claim: true }, ctx)
 		);
 
-		expect(tasks.claimNext).toHaveBeenCalledWith({
-			tag: 'master',
-			assignee: 'octocat'
-		});
+		expect(github.progress.claimNext).toHaveBeenCalledWith({ tag: 'master' });
 		expect(result.data).toMatchObject({
 			// #661: subtask IDs in full, as get_task gives them
 			nextTask: { id: '3', subtasks: [{ id: '3.1', parentId: '3' }] },
 			isSubtask: false,
 			claimedBy: 'me'
 		});
+		expect(result.data).not.toHaveProperty('githubSync');
+	});
+
+	it('says whether GitHub got the claim, with github.progress "github" (#1228)', async () => {
+		github.progress.claimNext.mockResolvedValue({
+			claim: { task: { id: '3', title: 'Claimed' }, claimedBy: 'me' },
+			githubSync: 'queued'
+		});
+
+		const result = reply(
+			await register().execute({ projectRoot, claim: true }, ctx)
+		);
+
+		expect(result.data.githubSync).toBe('queued');
 	});
 
 	it.each([false, true])(
@@ -198,10 +210,12 @@ describe('next_task', () => {
 			};
 			tasks.getNext.mockResolvedValue(task);
 			tasks.requireTasksFile.mockReturnValue(undefined);
-			tasks.claimNext.mockResolvedValue({
-				task,
-				claimedBy: 'me',
-				claimedAt: '2026-01-01T00:00:00.000Z'
+			github.progress.claimNext.mockResolvedValue({
+				claim: {
+					task,
+					claimedBy: 'me',
+					claimedAt: '2026-01-01T00:00:00.000Z'
+				}
 			});
 
 			const result = await register().execute({ projectRoot, claim }, ctx);

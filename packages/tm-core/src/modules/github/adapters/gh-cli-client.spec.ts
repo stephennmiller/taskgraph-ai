@@ -365,6 +365,19 @@ describe('GhCliClient', () => {
 			});
 	});
 
+	it('reads one issue by number', () => {
+		respond(200, rawIssue(5, { assignees: [{ login: 'Mona' }] }));
+
+		return client.getIssue(5).then((issue) => {
+			expect(callArgs(0).slice(2, 5)).toEqual([
+				'-X',
+				'GET',
+				'repos/acme/app/issues/5'
+			]);
+			expect(issue).toMatchObject({ number: 5, assignees: ['mona'] });
+		});
+	});
+
 	it('closes an issue with a state reason', () => {
 		respond(200, rawIssue(5, { state: 'closed', state_reason: 'not_planned' }));
 

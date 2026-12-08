@@ -132,9 +132,16 @@ function splitProgress(
 	const tasks = mapItems(after, (item, key) => {
 		kept.add(key);
 		const progress = progressOf(item);
-		const old = was.get(key);
-		if (!old || !isDeepStrictEqual(progress, progressOf(old))) {
-			next[key] = { ...progress, pending: true };
+		const prior = was.get(key);
+		const old = prior && progressOf(prior);
+		if (!old || !isDeepStrictEqual(progress, old)) {
+			// A new link base or claim alone is not news for GitHub
+			const sent =
+				!old || !isDeepStrictEqual(outgoing(progress), outgoing(old));
+			next[key] =
+				sent || entryFor(next, key)?.pending
+					? { ...progress, pending: true }
+					: progress;
 		}
 		const file = frozen.get(key);
 		return withProgress(item, file ? progressOf(file) : NEW_TASK);
@@ -146,6 +153,14 @@ function splitProgress(
 	};
 }
 
+/** What GitHub gets from an entry: its status and assignee */
+export type SentProgress = Pick<ProgressRecord, 'status' | 'assignee'>;
+
+const outgoing = ({ status, assignee }: ProgressRecord): SentProgress => ({
+	status,
+	assignee
+});
+
 /** progress.json for one FileStorage; in mode 'file' it is never touched */
 export class ProgressStore {
 	constructor(
@@ -154,16 +169,65 @@ export class ProgressStore {
 		readonly mode: ProgressMode
 	) {}
 
+	private async read(): Promise<ProgressData> {
+		try {
+			return toProgressData(await this.fileOps.readJson(this.filePath));
+		} catch (error: any) {
+			if (error.code !== 'ENOENT') throw error;
+			return toProgressData(undefined);
+		}
+	}
+
 	/** A tag's tasks as this clone sees them */
 	async overlay(tag: string, tasks: Task[]): Promise<Task[]> {
 		if (this.mode === 'file') return tasks;
-		let raw: unknown;
-		try {
-			raw = await this.fileOps.readJson(this.filePath);
-		} catch (error: any) {
-			if (error.code !== 'ENOENT') throw error;
+		return overlayProgress(tasks, (await this.read())[tag]);
+	}
+
+	/** The keys of the entries not yet on GitHub (the outbox), by tag */
+	async pendingKeys(): Promise<Map<string, string[]>> {
+		const out = new Map<string, string[]>();
+		if (this.mode === 'file') return out;
+		for (const [tag, entries] of Object.entries(await this.read())) {
+			const keys = Object.keys(entries).filter((key) => entries[key]?.pending);
+			if (keys.length > 0) out.set(tag, keys);
 		}
-		return overlayProgress(tasks, toProgressData(raw)[tag]);
+		return out;
+	}
+
+	/**
+	 * Take entries out of the outbox once GitHub has them: each key whose
+	 * entry still holds the status and assignee sent. One changed meanwhile
+	 * stays pending
+	 */
+	async settle(
+		tag: string,
+		sent: ReadonlyMap<string, SentProgress>
+	): Promise<void> {
+		if (this.mode === 'file' || sent.size === 0) return;
+		let changed = false;
+		await this.fileOps.modifyJson(
+			this.filePath,
+			(raw: unknown) => {
+				const data = toProgressData(raw);
+				const entries = Object.hasOwn(data, tag) ? data[tag] : undefined;
+				for (const [key, values] of sent) {
+					const entry = entries && entryFor(entries, key);
+					if (
+						!entries ||
+						!entry?.pending ||
+						!isDeepStrictEqual(outgoing(entry), outgoing(values))
+					) {
+						continue;
+					}
+					const { pending: _, ...rest } = entry;
+					entries[key] = rest;
+					changed = true;
+				}
+				return data;
+			},
+			{ skipWrite: () => !changed }
+		);
 	}
 
 	/**

@@ -58,6 +58,8 @@ export interface GitHubClient {
 	getViewer(): Promise<string>;
 	/** Issues carrying the label (any label when omitted), open and closed by default */
 	listIssues(label?: string, state?: 'open' | 'all'): Promise<RemoteIssue[]>;
+	/** One issue, open or closed */
+	getIssue(number: number): Promise<RemoteIssue>;
 	createIssue(input: CreateIssueInput): Promise<RemoteIssue>;
 	updateIssue(number: number, input: UpdateIssueInput): Promise<RemoteIssue>;
 	/** Add or remove these assignees, leaving the issue's others alone */

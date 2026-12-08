@@ -10,11 +10,6 @@ import type { TaskStatus } from '../../../common/types/index.js';
 import type { TasksDomain } from '../../tasks/tasks-domain.js';
 import { assigneeOf } from '../../tasks/utils/assignee.js';
 import type { GitHubClient } from '../adapters/github-client.interface.js';
-import {
-	ERROR_CODES,
-	errorWithHint
-} from '../../../common/errors/taskgraph-error.js';
-import { stripTerminalControls } from '../../../common/utils/terminal-text.js';
 import type {
 	GitHubLink,
 	PlanStep,
@@ -36,6 +31,7 @@ import {
 	linkedIssueNumbers,
 	planBlockedBy
 } from './blocked-by.js';
+import { heldBy, reassignIssue, withAssigneeHint } from './issue-assignee.js';
 import { statusFromIssue, statusToPush } from './issue-status.js';
 import { type BoardPlan, syncProjectBoard } from './project-board.js';
 import { getLink } from './sync-planner.js';
@@ -203,43 +199,6 @@ export async function executePush(
 		wrote = true;
 	};
 
-	/**
-	 * Move the issue from the last synced assignee to the task's, leaving
-	 * anyone else assigned on GitHub alone. The add goes first: GitHub
-	 * ignores a login it can't assign without an error, and the old
-	 * assignee stays until the new one has taken
-	 * @returns The new base: the task's assignee if GitHub kept it
-	 */
-	const reassignIssue = async (
-		number: number,
-		base: string | undefined,
-		assignee: string | undefined,
-		{ taskId }: { taskId: string }
-	): Promise<string | undefined> => {
-		let issue: RemoteIssue | undefined;
-		if (assignee) {
-			await pace();
-			issue = await withAssigneeHint(
-				() => client.changeAssignees(number, 'add', [assignee]),
-				{ assignee, repo, taskId }
-			);
-			// With no base there is no one to keep; GitHub drops every assignee
-			// without push access, and the task keeps its own as on create
-			if (base && !heldBy(issue, assignee)) {
-				throw errorWithHint(
-					ERROR_CODES.API_ERROR,
-					`GitHub did not assign ${stripTerminalControls(assignee)} to issue #${number}`,
-					assigneeHint(assignee, repo, taskId)
-				);
-			}
-		}
-		if (base && base !== assignee) {
-			await pace();
-			issue = await client.changeAssignees(number, 'remove', [base]);
-		}
-		return issue ? heldBy(issue, assignee) : undefined;
-	};
-
 	const pending = plan.steps.filter(
 		(s) => s.action === 'create' || s.action === 'update'
 	);
@@ -360,7 +319,11 @@ export async function executePush(
 			}
 		}
 		if (reassign) {
-			base = await reassignIssue(link.issueNumber, link.assignee, assignee, {
+			base = await reassignIssue(client, pace, {
+				repo,
+				number: link.issueNumber,
+				base: link.assignee,
+				assignee,
 				taskId: step.taskId
 			});
 		}
@@ -499,48 +462,4 @@ async function resolveIssueTypes(
 			);
 	}
 	return types;
-}
-
-/**
- * The base after a write that sent `assignee`: it, if GitHub kept it.
- * Without push access GitHub drops assignees silently, and a base naming
- * someone else would have the next push remove them
- */
-function heldBy(
-	issue: RemoteIssue,
-	assignee: string | undefined
-): string | undefined {
-	return assignee && issue.assignees.includes(assignee) ? assignee : undefined;
-}
-
-/**
- * Run a GitHub write that sets `assignee`; GitHub refuses (422) a login that
- * can't be assigned in the repo, so say how to fix that
- */
-async function withAssigneeHint<T>(
-	write: () => Promise<T>,
-	{
-		assignee,
-		repo,
-		taskId
-	}: { assignee: string | undefined; repo: string; taskId: string }
-): Promise<T> {
-	try {
-		return await write();
-	} catch (error) {
-		if (
-			!assignee ||
-			!(error instanceof Error) ||
-			!/\(422\)/.test(error.message)
-		) {
-			throw error;
-		}
-		throw Object.assign(error, {
-			hint: assigneeHint(assignee, repo, taskId)
-		});
-	}
-}
-
-function assigneeHint(assignee: string, repo: string, taskId: string) {
-	return `Only collaborators on ${repo} can be assigned. Add ${stripTerminalControls(assignee)} as a collaborator, or change it with \`taskgraph update ${taskId} --assignee <login>\``;
 }

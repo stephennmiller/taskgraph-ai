@@ -261,7 +261,9 @@ the change on tasks.json with `.taskgraph/progress.json` laid over it
 `metadata.github` go to progress.json as `pending: true` entries, and
 tasks.json gets only the plan, keeping its frozen status (`pending` for a
 new task). A change to progress only leaves tasks.json unwritten. Reads
-(`loadTasks`) lay the cache over the file the same way.
+(`loadTasks`) lay the cache over the file the same way. Only a changed
+status or assignee (or a new item) marks an entry pending; a new link
+base or claim alone keeps the entry's flag as it was.
 
 A 4-process stress run (20 mixed writes each) lost no update.
 
@@ -310,6 +312,18 @@ With `github.project` set, a fourth pass adds each issue to that Projects
 board and sets its Status and Priority where they differ (#1191); a
 problem there is also a warning.
 Links are recovered by a `(tag, id)` marker in the issue body.
+
+With `github.progress: "github"` (`github/github-progress.ts`), set-status
+and `next --claim` write each pending task's issue label and state,
+assignee and board card at once (`progress-writer.ts`), move the link's
+bases and clear `pending` (`ProgressStore.settle`, only while the entry
+still holds what was sent). A failure, or a loop session, leaves the entry
+pending; the loop's end and `github push` (before it plans) send it.
+Subtasks stay in the cache. Pull turns an `apply` on a pending entry into a
+conflict and never writes it. A claim reads the issue before and after
+writing: someone else assigned first, or a login sorting before this one
+assigned at the same moment, makes this clone take GitHub's status and
+assignee and claim the next task (three tries).
 
 Invariant: `lastPushedStatus` is the status GitHub holds for the issue.
 Pass 1 records the status of the issue it created or recovered, and pass 2

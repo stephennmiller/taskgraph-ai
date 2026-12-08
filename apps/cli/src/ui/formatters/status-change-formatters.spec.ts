@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+	formatGitHubQueued,
 	formatReadyAfterDone,
 	formatStatusChanges
 } from './status-change-formatters.js';
@@ -80,5 +81,15 @@ describe('formatReadyAfterDone', () => {
 		expect(lines[0]).toHaveLength(80);
 		expect(lines[0]).toMatch(/…$/);
 		expect(lines[0]).not.toContain('evil\u0007');
+	});
+});
+
+describe('formatGitHubQueued', () => {
+	it('says the change waits for the next push, and why', () => {
+		expect(plain(formatGitHubQueued('offline\u001b[2J')).split('\n')).toEqual([
+			'GitHub not updated: offline',
+			'Saved locally; the next taskgraph github push sends it to GitHub'
+		]);
+		expect(plain(formatGitHubQueued())).not.toContain('not updated');
 	});
 });

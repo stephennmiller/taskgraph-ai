@@ -136,6 +136,7 @@ export class TaskEditCommands {
 			tag?: string;
 			claimant?: string;
 			among?: ReadonlySet<string>;
+			except?: ReadonlySet<string>;
 			pid?: number;
 			assignee?: string;
 		} = {}
@@ -145,7 +146,7 @@ export class TaskEditCommands {
 		const claim = await this.taskService.claimNextTask(
 			options.tag,
 			options.claimant,
-			{ among: options.among, pid: options.pid }
+			{ among: options.among, except: options.except, pid: options.pid }
 		);
 		if (!claim || !options.assignee || claim.task.assignee) return claim;
 		const { assignee } = await this.assign(

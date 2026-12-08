@@ -76,6 +76,23 @@ describe('FileStorage with github.progress "github"', () => {
 		expect(progress()['2.1']).toMatchObject({ status: 'done', pending: true });
 	});
 
+	it('queues no GitHub write for a new link base alone, and keeps one already queued', async () => {
+		const relink = (issue: number) =>
+			storage.modifyTask('1', (t) => ({
+				metadata: { ...t.metadata, github: { issue } }
+			}));
+
+		await relink(8);
+		expect(progress()['1'].pending).toBeUndefined();
+
+		await storage.updateTaskStatus('1', 'review');
+		await relink(9);
+		expect(progress()['1']).toMatchObject({
+			metadata: { github: { issue: 9 } },
+			pending: true
+		});
+	});
+
 	it('reads tasks with progress.json laid over them, before the status filter', async () => {
 		await storage.updateTaskStatus('1', 'review');
 
