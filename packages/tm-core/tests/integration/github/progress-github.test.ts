@@ -163,6 +163,36 @@ describe('github.progress "github"', () => {
 		expect(cache()['3'].pending).toBeUndefined();
 	});
 
+	it('pushes every tag when the outbox holds a tag gone from tasks.json', async () => {
+		await setup();
+		await setStatus('1', 'review');
+		const file = path.join(projectDir, '.taskgraph', 'progress.json');
+		// Renamed in another clone: tasks.json came through git, progress.json didn't
+		const data = JSON.parse(fs.readFileSync(file, 'utf8'));
+		data.gone = { '1': { status: 'done', pending: true } };
+		fs.writeFileSync(file, JSON.stringify(data));
+		await tmCore.tasks.modifyTask('2', () => ({ assignee: 'mona' }), 'master');
+
+		await domain.push({ repo: REPO, delayMs: 0, allTags: true });
+
+		expect(issue(2).assignees).toEqual(['mona']);
+		expect(cache()['2'].pending).toBeUndefined();
+	});
+
+	it('sends the outbox when planning a push that has nothing else to write', async () => {
+		await setup();
+		vi.spyOn(github, 'getIssue').mockRejectedValueOnce(new Error('(503)'));
+		await setStatus('1', 'review');
+
+		// What `github push` runs: a plan with no writes is pushed as a dry run
+		const plan = await domain.planPush({ repo: REPO, delayMs: 0 });
+		await domain.push({ repo: REPO, delayMs: 0, dryRun: true }, plan);
+
+		expect(issue(1).labels).toContain('taskgraph:status/review');
+		expect(cache()['1'].pending).toBeUndefined();
+		expect(await linkOf('1')).toMatchObject({ lastPushedStatus: 'review' });
+	});
+
 	it('pulls a closed issue into the cache only, as done', async () => {
 		await setup();
 		issue(1).state = 'closed';
@@ -243,6 +273,21 @@ describe('github.progress "github"', () => {
 			const one = await readTask('1');
 			expect(one).toMatchObject({ status: 'in-progress', assignee: 'mona' });
 			expect(one.subtasks[0].status).toBe('pending');
+		});
+
+		it('backs off a task closed on GitHub since the last sync, and leaves its issue closed', async () => {
+			await setup();
+			issue(1).state = 'closed';
+			issue(1).stateReason = 'not_planned';
+
+			const { claim } = await domain.progress.claimNext();
+
+			expect(claim?.task.id).toBe('2');
+			expect(issue(1)).toMatchObject({
+				state: 'closed',
+				stateReason: 'not_planned'
+			});
+			expect((await readTask('1')).status).toBe('cancelled');
 		});
 
 		it('lets the login that sorts first keep a task two people took at once', async () => {

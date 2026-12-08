@@ -22,7 +22,7 @@ import {
 import { type TaskClaim, withoutClaim } from '../tasks/utils/claim.js';
 import type { GitHubDomain, GitHubDomainOptions } from './github-domain.js';
 import { DEFAULT_LABEL_PREFIX } from './services/issue-renderer.js';
-import { statusFromIssue } from './services/issue-status.js';
+import { sameStatus, statusFromIssue } from './services/issue-status.js';
 import { sentOf, writeProgress } from './services/progress-writer.js';
 import { getLink } from './services/sync-planner.js';
 import type { GitHubLink, PullPlan, PushPlan, SyncTask } from './types.js';
@@ -125,8 +125,15 @@ export class GitHubProgress {
 	 */
 	async flush(tag?: string): Promise<void> {
 		if (!this.enabled) return;
-		for (const name of (await this.store.pendingKeys()).keys()) {
-			if (tag === undefined || name === tag) await this.write(name);
+		const pending = await this.store.pendingKeys();
+		if (pending.size === 0) return;
+		// progress.json isn't in git: a tag renamed or deleted elsewhere is left in it
+		const { tags } = await this.host.requireTasks().getTagsWithStats();
+		const names = new Set(tags.map((t) => t.name));
+		for (const name of pending.keys()) {
+			if ((tag === undefined || name === tag) && names.has(name)) {
+				await this.write(name);
+			}
 		}
 	}
 
@@ -247,15 +254,24 @@ export class GitHubProgress {
 		const issue = await client.getIssue(link.issueNumber);
 		const others = issue.assignees.filter((a) => a !== login);
 		const mine = assigned && issue.assignees.includes(login);
-		if (others.length === 0 || (mine && others.every((a) => a > login))) {
-			return false;
-		}
-		if (mine) await client.changeAssignees(link.issueNumber, 'remove', [login]);
 		const status = statusFromIssue(
 			issue,
 			link.lastPushedStatus,
 			this.options.getLabelPrefix?.()
 		);
+		// Started or closed on GitHub since this clone's last sync: a claim
+		// would reopen or restart it
+		const moved =
+			!assigned &&
+			status !== 'pending' &&
+			!sameStatus(status, link.lastPushedStatus);
+		if (
+			!moved &&
+			(others.length === 0 || (mine && others.every((a) => a > login)))
+		) {
+			return false;
+		}
+		if (mine) await client.changeAssignees(link.issueNumber, 'remove', [login]);
 		const assignee = others[0];
 		const saved = await this.host.requireTasks().modifyTask(
 			id,

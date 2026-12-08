@@ -130,7 +130,7 @@ export class GitHubDomain {
 		return this.login;
 	}
 
-	/** currentLogin, throwing a MISSING_CONFIGURATION error with a fix when there is none */
+	/** currentLogin, or a MISSING_CONFIGURATION error with a fix */
 	async requireLogin(): Promise<string> {
 		const login = await this.currentLogin();
 		if (login) return login;
@@ -143,6 +143,8 @@ export class GitHubDomain {
 
 	/** Work out what a push would do, without writing anything */
 	async planPush(options: PushOptions = {}): Promise<PushPlan> {
+		// Queued status changes go first, even with nothing else to push (#1228)
+		if (!options.dryRun) await this.progress.flush(this.resolveTag(options));
 		const prepared = await this.prepare(options);
 		this.prepared.set(prepared.plan, prepared);
 		return prepared.plan;
@@ -156,8 +158,8 @@ export class GitHubDomain {
 		options: PushOptions = {},
 		planned?: PushPlan
 	): Promise<PushResult> {
-		// The queued status changes go first (#1228)
-		if (!options.dryRun) await this.progress.flush(this.resolveTag(options));
+		if (!options.dryRun && !planned)
+			await this.progress.flush(this.resolveTag(options));
 		const { plan, client, tasks, remote, labelPrefix, board, renamed } =
 			(planned && this.prepared.get(planned)) ?? (await this.prepare(options));
 		const counts = { created: 0, updated: 0, skipped: 0, closed: 0 };
@@ -453,9 +455,8 @@ export class GitHubDomain {
 		const { repo, client, tag, tasks, remote, wanted, labelPrefix, renamed } =
 			await this.scope(options);
 		// A token that cannot read its own user (Actions' GITHUB_TOKEN) only
-		// turns off link recovery; any other failure, a rate limit (also 403)
-		// included, stops the push, which
-		// without recovery could duplicate issues
+		// turns off link recovery; any other failure (rate limits too) stops
+		// the push, which without recovery could duplicate issues
 		const viewer = await client.getViewer().catch((error: unknown) => {
 			if (
 				error instanceof Error &&
@@ -491,7 +492,7 @@ export class GitHubDomain {
 			),
 			...(warnings.length > 0 && { warnings })
 		};
-		// Issue dependencies are an extra: if GitHub can't give them, say so once and push the rest
+		// Dependencies are extra: if GitHub can't give them, warn once
 		try {
 			const relations = await client.getBlockedBy(
 				linkedIssueNumbers(tasks, repo)
