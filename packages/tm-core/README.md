@@ -62,7 +62,7 @@ Run them from the repo root with `-w @tm/core`, for example `npm run test -w @tm
 | `test:watch`                       | Vitest in watch mode                                           |
 | `test:coverage`                    | Tests with coverage                                            |
 | `typecheck`                        | `tsc --noEmit`                                                 |
-| `lint` / `lint:check` / `lint:fix` | Biome check: write fixes / read only / also apply unsafe fixes |
+| `lint` / `lint:fix` | Biome check: read only / apply fixes, including unsafe ones |
 | `format` / `format:check`          | Biome format: write / read only                                |
 
 The package has no build script: `npm run build` at the root builds the CLI, `@tm/core` included.
