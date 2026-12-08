@@ -78,6 +78,9 @@ export class FakeGitHub implements GitHubClient {
 	async listMilestones() {
 		return [];
 	}
+	async listIssueTypes() {
+		return [];
+	}
 	async ensureLabels() {}
 	async getBlockedBy(numbers: number[]) {
 		if (this.noDependencies) {

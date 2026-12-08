@@ -237,22 +237,34 @@ export class ConfigManager {
 
 	/**
 	 * Milestone title per tag that `github push` puts new issues in
-	 * (`github.milestones`); entries whose title isn't a non-empty string are
-	 * left out
+	 * (`github.milestones`)
 	 */
 	getGitHubMilestones(): Map<string, string> {
-		const raw = (this.config as { github?: { milestones?: unknown } }).github
-			?.milestones;
-		const milestones = new Map<string, string>();
+		return this.getGitHubNamesByTag('milestones');
+	}
+
+	/** Issue type name per tag that `github push` sets on new issues (`github.issueTypes`) */
+	getGitHubIssueTypes(): Map<string, string> {
+		return this.getGitHubNamesByTag('issueTypes');
+	}
+
+	/** A `github` setting keyed by tag; entries whose name isn't a non-empty string are left out */
+	private getGitHubNamesByTag(
+		key: 'milestones' | 'issueTypes'
+	): Map<string, string> {
+		const raw = (this.config as { github?: Record<string, unknown> }).github?.[
+			key
+		];
+		const names = new Map<string, string>();
 		if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
-			return milestones;
+			return names;
 		}
-		for (const [tag, title] of Object.entries(raw)) {
-			if (typeof title === 'string' && title.trim()) {
-				milestones.set(tag, title.trim());
+		for (const [tag, name] of Object.entries(raw)) {
+			if (typeof name === 'string' && name.trim()) {
+				names.set(tag, name.trim());
 			}
 		}
-		return milestones;
+		return names;
 	}
 
 	/**
