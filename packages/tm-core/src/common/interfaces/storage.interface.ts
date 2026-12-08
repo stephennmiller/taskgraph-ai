@@ -168,6 +168,14 @@ export interface IStorage {
 	mutateTags<R>(mutate: MutateTags<R>): Promise<R>;
 
 	/**
+	 * Move task progress between tasks.json and progress.json for
+	 * `github progress on|off` (`github.progress`, #1228), in one write of
+	 * each. See ProgressStore.switchTo
+	 * @returns Whether tasks.json changed
+	 */
+	switchProgress(to: 'file' | 'github'): Promise<boolean>;
+
+	/**
 	 * Pick the next task nobody has started and set it in-progress, recording
 	 * the claim in its metadata, all in one locked write
 	 * @param claimant - Recorded as `metadata.claimedBy`

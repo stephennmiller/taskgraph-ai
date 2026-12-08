@@ -310,6 +310,16 @@ export function setProjectName(
 	});
 }
 
+/** Set `github.progress` (`github progress on|off`) */
+export function setProgressMode(
+	projectRoot: string,
+	mode: 'file' | 'github'
+): SettingResult<never> | { success: true } {
+	return updateProjectConfig(projectRoot, (config) => {
+		config.github = { ...config.github, progress: mode };
+	});
+}
+
 /**
  * Change the project's config (config.json with config.local.json over it)
  * and save it through writeSplitConfig, which keeps per-machine settings in

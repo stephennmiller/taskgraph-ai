@@ -7,6 +7,7 @@ import {
 	TaskGraphError
 } from '../../../common/errors/taskgraph-error.js';
 import type { Task } from '../../../common/types/index.js';
+import { parseTaskIds } from '../../tasks/validation/task-id.js';
 import type {
 	GitHubLink,
 	OrphanIssue,
@@ -266,4 +267,27 @@ export function assertStillNew(plan: PushPlan, now: SyncTask[]): void {
 			ERROR_CODES.VALIDATION_ERROR
 		);
 	}
+}
+
+/**
+ * The top-level task IDs push or pull was given (`--id`), or undefined for
+ * all. Throws TASK_NOT_FOUND naming each ID no task in `tasks` has
+ */
+export function wantedTaskIds(
+	taskIds: string[] | string | undefined,
+	tasks: SyncTask[]
+): string[] | undefined {
+	if (taskIds === undefined) return undefined;
+	const wanted = Array.isArray(taskIds)
+		? taskIds.map(String)
+		: parseTaskIds(taskIds);
+	const known = new Set(tasks.map((t) => String(t.task.id)));
+	const missing = wanted.filter((id) => !known.has(id));
+	if (missing.length > 0) {
+		throw new TaskGraphError(
+			`Task ${missing.join(', ')} not found`,
+			ERROR_CODES.TASK_NOT_FOUND
+		);
+	}
+	return wanted;
 }

@@ -16,7 +16,6 @@ import type { Task } from '../../common/types/index.js';
 import { untrustLoop } from '../loop/loop-trust.js';
 import type { TasksDomain } from '../tasks/tasks-domain.js';
 import { nextTaskId } from '../tasks/utils/archive.js';
-import { parseTaskIds } from '../tasks/validation/task-id.js';
 import type { ProgressMode } from '../storage/adapters/file-storage/progress-cache.js';
 import type { GitHubClient } from './adapters/github-client.interface.js';
 import { GitHubProgress } from './github-progress.js';
@@ -42,7 +41,8 @@ import {
 	assertStillNew,
 	closableIssues,
 	getLink,
-	planSync
+	planSync,
+	wantedTaskIds
 } from './services/sync-planner.js';
 import type {
 	GitHubLink,
@@ -61,7 +61,10 @@ import type {
 } from './types.js';
 
 /** The options push and pull share for choosing repo, tags and tasks */
-type ScopeOptions = Pick<PushOptions, 'repo' | 'tag' | 'allTags' | 'taskIds'>;
+type ScopeOptions = Pick<
+	PushOptions,
+	'repo' | 'tag' | 'allTags' | 'taskIds' | 'dryRun'
+>;
 
 export interface GitHubDomainOptions {
 	/** Build a client for `owner/name`; defaults to the `gh` CLI client */
@@ -117,7 +120,8 @@ export class GitHubDomain {
 			ghAvailable,
 			repo,
 			linkedTasks,
-			unlinkedTasks: tasks.length - linkedTasks
+			unlinkedTasks: tasks.length - linkedTasks,
+			...(await this.progress.summary())
 		};
 	}
 
@@ -420,21 +424,18 @@ export class GitHubDomain {
 		const repo = await this.resolveRepo(options.repo);
 		const client = this.client(repo);
 		const tag = this.resolveTag(options);
-		const tasks = await this.loadTasks(tag);
+		let tasks = await this.loadTasks(tag);
 		const renamed = await this.followRenames(repo, tasks);
 		const labelPrefix = this.options.getLabelPrefix?.() ?? DEFAULT_LABEL_PREFIX;
 		const remote = await client.listIssues(labelPrefix);
-		const wanted = this.resolveTaskIds(options.taskIds);
-		if (wanted) {
-			const known = new Set(tasks.map((t) => String(t.task.id)));
-			const missing = wanted.filter((id) => !known.has(id));
-			if (missing.length > 0) {
-				throw new TaskGraphError(
-					`Task ${missing.join(', ')} not found`,
-					ERROR_CODES.TASK_NOT_FOUND
-				);
-			}
-		}
+		const wanted = wantedTaskIds(options.taskIds, tasks);
+		tasks = await this.progress.relink(
+			repo,
+			tag,
+			tasks,
+			remote,
+			options.dryRun
+		);
 		return { repo, client, tag, tasks, remote, wanted, labelPrefix, renamed };
 	}
 
@@ -580,14 +581,6 @@ export class GitHubDomain {
 		}
 		if (options.allTags) return undefined;
 		return options.tag ?? this.options.getActiveTag?.();
-	}
-
-	private resolveTaskIds(
-		taskIds: PushOptions['taskIds']
-	): string[] | undefined {
-		if (taskIds === undefined) return undefined;
-		if (Array.isArray(taskIds)) return taskIds.map(String);
-		return parseTaskIds(taskIds);
 	}
 
 	private async detectRepo(): Promise<string | null> {

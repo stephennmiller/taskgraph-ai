@@ -57,6 +57,8 @@ export class FakeGitHub implements GitHubClient {
 			number,
 			url: `https://github.com/${REPO}/issues/${number}`,
 			state: 'open',
+			// The pusher has access to the repo
+			authorAssociation: 'OWNER',
 			...input,
 			// GitHub matches logins case-insensitively; the client lowercases them
 			assignees: (input.assignees ?? []).map((a) => a.toLowerCase())

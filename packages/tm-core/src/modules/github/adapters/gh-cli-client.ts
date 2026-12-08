@@ -74,6 +74,7 @@ interface RawIssue {
 	state_reason?: 'completed' | 'not_planned' | 'reopened' | null;
 	pull_request?: unknown;
 	user?: { login: string } | null;
+	author_association?: string;
 }
 
 const defaultSleep = (ms: number) =>
@@ -92,7 +93,8 @@ function toRemoteIssue(raw: RawIssue): RemoteIssue {
 			raw.state_reason === 'completed' || raw.state_reason === 'not_planned'
 				? raw.state_reason
 				: undefined,
-		author: raw.user?.login
+		author: raw.user?.login,
+		authorAssociation: raw.author_association
 	};
 }
 

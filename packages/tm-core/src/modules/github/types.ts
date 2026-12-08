@@ -67,6 +67,8 @@ export interface RemoteIssue {
 	stateReason?: IssueStateReason;
 	/** Login of the account that opened the issue */
 	author?: string;
+	/** GitHub's author_association: OWNER, MEMBER, COLLABORATOR, NONE, ... */
+	authorAssociation?: string;
 }
 
 export interface RepoInfo {
@@ -306,6 +308,10 @@ export interface GitHubStatus {
 	repo: string | null;
 	linkedTasks: number;
 	unlinkedTasks: number;
+	/** `github.progress`: where task status lives (#1228) */
+	progress: 'file' | 'github';
+	/** Status changes not on GitHub yet (the outbox); 0 in mode 'file' */
+	queued: number;
 }
 
 export interface UnlinkResult {

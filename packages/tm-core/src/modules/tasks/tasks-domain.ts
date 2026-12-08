@@ -347,6 +347,11 @@ export class TasksDomain {
 			.appendTasks(tasks, tag || this.configManager.getActiveTag());
 	}
 
+	/** See IStorage.switchProgress */
+	switchProgress(to: 'file' | 'github'): Promise<boolean> {
+		return this.taskService.getStorage().switchProgress(to);
+	}
+
 	// ===== AI commands (TaskAiCommands, tasks-ai-commands.ts) =====
 
 	analyzeComplexity: TaskAiCommands['analyzeComplexity'] = (...a) =>
