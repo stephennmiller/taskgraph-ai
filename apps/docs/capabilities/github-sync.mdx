@@ -52,6 +52,22 @@ To put the issues push creates into a milestone, name it by title for each tag i
 
 Push reads the repository's milestones once per run, open and closed, and sets the milestone only on issues it creates. It never changes the milestone of an existing issue, so one someone moved stays where they put it. Push doesn't create milestones: when the repository has none with that title, push creates the tag's issues without one and says so after the counts (`warnings` in `--json` output and the MCP result). `--dry-run` doesn't check the title.
 
+A task that is deferred or cancelled when push creates its issue gets no milestone, so follow-up work kept out of a release doesn't count against it. Push doesn't add the milestone later when the task becomes active; set it by hand if you want it there.
+
+### Issue types
+
+To give the issues push creates a GitHub issue type (Task, Bug, Feature or one of your own), name it for each tag in `.taskgraph/config.json`:
+
+```json
+{
+  "github": {
+    "issueTypes": { "master": "Feature" }
+  }
+}
+```
+
+Like milestones, push reads the repository's issue types once per run, sets the type only on issues it creates, and never changes the type of an existing issue. The name is matched without regard to case. When the repository doesn't offer that type, or push can't read its types, push creates the tag's issues without one and says so after the counts. Every task in a tag gets the same type; set a different one, such as Bug, by hand.
+
 ### Project board
 
 To keep a GitHub Projects board in step, name it in `.taskgraph/config.json`: the user or organization that owns it, and its number (the `3` in `github.com/orgs/acme/projects/3`):

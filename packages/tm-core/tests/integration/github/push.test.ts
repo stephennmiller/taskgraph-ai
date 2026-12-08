@@ -36,6 +36,8 @@ class InMemoryGitHub implements GitHubClient {
 	duringCreate?: () => Promise<unknown>;
 	milestones = [{ number: 4, title: 'Tidemark v1' }];
 	milestoneLists = 0;
+	issueTypes: string[] | Error = ['Task', 'Bug', 'Feature'];
+	issueTypeLists = 0;
 	private creates = 0;
 
 	async getRepo(): Promise<RepoInfo> {
@@ -84,6 +86,11 @@ class InMemoryGitHub implements GitHubClient {
 		this.milestoneLists++;
 		return this.milestones;
 	}
+	async listIssueTypes() {
+		this.issueTypeLists++;
+		if (this.issueTypes instanceof Error) throw this.issueTypes;
+		return this.issueTypes;
+	}
 	async ensureLabels(): Promise<void> {
 		this.writes++;
 	}
@@ -107,6 +114,8 @@ class InMemoryGitHub implements GitHubClient {
 
 const milestoneOf = (issue: RemoteIssue) =>
 	(issue as RemoteIssue & { milestone?: number }).milestone;
+const typeOf = (issue: RemoteIssue) =>
+	(issue as RemoteIssue & { type?: string }).type;
 
 function makeTask(id: string, overrides: Partial<Task> = {}): Task {
 	return {
@@ -134,7 +143,8 @@ describe('GitHub push - integration', () => {
 
 	async function setup(
 		tasks: Task[],
-		milestones?: ReadonlyMap<string, string>
+		milestones?: ReadonlyMap<string, string>,
+		issueTypes?: ReadonlyMap<string, string>
 	) {
 		projectDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tm-github-push-'));
 		const tgDir = path.join(projectDir, '.taskgraph');
@@ -150,6 +160,7 @@ describe('GitHub push - integration', () => {
 		domain = new GitHubDomain(projectDir, {
 			clientFactory: () => github,
 			getMilestones: milestones && (() => milestones),
+			getIssueTypes: issueTypes && (() => issueTypes),
 			now: () => new Date('2026-01-01T00:00:00.000Z')
 		});
 		domain.setTasksDomain(tmCore.tasks);
@@ -247,6 +258,76 @@ describe('GitHub push - integration', () => {
 		expect(github.issues.map(milestoneOf)).toEqual([undefined, undefined]);
 		expect(result.warnings).toEqual([
 			`Milestone "Missing" (github.milestones for tag master) is not in ${REPO}; new issues for that tag have no milestone`
+		]);
+	});
+
+	it('keeps new issues of deferred and cancelled tasks out of the milestone (#1214)', async () => {
+		await setup(
+			[
+				makeTask('1'),
+				makeTask('2', { status: 'deferred' }),
+				makeTask('3', { status: 'cancelled' })
+			],
+			new Map([['master', 'Tidemark v1']])
+		);
+
+		await push();
+
+		expect(github.issues.map(milestoneOf)).toEqual([4, undefined, undefined]);
+	});
+
+	it('does not read milestones when only deferred tasks get new issues (#1214)', async () => {
+		await setup(
+			[makeTask('1', { status: 'deferred' })],
+			new Map([['master', 'Missing']])
+		);
+
+		const result = await push();
+
+		expect(github.milestoneLists).toBe(0);
+		expect(result.warnings).toEqual([]);
+	});
+
+	// #1215
+	it("gives new issues the tag's issue type, in the repo's spelling, and leaves an existing issue's type alone", async () => {
+		await setup(
+			[makeTask('1'), makeTask('2', { status: 'deferred' })],
+			undefined,
+			new Map([['master', 'feature']])
+		);
+
+		const result = await push();
+		Object.assign(github.issues[0], { type: 'Bug' });
+		await tmCore.tasks.updateStatus('1', 'in-progress', 'master');
+		await push();
+
+		expect(github.issues.map(typeOf)).toEqual(['Bug', 'Feature']);
+		expect(github.issueTypeLists).toBe(1);
+		expect(result.warnings).toEqual([]);
+	});
+
+	it('warns and creates issues without a type the repo does not offer (#1215)', async () => {
+		await setup([makeTask('1')], undefined, new Map([['master', 'Epic']]));
+
+		const result = await push();
+
+		expect(result.created).toBe(1);
+		expect(typeOf(github.issues[0])).toBeUndefined();
+		expect(result.warnings).toEqual([
+			`Issue type "Epic" (github.issueTypes for tag master) is not offered by ${REPO}; new issues for that tag have no type`
+		]);
+	});
+
+	it('warns and creates issues without a type when the repo has no issue types (#1215)', async () => {
+		await setup([makeTask('1')], undefined, new Map([['master', 'Task']]));
+		github.issueTypes = new Error('Not Found (404)');
+
+		const result = await push();
+
+		expect(result.created).toBe(1);
+		expect(typeOf(github.issues[0])).toBeUndefined();
+		expect(result.warnings).toEqual([
+			`Could not read the issue types of ${REPO} (Not Found (404)); new issues have no type`
 		]);
 	});
 

@@ -170,6 +170,7 @@ export class TmCore {
 			this._github = new GitHubDomain(this._projectPath, {
 				getActiveTag: () => this._configManager.getActiveTag(),
 				getMilestones: () => this._configManager.getGitHubMilestones(),
+				getIssueTypes: () => this._configManager.getGitHubIssueTypes(),
 				getLabelPrefix: () =>
 					labelPrefixFrom(
 						(this._configManager.getConfig() as { github?: unknown }).github

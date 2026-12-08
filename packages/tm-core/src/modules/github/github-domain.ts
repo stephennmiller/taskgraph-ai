@@ -57,6 +57,8 @@ export interface GitHubDomainOptions {
 	getActiveTag?: () => string;
 	/** Milestone title per tag that push puts new issues in (`github.milestones`) */
 	getMilestones?: () => ReadonlyMap<string, string>;
+	/** Issue type name per tag that push sets on new issues (`github.issueTypes`) */
+	getIssueTypes?: () => ReadonlyMap<string, string>;
 	/** `github.labelPrefix`; without it labels start with `taskgraph` */
 	getLabelPrefix?: () => string;
 	/** `github.project` from config.json: the board push keeps in step (#1191) */
@@ -160,6 +162,7 @@ export class GitHubDomain {
 			labelPrefix,
 			includeDetails: options.includeDetails,
 			milestones: this.options.getMilestones?.(),
+			issueTypes: this.options.getIssueTypes?.(),
 			syncBlockedBy: plan.blockedBy !== undefined,
 			project: this.options.getProject?.(),
 			delayMs: options.delayMs,

@@ -277,6 +277,16 @@ describe('ConfigManager', () => {
 			}
 		);
 
+		it('reads github.issueTypes per tag, leaving out entries that are not names', () => {
+			(manager as any).config = {
+				github: { issueTypes: { master: ' Feature ', bad: 3 } }
+			};
+
+			expect([...manager.getGitHubIssueTypes()]).toEqual([
+				['master', 'Feature']
+			]);
+		});
+
 		it('should return project root', () => {
 			expect(manager.getProjectRoot()).toBe(testProjectRoot);
 		});
