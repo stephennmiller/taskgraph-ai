@@ -39,6 +39,8 @@ taskgraph github unlink 3               # forget the issue task 3 is linked to
 | `--strict` | Exit 1 when the push printed a warning. Without it a push with warnings exits 0, because the issues did sync |
 | `--json` | Machine-readable output |
 
+Push warns when it runs from a branch other than the repository's default one, since GitHub would then show task statuses that aren't merged yet: `Pushing from branch feature, not main: ...`. Push from the default branch once your branch merges.
+
 Warnings, such as a milestone the repository lacks or a project board push can't read, go to stderr, so they stay visible when stdout is piped. `--json` keeps them in `warnings`.
 
 ### Milestones
@@ -73,46 +75,7 @@ Like milestones, push reads the repository's issue types once per run, sets the 
 
 ### Project board
 
-To keep a GitHub Projects board in step, name it in `.taskgraph/config.json`: the user or organization that owns it, and its number (the `3` in `github.com/orgs/acme/projects/3`):
-
-```json
-{
-  "github": {
-    "project": { "owner": "acme", "number": 3 }
-  }
-}
-```
-
-Push then adds each issue it manages to the board, new and existing, and sets two single-select fields:
-
-| Field | Task | Option |
-|-------|------|--------|
-| Status | `pending`, its dependencies done | Ready |
-| Status | `pending`, a dependency not done | Blocked |
-| Status | `in-progress` | In progress |
-| Status | `review` | In review |
-| Status | `done` | Done |
-| Status | `deferred`, `cancelled`, `blocked` | Deferred, Cancelled, Blocked |
-| Priority | `critical`, `high`, `medium`, `low` | Critical, High, Medium, Low |
-
-So a task moves from Blocked to Ready on the next push after its dependencies are done. Option names are matched without regard to case. When your board names them differently, set the field name or any option name; the rest keep the defaults:
-
-```json
-{
-  "github": {
-    "project": {
-      "owner": "acme",
-      "number": 3,
-      "status": { "field": "Stage", "options": { "pending": "Todo", "review": "QA" } },
-      "priority": { "options": { "critical": "P0", "high": "P1", "medium": "P2", "low": "P3" } }
-    }
-  }
-}
-```
-
-Push reads the board's fields once per run and changes a value only when it differs from what the board holds. It doesn't create boards, fields or options, and it leaves imported issues alone. A board push can't find or read, a field it lacks, or an option name it doesn't have is a warning after the counts (`warnings` in `--json` output and the MCP result), and the rest of the push goes ahead; the counts then say `project board: not synced (see warning)`. `gh` needs the `project` scope to write to a board: run `gh auth refresh -s project` once.
-
-Push reads the board while it plans, once per run, so the plan and `--dry-run` show what changes there, such as `project board: 1 to add, 2 Status and 1 Priority to set` (`plan.project` in `--json` output: `add`, `status` and `priority`). When neither the issues nor the board need a change, push prints `GitHub is already up to date.` and stops without asking.
+To keep a GitHub Projects board in step, set `github.project` in `.taskgraph/config.json`. Push then sets each issue's Status and Priority there, and pull reads moved cards back. See [Project Board](/capabilities/github-project-board), including the board's built-in workflows to turn off.
 
 ## Pulling status
 
@@ -124,6 +87,8 @@ Push reads the board while it plans, once per run, so the plan and `--dry-run` s
 | Closed as not planned | `cancelled` |
 | Open with a `taskgraph:status/<x>` label | `<x>` |
 | Open with no status label (it was reopened) | `pending` |
+
+With a [project board](/capabilities/github-project-board) configured, pull also reads the Status of each linked issue's card. A card moved since the last sync counts like a changed issue: the task takes the status whose option the card now holds (`pending -> in-progress (board)` in the plan), unless the issue changed too, in which case the issue wins. The next push then updates the issue's status label and leaves the card alone. A card in an option no status maps to is ignored, and a board pull can't read is one warning on stderr; the issues are pulled anyway.
 
 For each linked task, pull compares three statuses: the one at the last push or pull, the task's status now, and the issue's status.
 
@@ -198,7 +163,8 @@ The result has the plan (one step per task: `create`, `update`, `skip` or `close
 - **Title:** `[<id>] <task title>`
 - **Body:** a hidden marker on the first line, the description, `Blocked by #N` lines for dependencies that already have issues, a `### Subtasks` checklist, and the acceptance criteria as an `### Acceptance criteria` checklist, ticked as you check them off. Subtasks are part of the parent's issue, not separate issues.
 - **Labels:** `taskgraph`, `taskgraph:priority/<priority>`, `taskgraph:status/<status>` while the task is open, and `taskgraph:tag/<tag>`. TaskGraph changes only labels named `taskgraph` or starting with `taskgraph:`; labels people add on GitHub, such as `bug`, stay. To use another word than `taskgraph`, see [Label prefix](#label-prefix).
-- **State:** `done` closes the issue as completed, `cancelled` closes it as not planned, anything else is open.
+- **State:** `done` closes the issue as completed, `cancelled` closes it as not planned, anything else is open. Push changes the state only when the task's status changed since the last push or pull: an issue someone closed or reopened on GitHub keeps that state while the task is unchanged here, even when push updates its body, until a `pull` brings the change into the task.
+- **Done, with an open pull request:** when a task becomes done while an open pull request will close its issue (a closing keyword such as `Closes #2`, or a pull request linked in the issue's Development panel), push leaves the issue open with the `status/review` label, keeps its board card at In review, and says so in the plan: `#2 stays open until pull request #20 merges`. The merge closes the issue, and the next push moves the card to Done. A pull request without a closing keyword changes nothing: push closes the issue as before. When GitHub can't say which pull requests close an issue, push closes it and prints a warning.
 - **Relationships:** each dependency that has an issue is also set as a GitHub "blocked by" relationship, so it shows in the issue's Relationships panel and as a blocked icon on project boards. Push adds the ones missing and removes ones that point at an issue linked to another task the task no longer depends on. A "blocked by" you added by hand to any other issue stays. Where GitHub has no issue dependencies, push writes everything else and prints one warning.
 
 An unchanged task is skipped, so running `push` again is cheap and safe.
@@ -236,7 +202,7 @@ After the repository is renamed or moved to another owner, push, pull and import
 
 ## Limits
 
-- **Content is one way.** Only status and the assignee are read back, by `pull`, and an issue's body is read once, by `import`. Edits to an issue's title, body or subtask checkboxes are not, and the next push of a changed task overwrites them along with its own labels and the state.
+- **Content is one way.** Only status (from the issue and, with a board, its card's Status) and the assignee are read back, by `pull`, and an issue's body is read once, by `import`. Edits to an issue's title, body or subtask checkboxes are not, and the next push of a changed task overwrites them along with its own labels and the state.
 - **Orphans are reported, not closed,** unless you pass `--close-orphans` or `closeOrphans: true`.
 - **`--id` and `id` match top-level tasks.** Subtasks follow their parent.
 - **Each `gh` call gets 60 seconds.** One that takes longer, for example on a stalled network or a credential prompt nobody can answer, is stopped and the command fails with a non-zero exit. A push keeps the links it saved before that, and the next push carries on from there.

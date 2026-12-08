@@ -78,6 +78,12 @@ export interface GitHubClient {
 	 * dependencies
 	 */
 	getBlockedBy(numbers: number[]): Promise<Map<number, IssueRelations>>;
+	/**
+	 * The open pull requests that close each issue when they merge (a
+	 * closing keyword or a manual link), by issue number; issues with none
+	 * are left out (#1227)
+	 */
+	getClosingPullRequests(numbers: number[]): Promise<Map<number, number[]>>;
 	/** Add or remove one "blocked by" relationship, by node ids */
 	changeBlockedBy(
 		change: 'add' | 'remove',

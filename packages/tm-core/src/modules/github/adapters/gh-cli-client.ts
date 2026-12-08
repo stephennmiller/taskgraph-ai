@@ -147,7 +147,11 @@ export class GhCliClient implements GitHubClient {
 
 	async getRepo(): Promise<RepoInfo> {
 		const { data } = await this.request('GET', `repos/${this.repo}`);
-		return { fullName: data.full_name, url: data.html_url };
+		return {
+			fullName: data.full_name,
+			url: data.html_url,
+			defaultBranch: data.default_branch
+		};
 	}
 
 	async getViewer(): Promise<string> {
@@ -251,20 +255,56 @@ export class GhCliClient implements GitHubClient {
 	}
 
 	async getBlockedBy(numbers: number[]): Promise<Map<number, IssueRelations>> {
+		const issues = await this.readIssues(
+			numbers,
+			'id blockedBy(first: 100) { nodes { id } }'
+		);
+		const relations = new Map<number, IssueRelations>();
+		for (const [n, issue] of issues) {
+			relations.set(n, {
+				id: issue.id,
+				blockedBy: issue.blockedBy.nodes.map((b: { id: string }) => b.id)
+			});
+		}
+		return relations;
+	}
+
+	async getClosingPullRequests(
+		numbers: number[]
+	): Promise<Map<number, number[]>> {
+		// Open by default (includeClosedPrs: false); state is checked anyway
+		const issues = await this.readIssues(
+			numbers,
+			'closedByPullRequestsReferences(first: 10) { nodes { number state } }'
+		);
+		const closing = new Map<number, number[]>();
+		for (const [n, issue] of issues) {
+			const open = (issue.closedByPullRequestsReferences?.nodes ?? [])
+				.filter((pr: { state: string }) => pr.state === 'OPEN')
+				.map((pr: { number: number }) => pr.number);
+			if (open.length > 0) closing.set(n, open);
+		}
+		return closing;
+	}
+
+	/**
+	 * `selection` on each issue, by number, one aliased field per issue so a
+	 * batch is one call; an issue that doesn't exist is left out
+	 */
+	private async readIssues(
+		numbers: number[],
+		selection: string
+	): Promise<Map<number, any>> {
 		const [owner, name] = this.repo.split('/');
 		// Numbers come from tasks.json; only positive integers go into the query
 		const valid = [
 			...new Set(numbers.filter((n) => Number.isSafeInteger(n) && n > 0))
 		];
-		const relations = new Map<number, IssueRelations>();
+		const issues = new Map<number, any>();
 		for (let i = 0; i < valid.length; i += GRAPHQL_BATCH) {
 			const batch = valid.slice(i, i + GRAPHQL_BATCH);
-			// One aliased field per issue, so a batch is one call
 			const fields = batch
-				.map(
-					(n) =>
-						`i${n}: issue(number: ${n}) { id blockedBy(first: 100) { nodes { id } } }`
-				)
+				.map((n) => `i${n}: issue(number: ${n}) { ${selection} }`)
 				.join(' ');
 			const data = await this.graphql(
 				`query($owner: String!, $name: String!) { repository(owner: $owner, name: $name) { ${fields} } }`,
@@ -272,14 +312,10 @@ export class GhCliClient implements GitHubClient {
 			);
 			for (const n of batch) {
 				const issue = data?.repository?.[`i${n}`];
-				if (!issue) continue;
-				relations.set(n, {
-					id: issue.id,
-					blockedBy: issue.blockedBy.nodes.map((b: { id: string }) => b.id)
-				});
+				if (issue) issues.set(n, issue);
 			}
 		}
-		return relations;
+		return issues;
 	}
 
 	async changeBlockedBy(

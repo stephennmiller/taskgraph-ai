@@ -8,29 +8,11 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { ProjectBoard } from '../../../src/modules/github/adapters/github-client.interface.js';
 import { GitHubDomain } from '../../../src/modules/github/github-domain.js';
 import { FileStorage } from '../../../src/modules/storage/adapters/file-storage/file-storage.js';
 import { type TmCore, createTmCore } from '../../../src/tm-core.js';
 import { seedTasks } from '../seed-tasks.js';
-import { FakeGitHub, REPO, makeTask } from './fake-github.js';
-
-const option = (name: string) => ({ id: `O_${name}`, name });
-const board = (): ProjectBoard => ({
-	id: 'PVT_1',
-	fields: {
-		status: {
-			id: 'F_status',
-			options: ['Ready', 'Blocked', 'In progress', 'In review', 'Done'].map(
-				option
-			)
-		},
-		priority: {
-			id: 'F_priority',
-			options: ['High', 'Medium', 'Low'].map(option)
-		}
-	}
-});
+import { FakeGitHub, REPO, board, makeTask } from './fake-github.js';
 
 describe('GitHub push - project board', () => {
 	let projectDir: string;

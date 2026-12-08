@@ -113,8 +113,10 @@ export function formatPlan(plan: PushPlan): string {
 		chalk.bold(`Plan for ${plan.repo}`),
 		`  ${counts.create} to create, ${counts.update} to update, ${counts.skip} unchanged, ${counts.close} to close`
 	];
-	// Unchanged tasks are only counted, not listed
-	for (const step of plan.steps.filter((s) => s.action !== 'skip')) {
+	// Unchanged tasks are only counted, not listed, unless held open (#1227)
+	for (const step of plan.steps.filter(
+		(s) => s.action !== 'skip' || s.pullRequest !== undefined
+	)) {
 		lines.push(describeStep(step));
 	}
 	for (const step of plan.blockedBy ?? []) lines.push(describeBlockedBy(step));
@@ -197,7 +199,9 @@ function describePullStep(step: PullStep): string {
 	if (step.action === 'conflict') {
 		changes.push(`local ${step.from}, GitHub ${step.to}`);
 	} else if (step.action !== 'skip') {
-		changes.push(`${step.from} -> ${step.to}`);
+		// The status came from the board card someone moved (#1228)
+		const source = step.issueStatus ? ' (board)' : '';
+		changes.push(`${step.from} -> ${step.to}${source}`);
 	}
 	if (step.assignTo !== undefined) {
 		changes.push(`assignee -> ${step.assignTo ?? 'nobody'}`);

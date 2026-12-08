@@ -359,10 +359,12 @@ Examples:
 				formatPullPlan(result.plan),
 				formatPullResult(result)
 			]);
+			this.warn(options, result.plan.warnings ?? []);
 			return;
 		}
 
 		const plan = await core.github.planPull(pullOptions);
+		this.warn(options, plan.warnings ?? []);
 		if (!hasPullChanges(plan)) {
 			const result = await core.github.pull({ ...pullOptions, dryRun: true });
 			this.print(options, { ...result, dryRun: false }, [

@@ -177,6 +177,32 @@ describe('GhCliClient', () => {
 		);
 	});
 
+	it('reads the open pull requests that close each issue (#1227)', () => {
+		respond(200, {
+			data: {
+				repository: {
+					i2: {
+						closedByPullRequestsReferences: {
+							nodes: [
+								{ number: 20, state: 'OPEN' },
+								{ number: 19, state: 'MERGED' }
+							]
+						}
+					},
+					i3: { closedByPullRequestsReferences: { nodes: [] } }
+				}
+			}
+		});
+
+		return client.getClosingPullRequests([2, 3]).then((closing) => {
+			const body = JSON.parse(stdinEnd.mock.calls[0][0]);
+			expect(body.query).toContain(
+				'i2: issue(number: 2) { closedByPullRequestsReferences(first: 10) { nodes { number state } } }'
+			);
+			expect([...closing]).toEqual([[2, [20]]]);
+		});
+	});
+
 	it.each([
 		['add', 'addBlockedBy', 'AddBlockedByInput'],
 		['remove', 'removeBlockedBy', 'RemoveBlockedByInput']
@@ -477,13 +503,15 @@ describe('GhCliClient', () => {
 	it('reads the repo from the API', () => {
 		respond(200, {
 			full_name: 'acme/app',
-			html_url: 'https://github.com/acme/app'
+			html_url: 'https://github.com/acme/app',
+			default_branch: 'main'
 		});
 
 		return client.getRepo().then((repo) => {
 			expect(repo).toEqual({
 				fullName: 'acme/app',
-				url: 'https://github.com/acme/app'
+				url: 'https://github.com/acme/app',
+				defaultBranch: 'main'
 			});
 		});
 	});

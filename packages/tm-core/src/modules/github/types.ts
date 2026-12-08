@@ -26,6 +26,12 @@ export interface GitHubLink {
 	 * pull reads only whether it is open or closed
 	 */
 	imported?: boolean;
+	/**
+	 * The board option names (Status, Priority) at the last push or pull;
+	 * the base push and pull compare the card against (#1228). Absent on
+	 * links saved before it, until a push sets or finds the board's values
+	 */
+	board?: Partial<Record<'status' | 'priority', string>>;
 }
 
 export type IssueState = 'open' | 'closed';
@@ -66,6 +72,8 @@ export interface RemoteIssue {
 export interface RepoInfo {
 	fullName: string;
 	url: string;
+	/** The branch GitHub opens the repository on, such as `main` */
+	defaultBranch?: string;
 }
 
 /** A local task together with the tag it lives in */
@@ -89,6 +97,11 @@ export interface PlanStep {
 	/** Issue URL, known when the issue already exists */
 	url?: string;
 	reason?: string;
+	/**
+	 * An open pull request that closes the issue when it merges: the task is
+	 * done, so push keeps the issue open and in review until then (#1227)
+	 */
+	pullRequest?: number;
 }
 
 /** An open issue that no local task claims any more */
@@ -211,11 +224,23 @@ export interface PullStep {
 	 */
 	githubAssignee?: string | null;
 	reason?: string;
+	/**
+	 * The board card's Status option, when the card moved since the last
+	 * sync (#1228); pull records it as the board's base
+	 */
+	card?: string;
+	/**
+	 * Set when `to` comes from the card: the status the issue still stands
+	 * for, which stays the issue's base so push updates its labels
+	 */
+	issueStatus?: TaskStatus;
 }
 
 export interface PullPlan {
 	repo: string;
 	steps: PullStep[];
+	/** Problems that did not stop the pull, such as a board it couldn't read */
+	warnings?: string[];
 }
 
 export interface PullOptions {
