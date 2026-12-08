@@ -81,8 +81,10 @@ export class TaskReader {
 
 		// Warns about storage settings left from older configs
 		this.configManager.getStorageConfig();
-		this.storage = new FileStorage(this.configManager.getProjectRoot(), () =>
-			this.configManager.getDefinitionOfDone()
+		this.storage = new FileStorage(
+			this.configManager.getProjectRoot(),
+			() => this.configManager.getDefinitionOfDone(),
+			this.configManager.getProgressMode()
 		);
 
 		// Initialize storage
