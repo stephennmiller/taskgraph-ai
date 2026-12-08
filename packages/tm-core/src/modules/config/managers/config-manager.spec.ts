@@ -257,6 +257,30 @@ describe('ConfigManager', () => {
 			}
 		);
 
+		it.each([
+			[undefined, 'file'],
+			['file', 'file'],
+			['github', 'github']
+		])('reads github.progress %j as %s', (progress, mode) => {
+			(manager as any).config = { github: { progress } };
+
+			expect(manager.getProgressMode()).toBe(mode);
+		});
+
+		it.each(['GitHub', true, {}])(
+			'keeps progress in tasks.json when github.progress is %j, warning once',
+			(progress) => {
+				const warn = vi
+					.spyOn(getLogger('ConfigManager'), 'warn')
+					.mockImplementation(() => {});
+				(manager as any).config = { github: { progress } };
+
+				expect(manager.getProgressMode()).toBe('file');
+				expect(manager.getProgressMode()).toBe('file');
+				expect(warn).toHaveBeenCalledTimes(1);
+			}
+		);
+
 		it('reads github.milestones per tag, leaving out entries that are not titles', () => {
 			(manager as any).config = JSON.parse(
 				'{"github":{"milestones":{"master":" Tidemark v1 ","__proto__":"Proto","bad":3,"empty":" "}}}'

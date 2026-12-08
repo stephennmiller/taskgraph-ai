@@ -126,4 +126,22 @@ describe('tasks.json merges with plain git (#1209)', () => {
 			['3', 'pending']
 		]);
 	});
+
+	it('leaves tasks.json alone on both sides when github.progress is "github" (#1228)', async () => {
+		const ours = project('ours', base);
+		const theirs = project('theirs', base);
+		const progress = (root: string) =>
+			new FileStorage(root, () => [], 'github');
+		await progress(ours.root).updateTaskStatus('1', 'done');
+		await progress(theirs.root).updateTaskStatus('2', 'in-progress');
+		await progress(theirs.root).claimNextTask('bob');
+
+		expect(read(ours.root)).toBe(base);
+		expect(read(theirs.root)).toBe(base);
+		expect(merge(read(ours.root), read(theirs.root))).toBe(base);
+		const statuses = async (root: string) =>
+			(await progress(root).loadTasks()).map((t) => t.status);
+		expect(await statuses(ours.root)).toEqual(['done', 'pending']);
+		expect(await statuses(theirs.root)).toEqual(['in-progress', 'in-progress']);
+	});
 });

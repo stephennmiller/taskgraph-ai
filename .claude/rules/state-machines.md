@@ -252,7 +252,16 @@ Invariants:
 - A write is all or nothing: temp file, then rename.
 - The first two refuse a write adding an unknown status or priority
   or a bad ID (`assertNoNewTaskProblems`, #1119).
-- Lock order is always tasks.json, then archive.json.
+- Lock order is always tasks.json, then archive.json, and tasks.json,
+  then progress.json.
+
+With `github.progress: "github"` (experimental, #1228) `mutateTasks` runs
+the change on tasks.json with `.taskgraph/progress.json` laid over it
+(`progress-cache.ts`): changed status, updatedAt, assignee, claim keys and
+`metadata.github` go to progress.json as `pending: true` entries, and
+tasks.json gets only the plan, keeping its frozen status (`pending` for a
+new task). A change to progress only leaves tasks.json unwritten. Reads
+(`loadTasks`) lay the cache over the file the same way.
 
 A 4-process stress run (20 mixed writes each) lost no update.
 

@@ -89,6 +89,7 @@ dev-debug.log
 # TaskGraph per-machine files: the current tag and this machine's settings
 .taskgraph/state.json
 .taskgraph/config.local.json
+.taskgraph/progress.json
 
 .scannerwork
 

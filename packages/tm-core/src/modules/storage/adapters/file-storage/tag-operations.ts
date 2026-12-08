@@ -30,6 +30,7 @@ import {
 import type { FormatHandler } from './format-handler.js';
 import { getOwnKey, setOwnKey } from '../../../../common/utils/own-key.js';
 import type { PathResolver } from './path-resolver.js';
+import type { ProgressStore } from './progress-cache.js';
 import { storedTagOrDefault } from '../../../tasks/utils/tag-names.js';
 import { filterReadyTasks } from '../../../tasks/utils/task-filters.js';
 import { stampTasksFileSchemaVersion } from './schema-version.js';
@@ -72,7 +73,8 @@ export class TagOperations {
 		private readonly reader: Pick<
 			IStorage,
 			'loadTasks' | 'loadMetadata' | 'getAllTags' | 'loadArchivedTaskIds'
-		>
+		>,
+		private readonly progress: ProgressStore
 	) {}
 
 	/**
@@ -88,36 +90,42 @@ export class TagOperations {
 		const filePath = this.pathResolver.getTasksPath();
 		let tasksCopied = 0;
 
-		await this.modifyTagged(filePath, (data) => {
-			if (Object.hasOwn(data, tagName)) {
-				throw new TaskGraphError(
-					`Tag "${tagName}" already exists`,
-					ERROR_CODES.VALIDATION_ERROR
-				);
-			}
-			const tasks = copyTasks(
-				options?.copyFrom ? getOwnKey(data, options.copyFrom)?.tasks : undefined
-			);
-			this.assertNoRetiredIds(tagName, tasks);
-			tasksCopied = tasks.length;
-			const retired = archiveTag(
-				readArchiveSync(this.pathResolver.getArchivePath()),
-				tagName
-			).metadata.highestId;
-			const now = new Date().toISOString();
-			setOwnKey(data, tagName, {
-				tasks,
-				metadata: {
-					created: now,
-					updated: now,
-					description: options?.description,
-					// A removed tag's IDs stay taken under its name: move --to-tag
-					// numbers above this mark, as add-task does from the archive (#1095)
-					...(retired > 0 && { highestId: retired })
+		await this.modifyTagged(
+			filePath,
+			(data) => {
+				if (Object.hasOwn(data, tagName)) {
+					throw new TaskGraphError(
+						`Tag "${tagName}" already exists`,
+						ERROR_CODES.VALIDATION_ERROR
+					);
 				}
-			});
-			return data;
-		});
+				const tasks = copyTasks(
+					options?.copyFrom
+						? getOwnKey(data, options.copyFrom)?.tasks
+						: undefined
+				);
+				this.assertNoRetiredIds(tagName, tasks);
+				tasksCopied = tasks.length;
+				const retired = archiveTag(
+					readArchiveSync(this.pathResolver.getArchivePath()),
+					tagName
+				).metadata.highestId;
+				const now = new Date().toISOString();
+				setOwnKey(data, tagName, {
+					tasks,
+					metadata: {
+						created: now,
+						updated: now,
+						description: options?.description,
+						// A removed tag's IDs stay taken under its name: move --to-tag
+						// numbers above this mark, as add-task does from the archive (#1095)
+						...(retired > 0 && { highestId: retired })
+					}
+				});
+				return data;
+			},
+			() => this.progress.retag(options?.copyFrom, tagName, 'copy')
+		);
 		// A copy keeps the source's archived tasks: its dependencies on them
 		// still count as done, and their IDs stay reserved in the copy
 		if (options?.copyFrom !== undefined) {
@@ -138,35 +146,39 @@ export class TagOperations {
 		const filePath = this.pathResolver.getTasksPath();
 		let tasksCopied = 0;
 
-		await this.modifyTagged(filePath, (data) => {
-			const source = getOwnKey(data, sourceTag);
-			if (!source) {
-				throw new TaskGraphError(
-					`Source tag "${sourceTag}" does not exist`,
-					ERROR_CODES.NOT_FOUND
-				);
-			}
-			if (Object.hasOwn(data, targetTag)) {
-				throw new TaskGraphError(
-					`Target tag "${targetTag}" already exists`,
-					ERROR_CODES.VALIDATION_ERROR
-				);
-			}
-			const tasks = copyTasks(source.tasks);
-			this.assertNoRetiredIds(targetTag, tasks);
-			tasksCopied = tasks.length;
-			const now = new Date().toISOString();
-			setOwnKey(data, targetTag, {
-				tasks,
-				metadata: {
-					created: now,
-					updated: now,
-					description: options?.description,
-					copiedFrom: { tag: sourceTag, date: now }
+		await this.modifyTagged(
+			filePath,
+			(data) => {
+				const source = getOwnKey(data, sourceTag);
+				if (!source) {
+					throw new TaskGraphError(
+						`Source tag "${sourceTag}" does not exist`,
+						ERROR_CODES.NOT_FOUND
+					);
 				}
-			});
-			return data;
-		});
+				if (Object.hasOwn(data, targetTag)) {
+					throw new TaskGraphError(
+						`Target tag "${targetTag}" already exists`,
+						ERROR_CODES.VALIDATION_ERROR
+					);
+				}
+				const tasks = copyTasks(source.tasks);
+				this.assertNoRetiredIds(targetTag, tasks);
+				tasksCopied = tasks.length;
+				const now = new Date().toISOString();
+				setOwnKey(data, targetTag, {
+					tasks,
+					metadata: {
+						created: now,
+						updated: now,
+						description: options?.description,
+						copiedFrom: { tag: sourceTag, date: now }
+					}
+				});
+				return data;
+			},
+			() => this.progress.retag(sourceTag, targetTag, 'copy')
+		);
 		await this.copyArchivedTasks(sourceTag, targetTag);
 		return tasksCopied;
 	}
@@ -178,23 +190,29 @@ export class TagOperations {
 	 */
 	private async modifyTagged(
 		filePath: string,
-		change: (data: Record<string, any>) => Record<string, any>
+		change: (data: Record<string, any>) => Record<string, any>,
+		progress: () => Promise<void>
 	): Promise<void> {
-		await this.fileOps.modifyJson(filePath, (existingData: any) => {
-			let data = existingData ?? {};
-			if (this.formatHandler.detectFormat(data) !== 'legacy') {
-				data = {
-					master: {
-						tasks: data.tasks || [],
-						metadata: data.metadata || {
-							created: new Date().toISOString(),
-							description: 'Tasks for master context'
+		await this.fileOps.modifyJson(
+			filePath,
+			(existingData: any) => {
+				let data = existingData ?? {};
+				if (this.formatHandler.detectFormat(data) !== 'legacy') {
+					data = {
+						master: {
+							tasks: data.tasks || [],
+							metadata: data.metadata || {
+								created: new Date().toISOString(),
+								description: 'Tasks for master context'
+							}
 						}
-					}
-				};
-			}
-			return stampTasksFileSchemaVersion(change(data));
-		});
+					};
+				}
+				return stampTasksFileSchemaVersion(change(data));
+			},
+			// progress.json follows under the tasks.json lock, the order mutateTasks takes
+			{ afterWrite: progress }
+		);
 	}
 
 	/**
@@ -206,12 +224,16 @@ export class TagOperations {
 	async deleteTag(tag: string): Promise<void> {
 		this.refuseLinkedReports(tag);
 		let highestId = 0;
-		await this.modifyTagged(this.pathResolver.getTasksPath(), (data) => {
-			if (!Object.hasOwn(data, tag)) throw tagNotFound(tag);
-			highestId = highestTaskId(getOwnKey(data, tag));
-			delete data[tag];
-			return data;
-		});
+		await this.modifyTagged(
+			this.pathResolver.getTasksPath(),
+			(data) => {
+				if (!Object.hasOwn(data, tag)) throw tagNotFound(tag);
+				highestId = highestTaskId(getOwnKey(data, tag));
+				delete data[tag];
+				return data;
+			},
+			() => this.progress.retag(tag, undefined, 'move')
+		);
 		await this.updateArchive((archive) =>
 			dropArchiveTag(archive, tag, highestId)
 		);
@@ -228,28 +250,32 @@ export class TagOperations {
 	async renameTag(oldTag: string, newTag: string): Promise<void> {
 		this.refuseLinkedReports(oldTag);
 		let highestId = 0;
-		await this.modifyTagged(this.pathResolver.getTasksPath(), (data) => {
-			if (!Object.hasOwn(data, oldTag)) throw tagNotFound(oldTag);
-			// Checked under the lock: a tag created since the caller's check would be overwritten
-			if (Object.hasOwn(data, newTag)) {
-				throw new TaskGraphError(
-					`Tag "${newTag}" already exists`,
-					ERROR_CODES.VALIDATION_ERROR
-				);
-			}
-			highestId = highestTaskId(getOwnKey(data, oldTag));
-			this.assertNoRetiredIds(newTag, getOwnKey(data, oldTag).tasks, oldTag);
-			const tagData = { ...getOwnKey(data, oldTag) };
-			if (tagData.metadata) {
-				tagData.metadata = {
-					...tagData.metadata,
-					renamed: { from: oldTag, date: new Date().toISOString() }
-				};
-			}
-			setOwnKey(data, newTag, tagData);
-			delete data[oldTag];
-			return data;
-		});
+		await this.modifyTagged(
+			this.pathResolver.getTasksPath(),
+			(data) => {
+				if (!Object.hasOwn(data, oldTag)) throw tagNotFound(oldTag);
+				// Checked under the lock: a tag created since the caller's check would be overwritten
+				if (Object.hasOwn(data, newTag)) {
+					throw new TaskGraphError(
+						`Tag "${newTag}" already exists`,
+						ERROR_CODES.VALIDATION_ERROR
+					);
+				}
+				highestId = highestTaskId(getOwnKey(data, oldTag));
+				this.assertNoRetiredIds(newTag, getOwnKey(data, oldTag).tasks, oldTag);
+				const tagData = { ...getOwnKey(data, oldTag) };
+				if (tagData.metadata) {
+					tagData.metadata = {
+						...tagData.metadata,
+						renamed: { from: oldTag, date: new Date().toISOString() }
+					};
+				}
+				setOwnKey(data, newTag, tagData);
+				delete data[oldTag];
+				return data;
+			},
+			() => this.progress.retag(oldTag, newTag, 'move')
+		);
 		await this.updateArchive((archive) =>
 			renameArchiveTag(archive, oldTag, newTag, highestId)
 		);

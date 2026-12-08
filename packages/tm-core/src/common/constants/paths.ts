@@ -19,6 +19,8 @@ export const TASKGRAPH_CONFIG_FILE = '.taskgraph/config.json';
 // Per-machine settings merged over config.json; gitignored
 export const TASKGRAPH_LOCAL_CONFIG_FILE = '.taskgraph/config.local.json';
 export const TASKGRAPH_STATE_FILE = '.taskgraph/state.json';
+/** Task progress kept out of tasks.json (`github.progress: "github"`); gitignored */
+export const TASKGRAPH_PROGRESS_FILE = '.taskgraph/progress.json';
 
 // TaskGraph report files
 export const COMPLEXITY_REPORT_FILE =

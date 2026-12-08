@@ -27,3 +27,4 @@ node_modules/
 # TaskGraph per-machine files
 .taskgraph/state.json
 .taskgraph/config.local.json
+.taskgraph/progress.json

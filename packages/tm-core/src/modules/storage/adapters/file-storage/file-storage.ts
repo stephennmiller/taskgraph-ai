@@ -2,7 +2,8 @@
  * @fileoverview File-based storage implementation for TaskGraph
  */
 
-import fs from 'node:fs';
+import path from 'node:path';
+import { TASKGRAPH_PROGRESS_FILE } from '../../../../common/constants/paths.js';
 import {
 	ERROR_CODES,
 	TaskGraphError
@@ -54,6 +55,7 @@ import {
 import { FileOperations } from './file-operations.js';
 import { FormatHandler } from './format-handler.js';
 import { PathResolver } from './path-resolver.js';
+import { type ProgressMode, ProgressStore } from './progress-cache.js';
 import {
 	applyTagUpdate,
 	buildTagMetadata,
@@ -62,6 +64,7 @@ import {
 } from './tag-update.js';
 import { warnIfUnsupportedSchema } from './schema-version.js';
 import { TagOperations } from './tag-operations.js';
+import { watchTasksFile } from './watch-tasks-file.js';
 import {
 	modifyTaskIn,
 	setTaskStatusIn,
@@ -89,25 +92,34 @@ export class FileStorage implements IStorage {
 	private complexityManager: ComplexityReportManager;
 	private tagOps: TagOperations;
 	private definitionOfDone: () => string[];
+	private progress: ProgressStore;
 
 	/**
 	 * @param definitionOfDone - The project's Definition of Done, read on each
 	 *   write: a parent that finished subtasks would make done must pass it
+	 * @param progressMode - `github.progress`; see ProgressStore
 	 */
 	constructor(
 		projectPath: string,
-		definitionOfDone: () => string[] = () => []
+		definitionOfDone: () => string[] = () => [],
+		progressMode: ProgressMode = 'file'
 	) {
 		this.definitionOfDone = definitionOfDone;
 		this.formatHandler = new FormatHandler();
 		this.fileOps = new FileOperations();
+		this.progress = new ProgressStore(
+			this.fileOps,
+			path.join(projectPath, TASKGRAPH_PROGRESS_FILE),
+			progressMode
+		);
 		this.pathResolver = new PathResolver(projectPath);
 		this.complexityManager = new ComplexityReportManager(projectPath);
 		this.tagOps = new TagOperations(
 			this.pathResolver,
 			this.fileOps,
 			this.formatHandler,
-			this
+			this,
+			this.progress
 		);
 	}
 
@@ -178,7 +190,10 @@ export class FileStorage implements IStorage {
 
 		try {
 			const rawData = await this.fileOps.readJson(filePath);
-			let tasks = this.formatHandler.extractTasks(rawData, resolvedTag);
+			let tasks = await this.progress.overlay(
+				resolvedTag,
+				this.formatHandler.extractTasks(rawData, resolvedTag)
+			);
 			warnIfUnsupportedSchema(
 				this.formatHandler.extractMetadata(rawData, resolvedTag),
 				resolvedTag,
@@ -272,6 +287,7 @@ export class FileStorage implements IStorage {
 		const resolvedTag = tag || 'master';
 		let result!: R;
 		let afterWrite: (() => Promise<void>) | undefined;
+		let unchanged = false;
 
 		await this.fileOps.ensureDir(this.pathResolver.getTasksDir());
 		await this.fileOps.modifyJson(
@@ -289,34 +305,46 @@ export class FileStorage implements IStorage {
 					requireTag,
 					filePath
 				);
-				const current = this.formatHandler.extractTasks(
+				const stored = this.formatHandler.extractTasks(
 					existingData,
 					resolvedTag
 				);
-				const before = settle ? subtaskShapes(current) : null;
-				const known = knownTaskProblems(current);
-				const outcome = await mutate(
-					current,
-					this.formatHandler.extractMetadata(existingData, resolvedTag)
+				const tasks = await this.progress.write(
+					resolvedTag,
+					stored,
+					async (current) => {
+						const before = settle ? subtaskShapes(current) : null;
+						const known = knownTaskProblems(current);
+						const outcome = await mutate(
+							current,
+							this.formatHandler.extractMetadata(existingData, resolvedTag)
+						);
+						result = outcome.result;
+						afterWrite = outcome.afterWrite;
+						if (outcome.tasks === null) return null;
+						if (before) {
+							settleChangedParents(before, outcome.tasks, this.guardDone());
+						}
+						assertNoNewTaskProblems(known, outcome.tasks, resolvedTag);
+						return outcome.tasks;
+					}
 				);
-				result = outcome.result;
-				afterWrite = outcome.afterWrite;
-				if (outcome.tasks === null) {
+				if (tasks === null) {
+					unchanged = true;
 					return fileData;
 				}
-				if (before) {
-					settleChangedParents(before, outcome.tasks, this.guardDone());
-				}
-				assertNoNewTaskProblems(known, outcome.tasks, resolvedTag);
 				return applyTagUpdate(
 					this.formatHandler,
 					existingData,
 					resolvedTag,
-					outcome.tasks,
+					tasks,
 					buildTagMetadata(resolvedTag)
 				);
 			},
-			{ afterWrite: () => afterWrite?.() ?? Promise.resolve() }
+			{
+				afterWrite: () => afterWrite?.() ?? Promise.resolve(),
+				skipWrite: () => unchanged && this.progress.mode === 'github'
+			}
 		);
 
 		return result;
@@ -333,21 +361,24 @@ export class FileStorage implements IStorage {
 		await this.fileOps.modifyJson(
 			this.pathResolver.getTasksPath(),
 			async (data) => {
-				const outcome = await mutateTagsIn(
-					this.formatHandler,
-					data,
-					async (tags, metadata) => {
-						const had = new Set(tags.keys());
-						const change = await mutate(tags, metadata);
-						// A tag this write creates (move --to-tag) is checked as a copy is (#1095)
-						for (const tag of change.changed) {
-							if (!had.has(tag)) {
-								this.tagOps.assertNoRetiredIds(tag, tags.get(tag));
+				const outcome = await this.progress.writeTags((progress) =>
+					mutateTagsIn(
+						this.formatHandler,
+						data,
+						async (tags, metadata) => {
+							const had = new Set(tags.keys());
+							const change = await mutate(tags, metadata);
+							// A tag this write creates (move --to-tag) is checked as a copy is (#1095)
+							for (const tag of change.changed) {
+								if (!had.has(tag)) {
+									this.tagOps.assertNoRetiredIds(tag, tags.get(tag));
+								}
 							}
-						}
-						return change;
-					},
-					this.guardDone()
+							return change;
+						},
+						this.guardDone(),
+						progress
+					)
 				);
 				result = outcome.result;
 				return outcome.data;
@@ -615,66 +646,17 @@ export class FileStorage implements IStorage {
 		return this.tagOps.getTagsWithStats();
 	}
 
-	/**
-	 * Watch for changes to tasks file
-	 * Uses fs.watch with debouncing to detect file changes
-	 */
+	/** Watch tasks.json for changes (see watchTasksFile) */
 	async watch(
 		callback: (event: WatchEvent) => void,
 		options?: WatchOptions
 	): Promise<WatchSubscription> {
-		const tasksPath = this.pathResolver.getTasksPath();
-		const debounceMs = options?.debounceMs ?? 100;
-
-		// Ensure file exists before watching
-		const fileExists = await this.fileOps.exists(tasksPath);
-		if (!fileExists) {
-			throw new TaskGraphError(
-				'Tasks file not found. Initialize the project first.',
-				ERROR_CODES.NOT_FOUND,
-				{ path: tasksPath }
-			);
-		}
-
-		let debounceTimer: NodeJS.Timeout | undefined;
-		let closed = false;
-
-		const watcher = fs.watch(tasksPath, (eventType, filename) => {
-			if (closed) return;
-			if (filename && eventType === 'change') {
-				if (debounceTimer) {
-					clearTimeout(debounceTimer);
-				}
-				debounceTimer = setTimeout(() => {
-					if (!closed) {
-						callback({
-							type: 'change',
-							timestamp: new Date()
-						});
-					}
-				}, debounceMs);
-			}
-		});
-
-		watcher.on('error', (error) => {
-			if (!closed) {
-				callback({
-					type: 'error',
-					timestamp: new Date(),
-					error
-				});
-			}
-		});
-
-		return {
-			unsubscribe: () => {
-				closed = true;
-				if (debounceTimer) {
-					clearTimeout(debounceTimer);
-				}
-				watcher.close();
-			}
-		};
+		return watchTasksFile(
+			this.pathResolver.getTasksPath(),
+			this.fileOps,
+			callback,
+			options
+		);
 	}
 
 	/**

@@ -274,6 +274,11 @@ async function writeFileAtomic(
 /**
  * Handles atomic file operations with cross-process locking mechanism.
  */
+interface ModifyJsonOptions {
+	afterWrite?: () => Promise<void>;
+	skipWrite?: () => boolean;
+}
+
 export class FileOperations {
 	/**
 	 * Read and parse JSON file
@@ -331,11 +336,13 @@ export class FileOperations {
 	 * @param modifier - Function that receives current data and returns modified data
 	 * @param options.afterWrite - Runs after the write, before the lock is
 	 *   released (to update a second file in step with this one)
+	 * @param options.skipWrite - Asked after the modifier ran: true leaves the
+	 *   file byte-identical, unwritten
 	 */
 	async modifyJson<T = any>(
 		filePath: string,
 		modifier: (currentData: T) => T | Promise<T>,
-		options: { afterWrite?: () => Promise<void> } = {}
+		options: ModifyJsonOptions = {}
 	): Promise<void> {
 		await enqueueWrite(filePath, () =>
 			this.modifyJsonExclusive(filePath, modifier, options)
@@ -350,7 +357,7 @@ export class FileOperations {
 	private async modifyJsonExclusive<T = any>(
 		filePath: string,
 		modifier: (currentData: T) => T | Promise<T>,
-		options: { afterWrite?: () => Promise<void> } = {}
+		options: ModifyJsonOptions = {}
 	): Promise<void> {
 		// Ensure file exists for locking (proper-lockfile requires this)
 		const created = await this.ensureFileExists(filePath);
@@ -395,8 +402,10 @@ export class FileOperations {
 			const newData = await modifier(currentData);
 			const json = JSON.stringify(newData, null, 2);
 
-			// Nothing to store in a file we created only to lock it (#704)
-			if (created && json === '{}') {
+			if (!created && options.skipWrite?.()) {
+				// The modifier left the file as it was
+			} else if (created && json === '{}') {
+				// Nothing to store in a file we created only to lock it (#704)
 				await this.removePlaceholder(filePath);
 			} else {
 				await writeFileAtomic(filePath, json);
