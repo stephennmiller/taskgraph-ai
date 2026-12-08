@@ -189,6 +189,16 @@ export class GitHubProgress {
 		const login = (await this.host.currentLogin()) ?? undefined;
 		const tasks = this.host.requireTasks();
 		const except = new Set<string>();
+		// Someone else's task, and its subtasks: no claim of theirs is shared here
+		if (this.enabled && login) {
+			for (const { task } of await this.host.loadTasks(
+				this.tagOf(options.tag)
+			)) {
+				if (task.assignee && task.assignee !== login) {
+					except.add(String(task.id));
+				}
+			}
+		}
 		for (let attempt = 1; ; attempt++) {
 			const claim = await tasks.claimNext({
 				tag: options.tag,

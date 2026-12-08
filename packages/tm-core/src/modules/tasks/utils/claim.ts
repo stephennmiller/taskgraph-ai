@@ -100,7 +100,7 @@ export interface ClaimNextOptions {
 	 * parallel wave). Subtasks are never picked when this is set.
 	 */
 	among?: ReadonlySet<string>;
-	/** Never these top-level task IDs (taken on GitHub, #1228) */
+	/** Never these top-level task IDs, nor their subtasks (taken on GitHub, #1228) */
 	except?: ReadonlySet<string>;
 	/**
 	 * The process that holds the claim for as long as the work runs. Once it

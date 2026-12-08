@@ -52,7 +52,7 @@ describe('github.progress "github"', () => {
 	const push = () => domain.push({ repo: REPO, delayMs: 0 });
 
 	/** Tasks 1 to 3 in mode 'github', 1 and 2 pushed to issues and the board */
-	async function setup() {
+	async function setup(seed = [makeTask('1'), makeTask('2')]) {
 		projectDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tm-gh-progress-'));
 		fs.mkdirSync(path.join(projectDir, '.taskgraph', 'tasks'), {
 			recursive: true
@@ -61,11 +61,7 @@ describe('github.progress "github"', () => {
 			path.join(projectDir, '.taskgraph', 'config.json'),
 			JSON.stringify({ github: { progress: 'github' } })
 		);
-		await seedTasks(
-			new FileStorage(projectDir),
-			[makeTask('1'), makeTask('2')],
-			'master'
-		);
+		await seedTasks(new FileStorage(projectDir), seed, 'master');
 		tmCore = await createTmCore({ projectPath: projectDir });
 		github = new FakeGitHub();
 		github.board = board();
@@ -218,6 +214,35 @@ describe('github.progress "github"', () => {
 			expect(one).toMatchObject({ status: 'pending', assignee: 'mona' });
 			expect(one.metadata?.claimedBy).toBeUndefined();
 			expect(cache()['1'].pending).toBeUndefined();
+		});
+
+		it("never claims a subtask of a task someone else holds, in this run or the next", async () => {
+			const sub = {
+				id: '1',
+				parentId: '1',
+				title: 'Sub',
+				description: '',
+				status: 'pending' as const,
+				dependencies: [],
+				details: '',
+				testStrategy: '',
+				priority: 'medium' as const
+			};
+			await setup([makeTask('1', { subtasks: [sub] }), makeTask('2')]);
+			issue(1).assignees = ['mona'];
+			issue(1).labels = [
+				...issue(1).labels.filter((l) => !l.includes(':status/')),
+				'taskgraph:status/in-progress'
+			];
+
+			const first = await domain.progress.claimNext();
+			const second = await domain.progress.claimNext();
+
+			expect(first.claim?.task.id).toBe('2');
+			expect(second.claim).toBeNull();
+			const one = await readTask('1');
+			expect(one).toMatchObject({ status: 'in-progress', assignee: 'mona' });
+			expect(one.subtasks[0].status).toBe('pending');
 		});
 
 		it('lets the login that sorts first keep a task two people took at once', async () => {
