@@ -190,6 +190,17 @@ describe('scope-up / scope-down', () => {
 		expect(createTmCore).not.toHaveBeenCalled();
 	});
 
+	it('scope up without an ID says the ID is missing', async () => {
+		await expect(
+			new ScopeCommand().parseAsync(['up'], { from: 'user' })
+		).rejects.toThrow('exit 1');
+		const text = err.join('\n');
+		expect(text).toContain('Missing task ID');
+		expect(text).toContain('taskgraph scope 3 up');
+		expect(text).not.toContain('scope up up');
+		expect(createTmCore).not.toHaveBeenCalled();
+	});
+
 	it('scope rejects a direction other than up or down', async () => {
 		const command = new ScopeCommand()
 			.exitOverride()

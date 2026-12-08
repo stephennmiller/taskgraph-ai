@@ -46,7 +46,8 @@ export interface WaveMergeDeps {
 		task: ParallelTask,
 		budgetUsd?: number
 	) => Promise<{ ok: boolean; costUsd: number; uncommitted?: boolean }>;
-	remove: (worktree: string, branch: string) => Promise<unknown>;
+	/** Remove a merged task's worktree and branch; false when git kept the worktree */
+	remove: (worktree: string, branch: string) => Promise<boolean>;
 	/** Mark a merged task done; throws when done is refused (unchecked criteria, smoke check) */
 	markDone: (id: string) => Promise<unknown>;
 	/**
@@ -85,6 +86,7 @@ export async function runMergingWaves(
 		waves: 0
 	};
 	const notDone: string[] = [];
+	const worktreeLeft: string[] = [];
 	const unmerged: string[] = [];
 	const conflicted = new Set<string>();
 	// Each task's failed and no-progress attempts in a row
@@ -159,7 +161,9 @@ export async function runMergingWaves(
 			}
 			task.outcome = 'merged';
 			merged++;
-			await deps.remove(task.worktree, task.branch);
+			if (!(await deps.remove(task.worktree, task.branch))) {
+				worktreeLeft.push(task.id);
+			}
 			await deps.markDone(task.id).catch(() => notDone.push(task.id));
 		}
 		return merged;
@@ -227,6 +231,7 @@ export async function runMergingWaves(
 	if (options.signal?.aborted) total.aborted = true;
 
 	if (notDone.length) total.notDoneIds = notDone;
+	if (worktreeLeft.length) total.worktreeLeftIds = worktreeLeft;
 	if (unmerged.length) total.unmergedIds = unmerged;
 	if (setAside.length) total.setAside = setAside;
 	return total;

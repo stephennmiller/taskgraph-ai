@@ -50,8 +50,8 @@ function isIdList(value: string): boolean {
 }
 
 /**
- * `scope 3 up` and `scope --id=3 up` mean the same. With --id, a lone
- * argument is the direction. Two different IDs exit 1.
+ * `scope 3 up` and `scope --id=3 up` mean the same. A lone `up` or `down`
+ * is the direction. Two different IDs exit 1.
  */
 function resolveScopeTargets(
 	command: string,
@@ -62,19 +62,17 @@ function resolveScopeTargets(
 ): { ids: string | undefined; direction: string | undefined } {
 	let ids = argIds;
 	let direction = argDirection;
+	// `scope up` with no ID: the lone argument is the direction, not an ID
+	if (
+		positionalDirection &&
+		direction === undefined &&
+		(ids === 'up' || ids === 'down')
+	) {
+		direction = ids;
+		ids = undefined;
+	}
 	if (flag !== undefined && ids !== undefined) {
-		if (
-			positionalDirection &&
-			direction === undefined &&
-			(ids === 'up' || ids === 'down')
-		) {
-			direction = ids;
-			ids = undefined;
-		} else if (
-			positionalDirection &&
-			direction === undefined &&
-			!isIdList(ids)
-		) {
+		if (positionalDirection && direction === undefined && !isIdList(ids)) {
 			printError(
 				`"${terminalSafe(ids)}" isn't up or down`,
 				`Try \`taskgraph ${command} ${terminalSafe(flag)} up\` (or down)`
