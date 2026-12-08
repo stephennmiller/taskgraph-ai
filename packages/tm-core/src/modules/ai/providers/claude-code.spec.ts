@@ -212,6 +212,7 @@ describe('ClaudeCodeProvider', () => {
 			};
 
 			afterEach(() => {
+				vi.unstubAllEnvs();
 				for (const [key, value] of [
 					['ANTHROPIC_API_KEY', saved.anthropic],
 					['CLAUDE_CODE_API_KEY', saved.claudeCode]
@@ -231,6 +232,14 @@ describe('ClaudeCodeProvider', () => {
 				expect(env).not.toHaveProperty('ANTHROPIC_API_KEY');
 				// The process environment itself is left untouched
 				expect(process.env.ANTHROPIC_API_KEY).toBe('sk-ant-should-not-be-used');
+			});
+
+			it('does not pass the task-data fence opt-out to Claude Code', async () => {
+				vi.stubEnv('TASKGRAPH_NO_TASK_DATA_FENCE', '1');
+
+				await provider.getClient({});
+
+				expect(lastEnv()).not.toHaveProperty('TASKGRAPH_NO_TASK_DATA_FENCE');
 			});
 
 			// A cloned repo's .env is untrusted: a proxy or API key from it would
