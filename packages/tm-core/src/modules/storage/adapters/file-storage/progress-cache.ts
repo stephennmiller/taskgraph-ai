@@ -11,6 +11,7 @@ import { isDeepStrictEqual } from 'node:util';
 import type { Subtask, Task } from '../../../../common/types/index.js';
 import { CLAIM_KEYS } from '../../../tasks/utils/claim.js';
 import type { FileOperations } from './file-operations.js';
+import type { TagsProgress } from './tag-update.js';
 
 /** Where task progress is kept (`github.progress`) */
 export type ProgressMode = 'file' | 'github';
@@ -222,6 +223,52 @@ export class ProgressStore {
 			else data[to] = op === 'move' ? entries : copyEntries(entries);
 			return data;
 		});
+	}
+
+	/**
+	 * Run a change over every tag (mutateTags) under progress.json's lock,
+	 * taken after tasks.json's. `progress` is undefined in mode 'file'; else
+	 * its overlay gives a tag's tasks as this clone sees them, and its split
+	 * turns a changed tag's tasks into those for tasks.json, moving their
+	 * progress to the cache. A task moved between tags takes its progress along.
+	 */
+	async writeTags<R>(
+		change: (progress?: TagsProgress) => Promise<R>
+	): Promise<R> {
+		if (this.mode === 'file') return change();
+		let result!: R;
+		let split = false;
+		await this.fileOps.modifyJson(
+			this.filePath,
+			async (raw: unknown) => {
+				const data = toProgressData(raw);
+				const stored = new Map<string, Task[]>();
+				const before = new Map<string, Task[]>();
+				result = await change({
+					overlay: (tag, tasks) => {
+						stored.set(tag, structuredClone(tasks));
+						const view = overlayProgress(structuredClone(tasks), data[tag]);
+						before.set(tag, structuredClone(view));
+						return view;
+					},
+					split: (tag, tasks) => {
+						split = true;
+						const frozen = stored.get(tag) ?? [];
+						const out = splitProgress(
+							frozen,
+							before.get(tag) ?? [],
+							tasks,
+							data[tag]
+						);
+						data[tag] = out.entries;
+						return out.tasks ?? frozen;
+					}
+				});
+				return data;
+			},
+			{ skipWrite: () => !split }
+		);
+		return result;
 	}
 }
 

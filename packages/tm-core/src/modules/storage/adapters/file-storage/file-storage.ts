@@ -361,21 +361,24 @@ export class FileStorage implements IStorage {
 		await this.fileOps.modifyJson(
 			this.pathResolver.getTasksPath(),
 			async (data) => {
-				const outcome = await mutateTagsIn(
-					this.formatHandler,
-					data,
-					async (tags, metadata) => {
-						const had = new Set(tags.keys());
-						const change = await mutate(tags, metadata);
-						// A tag this write creates (move --to-tag) is checked as a copy is (#1095)
-						for (const tag of change.changed) {
-							if (!had.has(tag)) {
-								this.tagOps.assertNoRetiredIds(tag, tags.get(tag));
+				const outcome = await this.progress.writeTags((progress) =>
+					mutateTagsIn(
+						this.formatHandler,
+						data,
+						async (tags, metadata) => {
+							const had = new Set(tags.keys());
+							const change = await mutate(tags, metadata);
+							// A tag this write creates (move --to-tag) is checked as a copy is (#1095)
+							for (const tag of change.changed) {
+								if (!had.has(tag)) {
+									this.tagOps.assertNoRetiredIds(tag, tags.get(tag));
+								}
 							}
-						}
-						return change;
-					},
-					this.guardDone()
+							return change;
+						},
+						this.guardDone(),
+						progress
+					)
 				);
 				result = outcome.result;
 				return outcome.data;

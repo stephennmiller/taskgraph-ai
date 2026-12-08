@@ -171,6 +171,58 @@ describe('FileStorage with github.progress "github"', () => {
 		expect(JSON.parse(read(PROGRESS_FILE))).not.toHaveProperty('feat');
 	});
 
+	it('runs mutateTags on the overlaid tasks and keeps progress keyed to the tasks it belongs to', async () => {
+		await storage.updateTaskStatus('2.1', 'done');
+		await storage.claimNextTask('alice');
+		const before = read(TASKS_FILE);
+
+		// As expand --force does: replace task 2's subtasks with a fresh one
+		const seen = await storage.mutateTags((tags) => {
+			const tasks = tags.get('master') ?? [];
+			const statuses = tasks.map((t) => t.status);
+			const two = tasks.find((t) => t.id === '2');
+			if (two?.subtasks?.[0]) {
+				two.subtasks = [
+					{ ...two.subtasks[0], title: 'New', status: 'pending' }
+				];
+			}
+			return { changed: ['master'], result: statuses };
+		});
+
+		expect(seen).toEqual(['in-progress', 'done']);
+		expect((await storage.loadTask('2.1'))?.status).toBe('pending');
+		expect((await storage.loadTask('1'))?.metadata).toMatchObject({
+			claimedBy: 'alice'
+		});
+		const stored: Task[] = JSON.parse(read(TASKS_FILE)).master.tasks;
+		expect(stored.map((t) => t.status)).toEqual(['pending', 'pending']);
+		expect(stored[1].subtasks?.[0].title).toBe('New');
+		expect(read(TASKS_FILE)).not.toBe(before);
+	});
+
+	it("moves a task's progress with it to another tag", async () => {
+		await storage.updateTaskStatus('1', 'review');
+
+		await storage.mutateTags((tags) => {
+			const master = tags.get('master') ?? [];
+			tags.set(
+				'master',
+				master.filter((t) => t.id !== '1')
+			);
+			tags.set(
+				'feature',
+				master.filter((t) => t.id === '1')
+			);
+			return { changed: ['master', 'feature'], result: undefined };
+		});
+
+		expect((await storage.loadTask('1', 'feature'))?.status).toBe('review');
+		expect(progress()).not.toHaveProperty('1');
+		expect(JSON.parse(read(TASKS_FILE)).feature.tasks[0].status).toBe(
+			'pending'
+		);
+	});
+
 	it('leaves progress.json alone in mode file', async () => {
 		await new FileStorage(root).updateTaskStatus('1', 'done');
 

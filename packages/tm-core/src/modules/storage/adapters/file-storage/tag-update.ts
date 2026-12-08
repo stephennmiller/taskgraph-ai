@@ -23,6 +23,12 @@ import {
 	subtaskShapes
 } from '../../../tasks/utils/parent-status.js';
 
+/** See ProgressStore.writeTags */
+export interface TagsProgress {
+	overlay(tag: string, stored: Task[]): Task[];
+	split(tag: string, tasks: Task[]): Task[];
+}
+
 export function buildTagMetadata(tag: string): TaskMetadata {
 	return { version: '1.0.0', tags: [tag] };
 }
@@ -204,19 +210,25 @@ function normalizeTaskIds(tasks: Task[]): Task[] {
  * written back, each parent whose subtasks changed settled first
  * (settleChangedParents). A status, priority or ID problem the change added
  * to a tag is refused (assertNoNewTaskProblems)
+ * @param progress - In `github.progress: "github"`, lays the cache over each
+ *   tag's tasks before the change and splits a changed tag's back out after
  */
 export async function mutateTagsIn<R>(
 	formatHandler: FormatHandler,
 	data: any,
 	mutate: MutateTags<R>,
-	guardDone?: ParentDoneGuard
+	guardDone?: ParentDoneGuard,
+	progress?: TagsProgress
 ): Promise<{ data: any; result: R }> {
 	const names =
 		formatHandler.detectFormat(data) === 'legacy'
 			? formatHandler.extractTags(data)
 			: ['master'];
 	const tags = new Map(
-		names.map((tag) => [tag, formatHandler.extractTasks(data, tag)])
+		names.map((tag) => {
+			const tasks = formatHandler.extractTasks(data, tag);
+			return [tag, progress ? progress.overlay(tag, tasks) : tasks];
+		})
 	);
 	const metadata = new Map<string, Record<string, unknown>>(
 		names.map((tag) => [tag, { ...formatHandler.extractMetadata(data, tag) }])
@@ -237,7 +249,9 @@ export async function mutateTagsIn<R>(
 			data = {};
 			setOwnKey(data, tag, { tasks: [], metadata: {} });
 		}
-		const tasks = tags.get(tag) ?? [];
+		const tasks = progress
+			? progress.split(tag, tags.get(tag) ?? [])
+			: (tags.get(tag) ?? []);
 		data = applyTagUpdate(formatHandler, data, tag, tasks, {
 			...metadata.get(tag),
 			...buildTagMetadata(tag)
