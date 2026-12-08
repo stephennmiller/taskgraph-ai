@@ -117,18 +117,27 @@ type DependencyState = ReturnType<typeof createDependencyState>;
 /**
  * The board's base on a task's link. A link saved before the base existed
  * has none: its Status is then what that push wrote, from the last pushed
- * status. Its Priority isn't known, and neither is the Status of a pending
- * task with dependencies: Ready or Blocked hung on their state then (#1236)
+ * status. Its Priority isn't known. A task pushed as pending got Ready or
+ * Blocked from its dependencies then, which aren't recorded, so a card in
+ * either is taken as unmoved (#1236)
+ * @param card The card's Status option name now
  */
 function boardBase(
 	task: SyncTask['task'],
 	link: GitHubLink | undefined,
 	state: DependencyState,
-	config: ProjectConfig
+	config: ProjectConfig,
+	card?: string
 ): BoardRecord {
 	if (!link || link.board) return link?.board ?? {};
-	if (link.lastPushedStatus === 'pending' && task.dependencies?.length)
-		return {};
+	if (
+		link.lastPushedStatus === 'pending' &&
+		(['pending', 'blocked'] as const).some((s) =>
+			sameName(config.options.status.get(s), card)
+		)
+	) {
+		return { status: card };
+	}
 	const status = boardOptions(
 		{ ...task, status: link.lastPushedStatus },
 		state,
@@ -263,7 +272,8 @@ export async function planProjectBoard(
 				target.task,
 				getLink(target.task, repo),
 				state,
-				config
+				config,
+				board.fields.status?.options.find((o) => o.id === item?.status)?.name
 			);
 			const change: BoardChange = {
 				task: target.task,
@@ -339,13 +349,14 @@ export async function readCards(
 		return { cards, warnings: linked ? [notRead(config)] : [] };
 	}
 	const states = dependencyStates(all);
-	const bases = new Map<number, string>();
+	const bases = new Map<number, (card: string) => string | undefined>();
 	for (const { tag, task } of tasks) {
 		const link = getLink(task, repo);
 		if (!link || link.imported) continue;
 		const state = states.get(tag) as DependencyState;
-		const base = boardBase(task, link, state, config).status;
-		if (base) bases.set(link.issueNumber, base);
+		const base = (card?: string) =>
+			boardBase(task, link, state, config, card).status;
+		if (base()) bases.set(link.issueNumber, base);
 	}
 	const numbers = [...bases.keys()];
 	if (numbers.length === 0) return { cards, warnings: [] };
@@ -371,7 +382,7 @@ export async function readCards(
 			const status = [...config.options.status].find(([, o]) =>
 				sameName(o, name)
 			)?.[0] as TaskStatus | undefined;
-			cards.set(n, { name, status, base: bases.get(n) });
+			cards.set(n, { name, status, base: bases.get(n)?.(name) });
 		}
 		return { cards, warnings: [] };
 	} catch (error) {
