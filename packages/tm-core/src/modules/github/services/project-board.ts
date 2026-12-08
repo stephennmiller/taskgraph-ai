@@ -117,7 +117,8 @@ type DependencyState = ReturnType<typeof createDependencyState>;
 /**
  * The board's base on a task's link. A link saved before the base existed
  * has none: its Status is then what that push wrote, from the last pushed
- * status. Its Priority isn't known
+ * status. Its Priority isn't known, and neither is the Status of a pending
+ * task with dependencies: Ready or Blocked hung on their state then (#1236)
  */
 function boardBase(
 	task: SyncTask['task'],
@@ -126,6 +127,8 @@ function boardBase(
 	config: ProjectConfig
 ): BoardRecord {
 	if (!link || link.board) return link?.board ?? {};
+	if (link.lastPushedStatus === 'pending' && task.dependencies?.length)
+		return {};
 	const status = boardOptions(
 		{ ...task, status: link.lastPushedStatus },
 		state,

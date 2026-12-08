@@ -230,6 +230,32 @@ describe('GitHub sync against the last sync', () => {
 		expect((await readTask('2')).status).toBe('pending');
 	});
 
+	it('moves a blocked card to Ready on a link saved before the base once its dependency is done (#1236)', async () => {
+		await setup();
+		await tmCore.tasks.addDependency('2', '1', { tag: 'master' });
+		await push();
+		expect(card(2)).toBe('O_Blocked');
+		await tmCore.tasks.modifyTask(
+			'2',
+			(current) => {
+				const { board: _, ...github } = current.metadata?.github as GitHubLink;
+				return { metadata: { ...current.metadata, github } };
+			},
+			'master'
+		);
+		await setStatus('1', 'done');
+
+		const { plan } = await pull();
+
+		expect(plan.steps[1]).toMatchObject({ action: 'skip' });
+		expect((await readTask('2')).status).toBe('pending');
+
+		await push();
+
+		expect(card(2)).toBe('O_Ready');
+		expect((await linkOf('2')).board?.status).toBe('Ready');
+	});
+
 	describe('a done task whose pull request is still open (#1227)', () => {
 		it('keeps the issue open and in review, and says why in the plan', async () => {
 			await setup();
