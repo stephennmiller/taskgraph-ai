@@ -186,7 +186,8 @@ export type {
 	PushPlan,
 	PushResult,
 	UnlinkResult,
-	PlanStep
+	PlanStep,
+	ProgressSyncResult
 } from './modules/github/index.js';
 
 // ========== Advanced API (for CLI/Extension/MCP) ==========

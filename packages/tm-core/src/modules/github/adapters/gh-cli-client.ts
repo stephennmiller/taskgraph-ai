@@ -177,6 +177,14 @@ export class GhCliClient implements GitHubClient {
 		}
 	}
 
+	async getIssue(number: number): Promise<RemoteIssue> {
+		const { data } = await this.request(
+			'GET',
+			`repos/${this.repo}/issues/${number}`
+		);
+		return toRemoteIssue(data);
+	}
+
 	async createIssue(input: CreateIssueInput): Promise<RemoteIssue> {
 		const { data } = await this.request(
 			'POST',

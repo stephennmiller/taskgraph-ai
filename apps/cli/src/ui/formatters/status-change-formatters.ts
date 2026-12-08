@@ -88,3 +88,16 @@ export function formatReadyAfterDone(
 		theme.muted('Next: ') + theme.brand(`taskgraph next${tagFlag}`)
 	].join('\n');
 }
+
+/**
+ * The line when a change waits in the outbox (`github.progress:
+ * "github"`), after one saying why when a GitHub call failed
+ */
+export function formatGitHubQueued(reason?: string): string {
+	const line =
+		theme.muted('Saved locally; the next ') +
+		theme.brand('taskgraph github push') +
+		theme.muted(' sends it to GitHub');
+	if (reason === undefined) return line;
+	return `${theme.muted(`GitHub not updated: ${terminalSafe(reason)}`)}\n${line}`;
+}

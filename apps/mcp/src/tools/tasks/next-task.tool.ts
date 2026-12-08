@@ -58,10 +58,8 @@ export function registerNextTaskTool(server: FastMCP) {
 						context,
 						'Error claiming next task',
 						async () => {
-							const claim = await tmCore.tasks.claimNext({
-								tag,
-								assignee: (await tmCore.github.currentLogin()) ?? undefined
-							});
+							const { claim, githubSync } =
+								await tmCore.github.progress.claimNext({ tag });
 							log.info(
 								claim
 									? `Claimed ${claim.task.id} for ${claim.claimedBy}`
@@ -76,7 +74,9 @@ export function registerNextTaskTool(server: FastMCP) {
 											isSubtask: String(claim.task.id).includes('.'),
 											claimedBy: claim.claimedBy,
 											claimedAt: claim.claimedAt,
-											nextSteps: `Task ${claim.task.id} is now in-progress and claimed by ${claim.claimedBy}. Use get_task for its details, and set_task_status to "done" when finished or to "pending" to release it.`
+											nextSteps: `Task ${claim.task.id} is now in-progress and claimed by ${claim.claimedBy}. Use get_task for its details, and set_task_status to "done" when finished or to "pending" to release it.`,
+											// Only with github.progress "github" (#1228)
+											...(githubSync && { githubSync })
 										}
 									: {
 											message:

@@ -191,6 +191,46 @@ describe('claimNextInTasks', () => {
 			})
 		).toBeNull();
 	});
+
+	it('passes over the tasks it is told to skip', () => {
+		const tasks = [task('1', { priority: 'high' }), task('2')];
+
+		expect(
+			claimNextInTasks(tasks, 'alice', undefined, undefined, {
+				except: new Set(['1'])
+			})?.claim.task.id
+		).toBe('2');
+	});
+
+	it("passes over a skipped task's subtasks too (#1228)", () => {
+		// Backed off: GitHub's in-progress status, someone else's, no claim here
+		const tasks = [
+			task('1', {
+				status: 'in-progress',
+				assignee: 'bob',
+				subtasks: [
+					{
+						id: '1',
+						parentId: '1',
+						title: 'Sub',
+						description: '',
+						status: 'pending',
+						dependencies: [],
+						details: '',
+						testStrategy: '',
+						priority: 'medium'
+					}
+				]
+			}),
+			task('2')
+		];
+
+		expect(
+			claimNextInTasks(tasks, 'alice', undefined, undefined, {
+				except: new Set(['1'])
+			})?.claim.task.id
+		).toBe('2');
+	});
 });
 
 describe('claimNextInTasks and the claiming process (#1044)', () => {

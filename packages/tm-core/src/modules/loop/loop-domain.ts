@@ -73,9 +73,14 @@ export class LoopDomain {
 	private loopService: LoopService | null = null;
 	private readonly projectRoot: string;
 
+	/**
+	 * @param flushProgress Sends the status changes a run queued to GitHub
+	 *   (`github.progress: "github"`, #1228); called when a run ends
+	 */
 	constructor(
 		private readonly configManager: ConfigManager,
-		private readonly tasks?: TasksDomain
+		private readonly tasks?: TasksDomain,
+		private readonly flushProgress?: (tag?: string) => Promise<void>
 	) {
 		this.projectRoot = configManager.getProjectRoot();
 	}
@@ -174,7 +179,21 @@ export class LoopDomain {
 							fullConfig.progressFile
 						)
 		});
-		return this.loopService.run(fullConfig);
+		try {
+			return await this.loopService.run(fullConfig);
+		} finally {
+			await this.flush(fullConfig.tag);
+		}
+	}
+
+	/** flushProgress; a failure leaves the changes queued for `github push` */
+	private async flush(tag?: string): Promise<void> {
+		await this.flushProgress?.(tag).catch((error) =>
+			this.logger.warn(
+				'Task statuses saved locally; they reach GitHub on the next `taskgraph github push`:',
+				error
+			)
+		);
 	}
 
 	/**
@@ -359,6 +378,7 @@ export class LoopDomain {
 		} finally {
 			// The tasks' own changes (notes, new subtasks) stay approved for the next run
 			if (approved) keepLoopTrust(this.projectRoot);
+			await this.flush(options.tag);
 		}
 	}
 

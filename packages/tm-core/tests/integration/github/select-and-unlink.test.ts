@@ -32,6 +32,9 @@ class FakeGitHub implements GitHubClient {
 	async listIssues(label: string) {
 		return this.issues.filter((i) => i.labels.includes(label));
 	}
+	async getIssue(): Promise<RemoteIssue> {
+		throw new Error('these tests read issues by listing them');
+	}
 	async createIssue(input: CreateIssueInput) {
 		const number = this.issues.length + 1;
 		const issue: RemoteIssue = {

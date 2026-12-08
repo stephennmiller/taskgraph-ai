@@ -105,6 +105,11 @@ export function registerSetTaskStatusTool(server: FastMCP) {
 							).updated
 						: [];
 
+					// github.progress "github": the change goes straight to GitHub (#1228)
+					const { githubSync } = status
+						? await tmCore.github.progress.afterChange(tag, taskIds)
+						: {};
+
 					for (const result of results) {
 						log.info(
 							`Updated task ${result.taskId}: ${result.oldStatus} → ${result.newStatus}`
@@ -122,6 +127,7 @@ export function registerSetTaskStatusTool(server: FastMCP) {
 							data: {
 								message,
 								tasks: results,
+								...(githubSync && { githubSync }),
 								...(checklist && { checklist: neutralizeTaskData(checklist) })
 							}
 						},

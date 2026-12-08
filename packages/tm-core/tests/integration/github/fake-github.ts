@@ -46,6 +46,11 @@ export class FakeGitHub implements GitHubClient {
 			.filter((i) => state === 'all' || i.state === 'open')
 			.map((i) => ({ ...i }));
 	}
+	async getIssue(number: number) {
+		const issue = this.issues.find((i) => i.number === number);
+		if (!issue) throw new Error(`GitHub API error (404): no issue ${number}`);
+		return { ...issue };
+	}
 	async createIssue(input: CreateIssueInput) {
 		const number = this.issues.length + 1;
 		const issue: RemoteIssue = {

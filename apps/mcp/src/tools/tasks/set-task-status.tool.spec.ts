@@ -15,9 +15,11 @@ const tasks = {
 	updateChecklist: vi.fn()
 };
 
+const github = { progress: { afterChange: vi.fn(async () => ({})) } };
+
 vi.mock('@tm/core', async (importOriginal) => ({
 	...(await importOriginal<typeof import('@tm/core')>()),
-	createTmCore: vi.fn(async () => ({ tasks }))
+	createTmCore: vi.fn(async () => ({ tasks, github }))
 }));
 
 import { registerSetTaskStatusTool } from './set-task-status.tool.js';
@@ -99,6 +101,24 @@ describe('set_task_status criteria gate', () => {
 			{ force: true }
 		);
 		expect(tasks.updateStatus).not.toHaveBeenCalled();
+		expect(JSON.parse(result.content[0].text).data).not.toHaveProperty(
+			'githubSync'
+		);
+	});
+
+	it('says whether GitHub got the change, with github.progress "github" (#1228)', async () => {
+		tasks.updateStatuses.mockResolvedValue({ updated: [], ready: [] });
+		github.progress.afterChange.mockResolvedValueOnce({
+			githubSync: 'written'
+		} as never);
+
+		const result = await register().execute(
+			{ projectRoot: project, id: '3', status: 'review' },
+			ctx
+		);
+
+		expect(github.progress.afterChange).toHaveBeenCalledWith(undefined, ['3']);
+		expect(JSON.parse(result.content[0].text).data.githubSync).toBe('written');
 	});
 
 	it('checks criteria before setting the status', async () => {
