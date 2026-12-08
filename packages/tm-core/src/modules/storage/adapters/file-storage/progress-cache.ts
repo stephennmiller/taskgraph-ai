@@ -198,4 +198,40 @@ export class ProgressStore {
 		);
 		return tasks;
 	}
+
+	/**
+	 * Follow a tag change made in tasks.json, under its lock: `to` gets
+	 * `from`'s entries (moved, or copied without links and claims, which
+	 * belong to the original) or none, and a rename or delete drops `from`'s
+	 */
+	async retag(
+		from: string | undefined,
+		to: string | undefined,
+		op: 'move' | 'copy'
+	): Promise<void> {
+		if (this.mode === 'file') return;
+		await this.fileOps.modifyJson(this.filePath, (raw: unknown) => {
+			const data = toProgressData(raw);
+			const entries =
+				from !== undefined && Object.hasOwn(data, from)
+					? data[from]
+					: undefined;
+			if (from !== undefined && op === 'move') delete data[from];
+			if (to === undefined) return data;
+			if (!entries) delete data[to];
+			else data[to] = op === 'move' ? entries : copyEntries(entries);
+			return data;
+		});
+	}
+}
+
+/** A tag's entries for its copy: progress kept, links and claims left out */
+function copyEntries(
+	entries: Record<string, ProgressEntry>
+): Record<string, ProgressEntry> {
+	const out: Record<string, ProgressEntry> = Object.create(null);
+	for (const [key, { metadata: _, ...entry }] of Object.entries(entries)) {
+		out[key] = { ...entry, pending: true };
+	}
+	return out;
 }

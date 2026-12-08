@@ -118,7 +118,8 @@ export class FileStorage implements IStorage {
 			this.pathResolver,
 			this.fileOps,
 			this.formatHandler,
-			this
+			this,
+			this.progress
 		);
 	}
 

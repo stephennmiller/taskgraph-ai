@@ -134,6 +134,43 @@ describe('FileStorage with github.progress "github"', () => {
 		expect(progress()).not.toHaveProperty('1');
 	});
 
+	it("moves a renamed tag's progress with it", async () => {
+		await storage.updateTaskStatus('1', 'done');
+
+		await storage.renameTag('master', 'v2');
+
+		const all = JSON.parse(read(PROGRESS_FILE));
+		expect(all).not.toHaveProperty('master');
+		expect((await storage.loadTask('1', 'v2'))?.status).toBe('done');
+	});
+
+	it("copies a tag's statuses but not its links and claims", async () => {
+		await storage.claimNextTask('alice');
+		await storage.updateTaskStatus('2.1', 'done');
+
+		await storage.copyTag('master', 'copy');
+		await storage.createTag('made', { copyFrom: 'master' });
+
+		for (const tag of ['copy', 'made']) {
+			const [one, two] = await storage.loadTasks(tag);
+			expect(one.status).toBe('in-progress');
+			expect(one.metadata).toEqual({ note: 'keep' });
+			expect(two.subtasks?.[0].status).toBe('done');
+		}
+		expect((await storage.loadTask('1'))?.metadata).toMatchObject({
+			claimedBy: 'alice'
+		});
+	});
+
+	it("drops a deleted tag's progress", async () => {
+		await storage.createTag('feat', { copyFrom: 'master' });
+		await storage.updateTaskStatus('1', 'done', 'feat');
+
+		await storage.deleteTag('feat');
+
+		expect(JSON.parse(read(PROGRESS_FILE))).not.toHaveProperty('feat');
+	});
+
 	it('leaves progress.json alone in mode file', async () => {
 		await new FileStorage(root).updateTaskStatus('1', 'done');
 
