@@ -501,13 +501,7 @@ export class GitHubDomain {
 			);
 			board = read.board ?? null;
 			plan.projectBoard = true;
-			if (read.board) {
-				plan.project = read.board.counts;
-				const bases = read.board.changes.filter(
-					(c) => c.itemId && c.fields.length === 0
-				).length;
-				if (bases > 0) plan.boardBases = bases;
-			}
+			if (read.board) plan.project = read.board.counts;
 			if (read.warnings.length > 0) {
 				plan.warnings = [...(plan.warnings ?? []), ...read.warnings];
 			}
@@ -534,7 +528,7 @@ export class GitHubDomain {
 		const { cards, warnings } =
 			project === undefined
 				? { cards: undefined, warnings: [] }
-				: await readCards(client, project, repo, selected);
+				: await readCards(client, project, repo, selected, tasks);
 		const plan = planPull({
 			repo,
 			tasks: selected,

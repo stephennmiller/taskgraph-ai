@@ -112,6 +112,39 @@ function boardOptions(
 /** The option names a link records as the board's base (#1228) */
 type BoardRecord = NonNullable<GitHubLink['board']>;
 
+type DependencyState = ReturnType<typeof createDependencyState>;
+
+/**
+ * The board's base on a task's link. A link saved before the base existed
+ * has none: its Status is then what that push wrote, from the last pushed
+ * status. Its Priority isn't known
+ */
+function boardBase(
+	task: SyncTask['task'],
+	link: GitHubLink | undefined,
+	state: DependencyState,
+	config: ProjectConfig
+): BoardRecord {
+	if (!link || link.board) return link?.board ?? {};
+	const status = boardOptions(
+		{ ...task, status: link.lastPushedStatus },
+		state,
+		config
+	).status;
+	return status ? { status } : {};
+}
+
+/** `createDependencyState` over each tag's tasks */
+const dependencyStates = (tasks: SyncTask[]) =>
+	new Map(
+		[...new Set(tasks.map((t) => t.tag))].map((tag) => [
+			tag,
+			createDependencyState(
+				tasks.filter((t) => t.tag === tag).map((t) => t.task)
+			)
+		])
+	);
+
 /** Option names match without regard to case */
 export const sameName = (a?: string, b?: string) =>
 	a !== undefined && b !== undefined && a.toLowerCase() === b.toLowerCase();
@@ -211,14 +244,7 @@ export async function planProjectBoard(
 			config.fieldNames
 		);
 
-		const states = new Map(
-			[...new Set(tasks.map((t) => t.tag))].map((tag) => [
-				tag,
-				createDependencyState(
-					tasks.filter((t) => t.tag === tag).map((t) => t.task)
-				)
-			])
-		);
+		const states = dependencyStates(tasks);
 		const plan: BoardPlan = {
 			boardId: board.id,
 			fieldNames: config.fieldNames,
@@ -229,7 +255,13 @@ export async function planProjectBoard(
 			const issue = number === undefined ? undefined : issues.get(number);
 			if (number !== undefined && !issue) continue;
 			const item = issue?.item;
-			const base = getLink(target.task, repo)?.board ?? {};
+			const state = states.get(target.tag) as DependencyState;
+			const base = boardBase(
+				target.task,
+				getLink(target.task, repo),
+				state,
+				config
+			);
 			const change: BoardChange = {
 				task: target.task,
 				tag: target.tag,
@@ -241,11 +273,7 @@ export async function planProjectBoard(
 			};
 			// Done, but its issue stays open until the pull request merges (#1227)
 			const status = step.pullRequest ? 'review' : target.task.status;
-			const wanted = boardOptions(
-				{ ...target.task, status },
-				states.get(target.tag) as ReturnType<typeof createDependencyState>,
-				config
-			);
+			const wanted = boardOptions({ ...target.task, status }, state, config);
 			for (const kind of ['status', 'priority'] as const) {
 				const field = board.fields[kind];
 				const name = wanted[kind];
@@ -284,27 +312,40 @@ export async function planProjectBoard(
 export interface Card {
 	name: string;
 	status?: TaskStatus;
+	/** The Status option at the last sync, to tell whether the card moved */
+	base?: string;
 }
 
 /**
  * The Status of each linked task's card, for pull (#1228). Only cards with
- * a base on their link are read, since pull can't tell who moved one
- * without it. Never throws: a problem is a warning
+ * a base are read, since pull can't tell who moved one without it. Never
+ * throws: a problem is a warning
+ * @param all Every task in the tags, for dependency state; defaults to `tasks`
  */
 export async function readCards(
 	client: GitHubClient,
 	raw: unknown,
 	repo: string,
-	tasks: SyncTask[]
+	tasks: SyncTask[],
+	all: SyncTask[] = tasks
 ): Promise<{ cards: Map<number, Card>; warnings: string[] }> {
 	const cards = new Map<number, Card>();
-	const numbers = tasks.flatMap(({ task }) => {
-		const link = getLink(task, repo);
-		return link?.board?.status && !link.imported ? [link.issueNumber] : [];
-	});
 	const config = projectConfigFrom(raw);
+	if (typeof config === 'string') {
+		const linked = tasks.some(({ task }) => getLink(task, repo));
+		return { cards, warnings: linked ? [notRead(config)] : [] };
+	}
+	const states = dependencyStates(all);
+	const bases = new Map<number, string>();
+	for (const { tag, task } of tasks) {
+		const link = getLink(task, repo);
+		if (!link || link.imported) continue;
+		const state = states.get(tag) as DependencyState;
+		const base = boardBase(task, link, state, config).status;
+		if (base) bases.set(link.issueNumber, base);
+	}
+	const numbers = [...bases.keys()];
 	if (numbers.length === 0) return { cards, warnings: [] };
-	if (typeof config === 'string') return { cards, warnings: [notRead(config)] };
 	try {
 		const board = await client.getProject(
 			config.owner,
@@ -327,7 +368,7 @@ export async function readCards(
 			const status = [...config.options.status].find(([, o]) =>
 				sameName(o, name)
 			)?.[0] as TaskStatus | undefined;
-			cards.set(n, { name, status });
+			cards.set(n, { name, status, base: bases.get(n) });
 		}
 		return { cards, warnings: [] };
 	} catch (error) {

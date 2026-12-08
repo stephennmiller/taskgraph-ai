@@ -52,8 +52,7 @@ export function hasWrites(plan: PushPlan): boolean {
 	return (
 		counts.create + counts.update + counts.close > 0 ||
 		(plan.blockedBy?.length ?? 0) > 0 ||
-		Object.values(plan.project ?? {}).some((n) => n > 0) ||
-		(plan.boardBases ?? 0) > 0
+		Object.values(plan.project ?? {}).some((n) => n > 0)
 	);
 }
 

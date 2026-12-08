@@ -171,7 +171,7 @@ describe('GitHub sync against the last sync', () => {
 		]);
 	});
 
-	it('sets the board where it differs on a link saved before the base existed', async () => {
+	it('takes the base of a link saved before it from the last pushed status, so a moved card is pulled, not reverted', async () => {
 		await setup();
 		await tmCore.tasks.modifyTask(
 			'1',
@@ -181,32 +181,53 @@ describe('GitHub sync against the last sync', () => {
 			},
 			'master'
 		);
+		// The board is in step: nothing to write
+		expect((await domain.planPush({ repo: REPO })).project).toEqual({
+			add: 0,
+			status: 0,
+			priority: 0
+		});
 		moveCard(1, 'In progress');
+
+		const pushed = await push();
+
+		expect(card(1)).toBe('O_In progress');
+		expect(pushed.project).toEqual({ added: 0, updated: 0, synced: true });
+
+		const { plan } = await pull();
+
+		expect(plan.steps[0]).toMatchObject({
+			action: 'apply',
+			to: 'in-progress',
+			card: 'In progress'
+		});
+		expect((await linkOf('1')).board?.status).toBe('In progress');
 
 		await push();
 
-		expect(card(1)).toBe('O_Ready');
-		expect((await linkOf('1')).board?.status).toBe('Ready');
+		expect(card(1)).toBe('O_In progress');
 	});
 
-	it('counts recording the base as a write on a link saved before it, when the card is in step', async () => {
+	it('does not read a blocked card on a link saved before the base as a move', async () => {
 		await setup();
 		await tmCore.tasks.modifyTask(
-			'1',
+			'2',
 			(current) => {
 				const { board: _, ...github } = current.metadata?.github as GitHubLink;
-				return { metadata: { ...current.metadata, github } };
+				return {
+					metadata: { ...current.metadata, github },
+					dependencies: ['1']
+				};
 			},
 			'master'
 		);
+		// What a push before the base wrote for a pending task waiting on another
+		moveCard(2, 'Blocked');
 
-		// The CLI runs a real push only when the plan has a write
-		const plan = await domain.planPush({ repo: REPO });
-		expect(plan.boardBases).toBe(1);
-		await domain.push({ repo: REPO, delayMs: 0 }, plan);
+		const { plan } = await pull();
 
-		expect((await linkOf('1')).board?.status).toBe('Ready');
-		expect((await domain.planPush({ repo: REPO })).boardBases).toBeUndefined();
+		expect(plan.steps[1]).toMatchObject({ action: 'skip' });
+		expect((await readTask('2')).status).toBe('pending');
 	});
 
 	describe('a done task whose pull request is still open (#1227)', () => {

@@ -267,16 +267,6 @@ describe('project board (#1191)', () => {
 			expect(formatUpToDate(withBoard)).toBe('GitHub is already up to date.');
 		});
 
-		it('counts a board base to record as a write (#1228)', () => {
-			expect(
-				hasWrites({
-					...plan,
-					project: { add: 0, status: 0, priority: 0 },
-					boardBases: 1
-				})
-			).toBe(true);
-		});
-
 		it('says the board was not synced when it could not be read', () => {
 			expect(plain(formatPlan(plan))).toContain(
 				'  project board: not synced (see warning)'

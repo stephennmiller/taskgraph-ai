@@ -65,8 +65,8 @@ export function planPull(input: PullPlanInput): PullPlan {
 		const card = link.imported ? undefined : input.cards?.get(link.issueNumber);
 		const moved =
 			card?.status !== undefined &&
-			link.board?.status !== undefined &&
-			!sameName(card.name, link.board.status);
+			card.base !== undefined &&
+			!sameName(card.name, card.base);
 		const fromCard =
 			moved && sameStatus(issueTo, link.lastPushedStatus)
 				? card.status
