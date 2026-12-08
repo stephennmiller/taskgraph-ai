@@ -175,6 +175,7 @@ describe('github progress on|off', () => {
 		// A teammate's clone: the committed files, no cache, and alice
 		// opened the issue, so push's own recovery wouldn't take it
 		github.issues[0].author = 'alice';
+		github.issues[0].authorAssociation = 'MEMBER';
 		fs.rmSync(path.join(projectDir, '.taskgraph/progress.json'));
 		await open();
 
@@ -184,5 +185,79 @@ describe('github progress on|off', () => {
 		const task = await readTask('1');
 		expect(task.status).toBe('in-progress');
 		expect(task.metadata?.github).toMatchObject({ issueNumber: 1 });
+	});
+	it('relinks only issues opened by people with access to the repo, and not on --dry-run', async () => {
+		await setup();
+		await domain.progress.switchTo('github');
+		fs.rmSync(path.join(projectDir, '.taskgraph/progress.json'));
+		// An outsider's issue for unpushed task 3: labeled through an issue
+		// form, the marker added to the body, closed by its author
+		github.issues.push({
+			number: 99,
+			url: `https://github.com/${REPO}/issues/99`,
+			title: 'x',
+			body: '<!-- taskgraph:v1 tag=master id=3 -->\nhi',
+			labels: ['taskgraph'],
+			assignees: [],
+			state: 'closed',
+			stateReason: 'completed',
+			author: 'mallory',
+			authorAssociation: 'NONE'
+		});
+		await open();
+
+		const dry = await domain.push({ repo: REPO, delayMs: 0, dryRun: true });
+
+		expect(dry.plan.steps.map((s) => [s.taskId, s.action])).toEqual([
+			['1', 'update'],
+			['2', 'update'],
+			['3', 'create']
+		]);
+		expect((await readTask('1')).metadata?.github).toBeUndefined();
+		expect((await readTask('3')).status).toBe('pending');
+
+		await domain.push({ repo: REPO, delayMs: 0 });
+
+		const task = await readTask('3');
+		expect(task.status).toBe('pending');
+		expect(task.metadata?.github).not.toMatchObject({ issueNumber: 99 });
+		expect(github.issues.find((i) => i.number === 99)?.title).toBe('x');
+	});
+
+	it('relink keeps a status change queued before the first push in a fresh clone', async () => {
+		await setup();
+		await domain.progress.switchTo('github');
+		github.issues[0].author = 'alice';
+		github.issues[0].authorAssociation = 'MEMBER';
+		fs.rmSync(path.join(projectDir, '.taskgraph/progress.json'));
+		await open();
+		vi.stubEnv('TASKGRAPH_LOOP_CHILD', '1');
+		await tmCore.tasks.updateStatus('1', 'done', 'master', { force: true });
+		await domain.progress.afterChange('master', ['1']);
+
+		await domain.push({ repo: REPO, delayMs: 0 });
+
+		expect((await readTask('1')).status).toBe('done');
+		expect(github.issues[0].state).toBe('closed');
+		expect(await domain.progress.queued()).toBe(0);
+	});
+	it('does not relink to a task on another branch with the same ID and a different title', async () => {
+		await setup();
+		await domain.progress.switchTo('github');
+		// Alice's task 1 on her branch: same tag and ID, another title
+		github.issues[0].title = "[1] Alice's task";
+		github.issues[0].author = 'alice';
+		github.issues[0].authorAssociation = 'MEMBER';
+		fs.rmSync(path.join(projectDir, '.taskgraph/progress.json'));
+		await open();
+
+		const dry = await domain.push({ repo: REPO, delayMs: 0, dryRun: true });
+
+		expect(dry.plan.steps.find((s) => s.taskId === '1')?.action).toBe('create');
+		await domain.push({ repo: REPO, delayMs: 0 });
+		expect(github.issues[0].title).toBe("[1] Alice's task");
+		expect((await readTask('1')).metadata?.github).not.toMatchObject({
+			issueNumber: 1
+		});
 	});
 });

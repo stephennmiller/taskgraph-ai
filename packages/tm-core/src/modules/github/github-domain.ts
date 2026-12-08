@@ -61,7 +61,10 @@ import type {
 } from './types.js';
 
 /** The options push and pull share for choosing repo, tags and tasks */
-type ScopeOptions = Pick<PushOptions, 'repo' | 'tag' | 'allTags' | 'taskIds'>;
+type ScopeOptions = Pick<
+	PushOptions,
+	'repo' | 'tag' | 'allTags' | 'taskIds' | 'dryRun'
+>;
 
 export interface GitHubDomainOptions {
 	/** Build a client for `owner/name`; defaults to the `gh` CLI client */
@@ -426,7 +429,13 @@ export class GitHubDomain {
 		const labelPrefix = this.options.getLabelPrefix?.() ?? DEFAULT_LABEL_PREFIX;
 		const remote = await client.listIssues(labelPrefix);
 		const wanted = wantedTaskIds(options.taskIds, tasks);
-		tasks = await this.progress.relink(repo, tag, tasks, remote);
+		tasks = await this.progress.relink(
+			repo,
+			tag,
+			tasks,
+			remote,
+			options.dryRun
+		);
 		return { repo, client, tag, tasks, remote, wanted, labelPrefix, renamed };
 	}
 

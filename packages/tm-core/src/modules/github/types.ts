@@ -67,6 +67,8 @@ export interface RemoteIssue {
 	stateReason?: IssueStateReason;
 	/** Login of the account that opened the issue */
 	author?: string;
+	/** GitHub's author_association: OWNER, MEMBER, COLLABORATOR, NONE, ... */
+	authorAssociation?: string;
 }
 
 export interface RepoInfo {

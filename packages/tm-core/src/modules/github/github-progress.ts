@@ -41,6 +41,9 @@ import type {
 	SyncTask
 } from './types.js';
 
+/** GitHub's author_association for people with access to the repo */
+const TRUSTED_AUTHORS = new Set(['OWNER', 'MEMBER', 'COLLABORATOR']);
+
 type Host = Pick<
 	GitHubDomain,
 	| 'resolveRepo'
@@ -357,16 +360,21 @@ export class GitHubProgress {
 	 * A task this clone has no link for (a fresh clone, or a teammate's
 	 * after `github progress on` took links out of tasks.json) finds its
 	 * issue by the marker in the body and takes the issue's status and
-	 * assignee, so push doesn't open a second issue. Any author counts:
-	 * `remote` was listed by the bare label, which only people with triage
-	 * access can add.
+	 * assignee, so push doesn't open a second issue. Only issues opened by
+	 * the repo's owner, members or collaborators count: anyone can get the
+	 * label through an issue form, and an author can add the hidden marker
+	 * to their body after a maintainer labels it. The issue's title must be
+	 * the task's, as push writes it. A task with a queued
+	 * change keeps it, for push to send
+	 * @param dryRun Relink in memory only
 	 * @returns The tasks, read again when one was relinked
 	 */
 	async relink(
 		repo: string,
 		tag: string | undefined,
 		tasks: SyncTask[],
-		remote: RemoteIssue[]
+		remote: RemoteIssue[],
+		dryRun = false
 	): Promise<SyncTask[]> {
 		if (!this.enabled) return tasks;
 		const linked = new Set(
@@ -375,15 +383,28 @@ export class GitHubProgress {
 		const byMarker = new Map<string, RemoteIssue>();
 		for (const issue of remote) {
 			const marker = parseMarker(issue.body);
-			if (marker && !linked.has(issue.number)) {
+			if (
+				marker &&
+				!linked.has(issue.number) &&
+				TRUSTED_AUTHORS.has(issue.authorAssociation ?? '')
+			) {
 				byMarker.set(`${marker.tag}\u0000${marker.id}`, issue);
 			}
 		}
+		const pending = await this.store.pendingKeys();
 		const syncedAt = (this.options.now?.() ?? new Date()).toISOString();
 		let relinked = false;
-		for (const { tag, task } of tasks) {
+		const out: SyncTask[] = [];
+		for (const synced of tasks) {
+			const { tag, task } = synced;
 			const issue = byMarker.get(`${tag}\u0000${task.id}`);
-			if (!issue || task.metadata?.github) continue;
+			// Another branch's task with the same ID keeps its own issue
+			const sameTask =
+				issue?.title.trim() === `[${task.id}] ${task.title}`.trim();
+			if (!issue || !sameTask || task.metadata?.github) {
+				out.push(synced);
+				continue;
+			}
 			const status = statusFromIssue(
 				issue,
 				undefined,
@@ -399,21 +420,27 @@ export class GitHubProgress {
 				bodyHash: '',
 				...(assignee && { assignee })
 			};
-			const saved = await this.host.requireTasks().modifyTask(
-				task.id,
-				(current) => ({
-					status,
-					assignee,
-					metadata: { ...current.metadata, github }
-				}),
-				tag
-			);
-			await this.store.settle(
-				tag,
-				new Map([[String(task.id), sentOf(saved as Task)]])
-			);
+			const queued = pending.get(tag)?.includes(String(task.id));
+			const change = (current: Pick<Task, 'metadata'>) => ({
+				...(!queued && { status, assignee }),
+				metadata: { ...current.metadata, github }
+			});
+			if (dryRun) {
+				out.push({ tag, task: { ...task, ...change(task) } });
+				continue;
+			}
+			const saved = await this.host
+				.requireTasks()
+				.modifyTask(task.id, change, tag);
+			if (!queued) {
+				await this.store.settle(
+					tag,
+					new Map([[String(task.id), sentOf(saved as Task)]])
+				);
+			}
 			relinked = true;
 		}
+		if (dryRun) return out;
 		return relinked ? this.host.loadTasks(tag) : tasks;
 	}
 
