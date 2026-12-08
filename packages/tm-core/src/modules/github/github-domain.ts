@@ -28,6 +28,7 @@ import { DEFAULT_LABEL_PREFIX } from './services/issue-renderer.js';
 import { planImport } from './services/import-planner.js';
 import { executePush } from './services/push-executor.js';
 import { planPull } from './services/pull-planner.js';
+import { followRenames, saveRenamed } from './services/repo-rename.js';
 import { getLink, planSync } from './services/sync-planner.js';
 import type {
 	GitHubLink,
@@ -122,7 +123,7 @@ export class GitHubDomain {
 	}
 
 	async push(options: PushOptions = {}): Promise<PushResult> {
-		const { plan, client, tasks, remote, labelPrefix } =
+		const { plan, client, tasks, remote, labelPrefix, renamed } =
 			await this.prepare(options);
 		const counts = { created: 0, updated: 0, skipped: 0, closed: 0 };
 		const warnings = plan.warnings ?? [];
@@ -151,6 +152,7 @@ export class GitHubDomain {
 			};
 		}
 
+		await this.saveRenamed(plan.repo, renamed);
 		const done = await executePush(plan, tasks, {
 			client,
 			tasks: this.requireTasks(),
@@ -184,7 +186,8 @@ export class GitHubDomain {
 	 * tasks, never to GitHub. A task that changed on both sides is left alone.
 	 */
 	async pull(options: PullOptions = {}): Promise<PullResult> {
-		const { plan, tasks } = await this.preparePull(options);
+		const { plan, tasks, renamed } = await this.preparePull(options);
+		if (!options.dryRun) await this.saveRenamed(plan.repo, renamed);
 		const counts = {
 			applied: 0,
 			synced: 0,
@@ -227,6 +230,8 @@ export class GitHubDomain {
 		const tag = options.tag ?? this.options.getActiveTag?.() ?? 'master';
 		const issues = await this.client(repo).listIssues(options.label, 'open');
 		const all = await this.loadTasks();
+		const renamed = await this.followRenames(repo, all);
+		if (!options.dryRun) await this.saveRenamed(repo, renamed);
 		const { steps, skipped } = planImport({ repo, tag, issues, tasks: all });
 		const result: ImportResult = {
 			dryRun: Boolean(options.dryRun),
@@ -358,6 +363,7 @@ export class GitHubDomain {
 		const client = this.client(repo);
 		const tag = this.resolveTag(options);
 		const tasks = await this.loadTasks(tag);
+		const renamed = await this.followRenames(repo, tasks);
 		const labelPrefix = this.options.getLabelPrefix?.() ?? DEFAULT_LABEL_PREFIX;
 		const remote = await client.listIssues(labelPrefix);
 		const wanted = this.resolveTaskIds(options.taskIds);
@@ -371,11 +377,24 @@ export class GitHubDomain {
 				);
 			}
 		}
-		return { repo, client, tag, tasks, remote, wanted, labelPrefix };
+		return { repo, client, tag, tasks, remote, wanted, labelPrefix, renamed };
+	}
+
+	/** followRenames, asking GitHub what each old name is called now (#1213) */
+	private followRenames(repo: string, tasks: SyncTask[]) {
+		return followRenames(
+			tasks,
+			repo,
+			async (name) => (await this.client(name).getRepo()).fullName
+		);
+	}
+
+	private saveRenamed(repo: string, renamed: SyncTask[]) {
+		return saveRenamed(this.requireTasks(), repo, renamed);
 	}
 
 	private async prepare(options: PushOptions) {
-		const { repo, client, tag, tasks, remote, wanted, labelPrefix } =
+		const { repo, client, tag, tasks, remote, wanted, labelPrefix, renamed } =
 			await this.scope(options);
 		// A token that cannot read its own user (Actions' GITHUB_TOKEN) only
 		// turns off link recovery; any other failure, a rate limit (also 403)
@@ -421,11 +440,11 @@ export class GitHubDomain {
 			plan.warnings = [blockedByWarning(error)];
 		}
 		if (this.options.getProject?.() !== undefined) plan.projectBoard = true;
-		return { plan, client, tasks, remote, labelPrefix };
+		return { plan, client, tasks, remote, labelPrefix, renamed };
 	}
 
 	private async preparePull(options: PullOptions) {
-		const { repo, client, tasks, wanted, labelPrefix, ...rest } =
+		const { repo, client, tasks, wanted, labelPrefix, renamed, ...rest } =
 			await this.scope(options);
 		const selected = wanted
 			? tasks.filter((t) => wanted.includes(String(t.task.id)))
@@ -441,7 +460,8 @@ export class GitHubDomain {
 		if (missing) remote = await client.listIssues(undefined, 'all');
 		return {
 			plan: planPull({ repo, tasks: selected, remote, labelPrefix }),
-			tasks: selected
+			tasks: selected,
+			renamed
 		};
 	}
 

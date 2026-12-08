@@ -477,6 +477,67 @@ describe('GitHub push - integration', () => {
 		expect(github.issues).toHaveLength(1);
 	});
 
+	describe('after the repository is renamed (#1213)', () => {
+		const OLD = 'acme/old-name';
+		const storedLink = async () =>
+			((await readTasks())[0].metadata as any).github;
+
+		async function pushedUnderOldName() {
+			await setup([makeTask('1')]);
+			await push();
+			await tmCore.tasks.modifyTask(
+				'1',
+				(current) => ({
+					metadata: {
+						github: {
+							...(current.metadata as any).github,
+							repo: OLD,
+							url: `https://github.com/${OLD}/issues/1`
+						}
+					}
+				}),
+				'master'
+			);
+			// Run by a collaborator, whose account opened none of the issues
+			github.getViewer = async () => 'someone-else';
+		}
+
+		it('keeps the stored link and saves the new name without updating the issue', async () => {
+			await pushedUnderOldName();
+			const before = github.writes;
+
+			const result = await push();
+
+			expect(result.plan.steps).toEqual([
+				expect.objectContaining({ action: 'skip', issueNumber: 1 })
+			]);
+			expect(github.writes).toBe(before);
+			expect(github.issues).toHaveLength(1);
+			expect(await storedLink()).toMatchObject({
+				repo: REPO,
+				url: `https://github.com/${REPO}/issues/1`
+			});
+		});
+
+		it('saves nothing on a dry run', async () => {
+			await pushedUnderOldName();
+
+			const result = await push({ dryRun: true });
+
+			expect(result.plan.steps[0].action).toBe('skip');
+			expect((await storedLink()).repo).toBe(OLD);
+		});
+
+		it('treats the old name as another repo when GitHub cannot be asked', async () => {
+			await pushedUnderOldName();
+			github.getRepo = () => Promise.reject(new Error('network down'));
+
+			const result = await push({ dryRun: true });
+
+			expect(result.plan.steps[0].action).toBe('create');
+		});
+	});
+
 	it('keeps a claim made while the issue was being created (#655)', async () => {
 		await setup([makeTask('1', { metadata: { source: 'prd' } })]);
 		github.duringCreate = () =>
