@@ -51,6 +51,7 @@ interface InitCommandOptions {
 	git?: boolean;
 	gitTasks?: boolean;
 	mergeDriver?: boolean;
+	fileSizeHook?: boolean;
 	[UPSTREAM_IMPORT_OPTION]?: boolean;
 }
 
@@ -88,6 +89,10 @@ export class InitCommand extends Command {
 			.option('--git', 'Start a Git repository')
 			.option('--no-git', "Don't start a Git repository")
 			.option('--merge-driver', 'Only set up Git to merge tasks.json by task')
+			.option(
+				'--file-size-hook',
+				'Add a pre-commit hook that blocks files over 5,000 tokens'
+			)
 			.optionsGroup('Claude Code:')
 			.option('--claude', 'Set up the Claude Code integration (the default)')
 			.option('--no-claude', 'Skip the Claude Code integration')
@@ -223,7 +228,8 @@ export class InitCommand extends Command {
 					storeTasksInGit: answers.storeTasksInGit,
 					aliasFile: plan.aliasFile && displayPath(plan.aliasFile),
 					claudeCode: answers.claudeCode,
-					mcp: options.mcp === true
+					mcp: options.mcp === true,
+					fileSizeHook: options.fileSizeHook === true
 				})
 			);
 			return;
@@ -236,6 +242,7 @@ export class InitCommand extends Command {
 			...answers,
 			projectName: options.name,
 			mcp: options.mcp === true,
+			fileSizeHook: options.fileSizeHook === true,
 			importUpstream,
 			onProblem: printInitProblem
 		});

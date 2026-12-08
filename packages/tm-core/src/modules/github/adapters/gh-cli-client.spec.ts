@@ -405,6 +405,18 @@ describe('GhCliClient', () => {
 		});
 	});
 
+	it("reads the names of the repo's issue types", () => {
+		respond(200, [
+			{ id: 1, name: 'Task' },
+			{ id: 2, name: 'Bug' }
+		]);
+
+		return client.listIssueTypes().then((types) => {
+			expect(callArgs(0)[4]).toBe('repos/acme/app/issue-types');
+			expect(types).toEqual(['Task', 'Bug']);
+		});
+	});
+
 	it('sends the milestone number when creating an issue', () => {
 		respond(201, rawIssue(7));
 

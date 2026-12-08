@@ -87,6 +87,33 @@ describe('GitHub pull', () => {
 		expect((await readTask('2')).status).toBe('pending');
 	});
 
+	// #1213
+	it('pulls through links saved under the repo name before a rename', async () => {
+		await setup();
+		await tmCore.tasks.modifyTask(
+			'1',
+			(current) => ({
+				metadata: {
+					github: {
+						...(current.metadata?.github as GitHubLink),
+						repo: 'acme/old-name'
+					}
+				}
+			}),
+			'master'
+		);
+		close(1);
+
+		const result = await domain.pull({ repo: REPO });
+
+		expect(result.applied).toBe(1);
+		expect((await readTask('1')).status).toBe('done');
+		expect(await linkOf('1')).toMatchObject({
+			repo: REPO,
+			lastPushedStatus: 'done'
+		});
+	});
+
 	it('keeps link fields a push wrote while the pull was running', async () => {
 		await setup();
 		close(1);

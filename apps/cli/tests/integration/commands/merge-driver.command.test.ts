@@ -59,14 +59,7 @@ describe('merge driver with git merge', () => {
 	const writeTasks = (tasks: Task[]) =>
 		fs.writeFileSync(
 			path.join(repo, TASKS_FILE),
-			`${JSON.stringify(
-				createTasksFile({
-					tasks,
-					metadata: { lastModified: '2026-01-01T00:00:00.000Z' }
-				}),
-				null,
-				2
-			)}\n`
+			`${JSON.stringify(createTasksFile({ tasks }), null, 2)}\n`
 		);
 	const readTasks = (): Task[] =>
 		JSON.parse(fs.readFileSync(path.join(repo, TASKS_FILE), 'utf8')).master

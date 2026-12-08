@@ -2,13 +2,7 @@
  * @fileoverview Unit tests for GithubCommand (tm-core is mocked)
  */
 
-import type {
-	ImportResult,
-	PullPlan,
-	PullResult,
-	PushPlan,
-	PushResult
-} from '@tm/core';
+import type { ImportResult, PullPlan, PullResult, PushPlan } from '@tm/core';
 import { JSON_OUTPUT_SCHEMA_VERSION } from '@tm/core';
 import { stripVTControlCharacters } from 'node:util';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -27,37 +21,7 @@ vi.mock('../../utils/confirm.js', () => ({ confirm: vi.fn() }));
 
 import { confirm as askConfirm } from '../../utils/confirm.js';
 import { GithubCommand } from './github.command.js';
-
-const PLAN: PushPlan = {
-	repo: 'acme/app',
-	steps: [
-		{ action: 'create', tag: 'master', taskId: '1', title: 'First' },
-		{
-			action: 'update',
-			tag: 'master',
-			taskId: '2',
-			title: 'Second',
-			issueNumber: 7,
-			reason: 'content changed'
-		},
-		{ action: 'skip', tag: 'master', taskId: '3', title: 'Third' }
-	],
-	orphans: [{ issueNumber: 9, url: 'u', title: 'Gone' }]
-};
-
-const RESULT = (overrides: Partial<PushResult> = {}): PushResult => ({
-	dryRun: false,
-	plan: PLAN,
-	created: 1,
-	updated: 1,
-	skipped: 1,
-	closed: 0,
-	blockedByAdded: 0,
-	blockedByRemoved: 0,
-	orphans: PLAN.orphans,
-	warnings: [],
-	...overrides
-});
+import { PLAN, RESULT } from './github.command.fixtures.js';
 
 const PULL_PLAN: PullPlan = {
 	repo: 'acme/app',
@@ -333,13 +297,40 @@ describe('GithubCommand', () => {
 	});
 
 	describe('push', () => {
+		it('help names the config settings that change push (#1212)', () => {
+			let help = '';
+			const push = new GithubCommand().commands.find(
+				(c) => c.name() === 'push'
+			);
+			push
+				?.configureOutput({
+					writeOut: (text) => {
+						help += text;
+					}
+				})
+				.outputHelp();
+			help = stripVTControlCharacters(help);
+
+			for (const key of [
+				'project',
+				'milestones',
+				'issueTypes',
+				'labelPrefix'
+			]) {
+				expect(help).toMatch(new RegExp(`^  ${key} `, 'm'));
+			}
+			expect(help).toContain('taskgraph-ai.com/capabilities/github-sync');
+			expect(help.split('\n').every((line) => line.length <= 80)).toBe(true);
+		});
+
 		it('asks before writing and leaves the tag to core', async () => {
 			await (command as any).runPush({});
 
 			expect(github.planPush.mock.calls[0][0].tag).toBeUndefined();
 			expect(confirm).toHaveBeenCalledTimes(1);
 			expect(github.push).toHaveBeenCalledWith(
-				expect.objectContaining({ dryRun: false })
+				expect.objectContaining({ dryRun: false }),
+				PLAN
 			);
 			expect(output()).toContain('1 to create, 1 to update, 1 unchanged');
 		});
@@ -361,7 +352,8 @@ describe('GithubCommand', () => {
 			await (command as any).runPush({ id: '1, 2', yes: true });
 
 			expect(github.push).toHaveBeenCalledWith(
-				expect.objectContaining({ taskIds: '1, 2' })
+				expect.objectContaining({ taskIds: '1, 2' }),
+				PLAN
 			);
 		});
 
@@ -378,7 +370,8 @@ describe('GithubCommand', () => {
 					repo: 'o/n',
 					includeDetails: true,
 					closeOrphans: true
-				})
+				}),
+				PLAN
 			);
 		});
 

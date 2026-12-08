@@ -19,10 +19,12 @@ export interface CreateIssueInput {
 	assignees?: string[];
 	/** Milestone number to put the new issue in */
 	milestone?: number;
+	/** Issue type name to give the new issue */
+	type?: string;
 }
 
 export interface UpdateIssueInput
-	extends Partial<Omit<CreateIssueInput, 'assignees' | 'milestone'>> {
+	extends Partial<Omit<CreateIssueInput, 'assignees' | 'milestone' | 'type'>> {
 	state?: IssueState;
 	stateReason?: IssueStateReason;
 }
@@ -66,6 +68,8 @@ export interface GitHubClient {
 	): Promise<RemoteIssue>;
 	/** Every milestone in the repository, open and closed */
 	listMilestones(): Promise<Array<{ number: number; title: string }>>;
+	/** Names of the issue types the repository offers */
+	listIssueTypes(): Promise<string[]>;
 	/** Create any of the labels that do not exist yet; an existing one keeps its colour */
 	ensureLabels(labels: LabelSpec[]): Promise<void>;
 	/**

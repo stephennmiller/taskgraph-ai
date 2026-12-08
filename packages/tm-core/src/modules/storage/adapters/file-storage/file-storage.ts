@@ -313,7 +313,7 @@ export class FileStorage implements IStorage {
 					existingData,
 					resolvedTag,
 					outcome.tasks,
-					buildTagMetadata(outcome.tasks, resolvedTag)
+					buildTagMetadata(resolvedTag)
 				);
 			},
 			{ afterWrite: () => afterWrite?.() ?? Promise.resolve() }

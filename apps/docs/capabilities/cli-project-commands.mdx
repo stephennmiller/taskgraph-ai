@@ -22,6 +22,9 @@ taskgraph init --mcp
 # Only set up Git to merge tasks.json and archive.json by task
 # (existing projects; once per clone, and again after upgrading)
 taskgraph init --merge-driver
+
+# Also add a pre-commit hook that blocks files over 5,000 tokens
+taskgraph init --file-size-hook
 ```
 
 `init` sets up the Claude Code integration by default: it copies TaskGraph's agent guide to `.taskgraph/CLAUDE.md` and imports it from your `CLAUDE.md`. `--no-claude` skips it. Slash commands and session hooks come from the plugin.
@@ -31,6 +34,8 @@ taskgraph init --merge-driver
 Inside a Git repository, `init` also sets up the [tasks.json merge driver](/capabilities/merge-driver), so two branches that both add or archive tasks merge without an ID clash.
 
 `init` asks one question: whether to store tasks in Git (Yes by default, or what an earlier `init` chose). `--git-tasks`, `--no-git-tasks` or `--yes` answer it. The answer is kept in `.gitignore` as a `.taskgraph/tasks/` line under `# Task files`, commented out when tasks are stored in Git. Besides that section, `init` adds only `.taskgraph/state.json` and `.taskgraph/config.local.json` to a `.gitignore` you already have. A `.gitignore` it creates also gets a starter list: `node_modules/`, logs, `.env`, and editor and OS files. A `tasks/` or `tasks.json` line of your own stays as it is, and the unanchored `tasks.json` and `tasks/` pair an earlier `init` wrote under that header is replaced by the one anchored line. When that pair was not commented out, a `tasks/` folder or `tasks.json` elsewhere in the repo is no longer ignored afterwards, and `init` says so. Everything else takes its default: the project name `TaskGraph` (`--name` sets it in `config.json`; the README export and complexity reports show it), the default models (change them with `taskgraph models --setup`), English for AI responses (`taskgraph lang`), and a new Git repository if the folder isn't in one (`--no-git` skips it).
+
+`--file-size-hook` adds a pre-commit hook that refuses staged files over 5,000 tokens (bytes / 4), so files stay small enough for agents to read and edit. It writes `.githooks/check-file-size.mjs`, `.githooks/pre-commit` and `.githooks/install.mjs`, keeping any of them you already have; commit them. The check skips lockfiles, generated output (`dist/`, `build/`, `*.min.js`, snapshots), media and binary files, `CHANGELOG.md`, and `.taskgraph/tasks/`, `reports/` and `archive/`. Add your project's own exceptions to `IGNORED_PATTERNS`, and files already over the limit to `LEGACY_OVERSIZED`, in `check-file-size.mjs`. `init` points this clone's `core.hooksPath` at `.githooks`, and adds `"prepare": "node .githooks/install.mjs"` to `package.json` so `npm install` does the same in every other clone. A `prepare` script you already have stays as it is, and `init` says to add the command to it. Without a `package.json`, each clone runs `git config core.hooksPath .githooks` once. When `core.hooksPath` already points somewhere else (Husky, for example), `init` leaves it and says so. `git commit --no-verify` skips the check once.
 
 `init` changes your shell startup file only with `--aliases`, which adds `alias tm='taskgraph'` to `~/.zshrc` or `~/.bashrc`.
 

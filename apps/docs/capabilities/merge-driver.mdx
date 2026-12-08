@@ -141,6 +141,18 @@ When `taskgraph` is on your `PATH`, Git runs it by name, so upgrading TaskGraph 
 
 The command first checks that the CLI is still there. If it isn't (`taskgraph` was uninstalled, the path moved, or the clone is on a machine without it), Git falls back to its own text merge, `git merge-file`. You get an ordinary conflict with `<<<<<<< ours` / `>>>>>>> theirs` markers, the same as in a repository without the driver. A merge never silently drops the incoming side.
 
+## Pull requests on GitHub
+
+GitHub's merge button and its conflict check can't run a merge driver: they merge `tasks.json` line by line. TaskGraph writes the file so the common cases merge that way too. It stores no counts or save times that every command would change, and it writes each task's and subtask's fields in a fixed order that ends with `id`, so one branch changing the last task and another adding a task after it don't touch neighboring lines.
+
+Two branches that both add tasks still collide, on the new tasks' IDs and on `highestId`. When GitHub says a pull request has conflicts in `tasks.json`, don't resolve them in GitHub's web editor, where it's easy to drop one side's tasks. Merge the base branch in locally, where the driver runs, and push:
+
+```bash
+git fetch origin
+git merge origin/main
+git push
+```
+
 ## Not covered
 
 Projects that keep tasks out of Git (`init --no-git-tasks`) don't need the driver, and `init` doesn't set it up.

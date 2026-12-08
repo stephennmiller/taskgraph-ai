@@ -156,7 +156,7 @@ export class FormatHandler {
 			const tagData = data[tag];
 			// Generate metadata if not present in legacy format
 			if (!tagData?.metadata && tagData?.tasks) {
-				return this.generateMetadataFromTasks(tagData.tasks, tag);
+				return buildTagMetadata(tag);
 			}
 			return tagData?.metadata || null;
 		}
@@ -167,7 +167,7 @@ export class FormatHandler {
 			const firstTag = availableKeys[0];
 			const tagData = data[firstTag];
 			if (!tagData?.metadata && tagData?.tasks) {
-				return this.generateMetadataFromTasks(tagData.tasks, firstTag);
+				return buildTagMetadata(firstTag);
 			}
 			return tagData?.metadata || null;
 		}
@@ -198,12 +198,5 @@ export class FormatHandler {
 
 		// Standard format - just has 'master' tag
 		return ['master'];
-	}
-
-	/**
-	 * Generate metadata from tasks when not present
-	 */
-	private generateMetadataFromTasks(tasks: Task[], tag: string): TaskMetadata {
-		return buildTagMetadata(normalizeTaskStatuses(tasks), tag);
 	}
 }

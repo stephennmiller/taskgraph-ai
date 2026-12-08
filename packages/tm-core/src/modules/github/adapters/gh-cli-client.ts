@@ -222,6 +222,14 @@ export class GhCliClient implements GitHubClient {
 		}
 	}
 
+	async listIssueTypes(): Promise<string[]> {
+		const { data } = await this.request(
+			'GET',
+			`repos/${this.repo}/issue-types`
+		);
+		return (data as Array<{ name: string }>).map((t) => t.name);
+	}
+
 	async ensureLabels(labels: LabelSpec[]): Promise<void> {
 		const existing = new Set<string>();
 		for (let page = 1; ; page++) {

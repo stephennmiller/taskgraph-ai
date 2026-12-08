@@ -56,6 +56,9 @@ class FakeGitHub implements GitHubClient {
 	async listMilestones() {
 		return [];
 	}
+	async listIssueTypes() {
+		return [];
+	}
 	async ensureLabels() {}
 	async getBlockedBy() {
 		return new Map();

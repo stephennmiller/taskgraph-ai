@@ -1,0 +1,10 @@
+#!/bin/sh
+# Pre-commit hook: reject staged files over 5,000 tokens (bytes / 4).
+#
+# On once core.hooksPath is .githooks: `node .githooks/install.mjs` (the
+# "prepare" script, which npm install runs) or `git config core.hooksPath .githooks`.
+# Skip once with `git commit --no-verify`.
+set -eu
+
+cd "$(git rev-parse --show-toplevel)"
+exec node .githooks/check-file-size.mjs

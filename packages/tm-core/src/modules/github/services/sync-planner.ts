@@ -2,6 +2,10 @@
  * @fileoverview Pure planner: local tasks + links + GitHub state -> steps
  */
 
+import {
+	ERROR_CODES,
+	TaskGraphError
+} from '../../../common/errors/taskgraph-error.js';
 import type { Task } from '../../../common/types/index.js';
 import type {
 	GitHubLink,
@@ -32,11 +36,22 @@ export interface PlanInput {
 
 const keyOf = (tag: string, id: string) => `${tag}\u0000${id}`;
 
+/** GitHub owner and repository names ignore case */
+export const sameRepo = (a: string, b: string) =>
+	a.toLowerCase() === b.toLowerCase();
+
+/** The stored link to any repo, if it is one */
+export const storedLink = (task: Task) => {
+	const link = task.metadata?.github as GitHubLink | undefined;
+	return typeof link?.issueNumber === 'number' && typeof link.repo === 'string'
+		? link
+		: undefined;
+};
+
 /** The stored link, if it points at the repo being pushed to */
 export function getLink(task: Task, repo: string): GitHubLink | undefined {
-	const link = task.metadata?.github as GitHubLink | undefined;
-	if (!link || typeof link.issueNumber !== 'number') return undefined;
-	return link.repo === repo ? link : undefined;
+	const link = storedLink(task);
+	return link && sameRepo(link.repo, repo) ? link : undefined;
 }
 
 export function planSync(input: PlanInput): PushPlan {
@@ -175,4 +190,26 @@ export function planSync(input: PlanInput): PushPlan {
 	}
 
 	return { repo, steps, orphans };
+}
+
+/**
+ * A plan shown before a prompt is stale once another push linked a task it
+ * would create: running it would open a second issue (#1218)
+ */
+export function assertStillNew(plan: PushPlan, now: SyncTask[]): void {
+	const key = (tag: string, id: string) => `${tag}\u0000${id}`;
+	const creates = new Set(
+		plan.steps
+			.filter((s) => s.action === 'create')
+			.map((s) => key(s.tag, s.taskId))
+	);
+	const linked = now.some(
+		(t) => creates.has(key(t.tag, String(t.task.id))) && storedLink(t.task)
+	);
+	if (linked) {
+		throw new TaskGraphError(
+			'The tasks changed since the plan: another push linked a task this one would create. Nothing was written; run push again',
+			ERROR_CODES.VALIDATION_ERROR
+		);
+	}
 }

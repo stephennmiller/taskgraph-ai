@@ -18,6 +18,7 @@ import { stripTerminalControls } from '../../../common/utils/terminal-text.js';
 import type {
 	GitHubLink,
 	PlanStep,
+	ProjectCounts,
 	PushPlan,
 	RemoteIssue,
 	RenderedIssue,
@@ -36,7 +37,7 @@ import {
 	planBlockedBy
 } from './blocked-by.js';
 import { statusFromIssue } from './issue-status.js';
-import { syncProjectBoard } from './project-board.js';
+import { type BoardPlan, syncProjectBoard } from './project-board.js';
 import { getLink } from './sync-planner.js';
 
 /** The slice of TasksDomain the executor needs */
@@ -51,12 +52,17 @@ export interface ExecutorDeps {
 	includeDetails?: boolean;
 	/** Milestone title per tag (`github.milestones`); set on new issues only */
 	milestones?: ReadonlyMap<string, string>;
+	/** Issue type name per tag (`github.issueTypes`); set on new issues only */
+	issueTypes?: ReadonlyMap<string, string>;
 	/** `github.labelPrefix`; defaults to `taskgraph` */
 	labelPrefix?: string;
 	/** Sync GitHub's "blocked by" relationships; off when the plan couldn't read them */
 	syncBlockedBy?: boolean;
-	/** `github.project` as configured; left out, no board is synced (#1191) */
-	project?: unknown;
+	/**
+	 * The board changes the plan read (#1191, #1218); null when a board is
+	 * configured but couldn't be read, left out when none is
+	 */
+	board?: BoardPlan | null;
 	delayMs?: number;
 	sleep?: (ms: number) => Promise<void>;
 	now?: () => Date;
@@ -70,7 +76,7 @@ export interface ExecutionCounts {
 	blockedByAdded: number;
 	blockedByRemoved: number;
 	/** Set when a project board is configured */
-	project?: { added: number; updated: number };
+	project?: ProjectCounts;
 	/** Things the push could not do, such as a missing milestone or issue dependencies */
 	warnings: string[];
 }
@@ -247,11 +253,21 @@ export async function executePush(
 	}
 
 	const creates = pending.filter((s) => s.action === 'create');
+	// A deferred or cancelled task's new issue stays out of the milestone (#1214)
+	const inMilestone = (step: PlanStep) =>
+		!['deferred', 'cancelled'].includes(find(step)?.task.status ?? '');
 	const milestoneOf = await resolveMilestones(
 		client,
 		repo,
-		new Set(creates.map((s) => s.tag)),
+		new Set(creates.filter(inMilestone).map((s) => s.tag)),
 		deps.milestones,
+		counts.warnings
+	);
+	const typeOf = await resolveIssueTypes(
+		client,
+		repo,
+		new Set(creates.map((s) => s.tag)),
+		deps.issueTypes,
 		counts.warnings
 	);
 
@@ -261,7 +277,8 @@ export async function executePush(
 		if (!target) continue;
 		const rendered = render(target);
 		const assignee = assigneeOf(target.task);
-		const milestone = milestoneOf.get(step.tag);
+		const milestone = inMilestone(step) ? milestoneOf.get(step.tag) : undefined;
+		const type = typeOf.get(step.tag);
 		await pace();
 		const issue = await withAssigneeHint(
 			() =>
@@ -270,7 +287,8 @@ export async function executePush(
 					body: rendered.body,
 					labels: rendered.labels,
 					...(assignee && { assignees: [assignee] }),
-					...(milestone !== undefined && { milestone })
+					...(milestone !== undefined && { milestone }),
+					...(type && { type })
 				}),
 			{ assignee, repo, taskId: step.taskId }
 		);
@@ -363,17 +381,18 @@ export async function executePush(
 	}
 
 	// Pass 4: the project board, now that every issue exists (#1191)
-	if (deps.project !== undefined) {
+	if (deps.board) {
 		const { warnings, ...board } = await syncProjectBoard(
 			client,
-			deps.project,
+			deps.board,
 			repo,
-			plan.steps,
-			tasks,
 			pace
 		);
-		counts.project = board;
+		counts.project = { ...board, synced: warnings.length === 0 };
 		counts.warnings.push(...warnings);
+	} else if (deps.board === null) {
+		// The plan's warning says why (#1217)
+		counts.project = { added: 0, updated: 0, synced: false };
 	}
 
 	for (const step of plan.steps.filter((s) => s.action === 'close')) {
@@ -416,6 +435,43 @@ async function resolveMilestones(
 			);
 	}
 	return numbers;
+}
+
+/**
+ * The issue type name for each tag that gets new issues and has one
+ * configured, in the repo's spelling, reading the repo's types once. A name
+ * the repo doesn't offer, or types it can't read, adds a warning; those
+ * issues are created without a type
+ */
+async function resolveIssueTypes(
+	client: GitHubClient,
+	repo: string,
+	tags: Set<string>,
+	names: ReadonlyMap<string, string> | undefined,
+	warnings: string[]
+): Promise<Map<string, string>> {
+	const types = new Map<string, string>();
+	const wanted = [...(names ?? [])].filter(([tag]) => tags.has(tag));
+	if (wanted.length === 0) return types;
+	let offered: string[];
+	try {
+		offered = await client.listIssueTypes();
+	} catch (error) {
+		warnings.push(
+			`Could not read the issue types of ${repo} (${error instanceof Error ? error.message : String(error)}); new issues have no type`
+		);
+		return types;
+	}
+	const byName = new Map(offered.map((t) => [t.toLowerCase(), t]));
+	for (const [tag, name] of wanted) {
+		const type = byName.get(name.toLowerCase());
+		if (type) types.set(tag, type);
+		else
+			warnings.push(
+				`Issue type "${name}" (github.issueTypes for tag ${tag}) is not offered by ${repo}; new issues for that tag have no type`
+			);
+	}
+	return types;
 }
 
 /**
