@@ -61,6 +61,14 @@ function addPrepareScript(
 	}
 }
 
+/** The repository's top folder, or null outside one */
+function gitTopLevel(projectRoot: string): string | null {
+	if (!isInsideGitWorkTree(projectRoot)) return null;
+	return runGitSync(['rev-parse', '--show-toplevel'], { cwd: projectRoot })
+		.toString()
+		.trim();
+}
+
 /**
  * Point this clone's core.hooksPath at .githooks, as install.mjs does
  * @returns why the hook is off, or null once it's on
@@ -83,6 +91,20 @@ function enableHooksPath(projectRoot: string): string | null {
 		return `off: Git runs hooks from ${current}; \`${ENABLE_COMMAND}\` switches`;
 	}
 	if (!current) {
+		// core.hooksPath would silently stop the hooks lefthook, pre-commit
+		// and the like installed in .git/hooks
+		const gitHooks = path.resolve(
+			projectRoot,
+			runGitSync(['rev-parse', '--git-path', 'hooks'], { cwd: projectRoot })
+				.toString()
+				.trim()
+		);
+		const own = fs.existsSync(gitHooks)
+			? fs.readdirSync(gitHooks).filter((name) => !name.endsWith('.sample'))
+			: [];
+		if (own.length > 0) {
+			return `off: ${gitHooks} has hooks (${own.join(', ')}) that \`${ENABLE_COMMAND}\` would turn off; move them to ${HOOKS_DIR}/ first`;
+		}
 		runGitSync(['config', 'core.hooksPath', HOOKS_DIR], { cwd: projectRoot });
 	}
 	return null;
@@ -96,6 +118,22 @@ export function installFileSizeHook(
 	projectRoot: string,
 	report: InitReport
 ): FileSizeHookResult {
+	// Git runs .githooks/ from the top of the repository, so hooks written
+	// in a folder below it would never run
+	const top = gitTopLevel(projectRoot);
+	if (top && fs.realpathSync(top) !== fs.realpathSync(projectRoot)) {
+		return {
+			changes: [],
+			hints: [
+				{
+					path: `${HOOKS_DIR}/`,
+					note: `not added: Git runs hooks from ${top}; run \`taskgraph init --file-size-hook\` there`
+				}
+			]
+		};
+	}
+	const ownPreCommit = path.join(projectRoot, HOOKS_DIR, 'pre-commit');
+	const hadPreCommit = fs.existsSync(ownPreCommit);
 	let wrote = false;
 	for (const name of ['check-file-size.mjs', 'install.mjs', 'pre-commit']) {
 		wrote =
@@ -114,6 +152,15 @@ export function installFileSizeHook(
 		changes.push({
 			path: `${HOOKS_DIR}/`,
 			note: 'pre-commit check for files over 5,000 tokens; commit it'
+		});
+	}
+	if (
+		hadPreCommit &&
+		!fs.readFileSync(ownPreCommit, 'utf8').includes('check-file-size.mjs')
+	) {
+		hints.push({
+			path: `${HOOKS_DIR}/pre-commit`,
+			note: `is the project's own; add \`node ${HOOKS_DIR}/check-file-size.mjs\` to it`
 		});
 	}
 

@@ -103,6 +103,7 @@ describe('initializeProject with fileSizeHook', () => {
 		expect(read('package.json')).toBe(pkgText);
 		expect(hooksPath()).toBe('.husky');
 		expect(result.hints.map((hint) => hint.path)).toEqual([
+			'.githooks/pre-commit',
 			'package.json',
 			'.githooks/'
 		]);
@@ -113,6 +114,47 @@ describe('initializeProject with fileSizeHook', () => {
 		const result = init();
 
 		expect(result.changes).toEqual([]);
+	});
+
+	it('leaves core.hooksPath unset when .git/hooks has hooks of its own', () => {
+		git(projectDir, 'init', '-q');
+		fs.writeFileSync(file('.git/hooks/pre-commit'), '#!/bin/sh\n');
+
+		const result = init();
+
+		expect(hooksPath()).toBe('');
+		expect(result.hints).toEqual([
+			expect.objectContaining({
+				path: '.githooks/',
+				note: expect.stringContaining('(pre-commit)')
+			})
+		]);
+
+		// install.mjs, which prepare runs in each clone, leaves it too
+		execFileSync('node', ['.githooks/install.mjs'], { cwd: projectDir });
+		expect(hooksPath()).toBe('');
+		fs.rmSync(file('.git/hooks/pre-commit'));
+		execFileSync('node', ['.githooks/install.mjs'], { cwd: projectDir });
+		expect(hooksPath()).toBe('.githooks');
+	});
+
+	it('adds nothing in a folder below the top of the repository', () => {
+		git(projectDir, 'init', '-q');
+		const outer = projectDir;
+		projectDir = path.join(outer, 'pkg');
+		fs.mkdirSync(projectDir);
+
+		const result = init(false);
+		projectDir = outer;
+
+		expect(fs.existsSync(file('pkg/.githooks'))).toBe(false);
+		expect(hooksPath()).toBe('');
+		expect(result.hints).toEqual([
+			expect.objectContaining({
+				path: '.githooks/',
+				note: expect.stringContaining('not added')
+			})
+		]);
 	});
 
 	it('says the hook is off outside a Git repository', () => {
