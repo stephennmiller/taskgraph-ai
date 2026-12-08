@@ -264,6 +264,20 @@ you the command to run in your own terminal.
 `loop` always runs Claude Code with permission prompts off, and asks you
 first. `--trust` skips the question; `--sandbox` runs it in Docker instead.
 
+### Share it through GitHub
+
+With the [`gh` CLI](https://cli.github.com) signed in, TaskGraph mirrors
+tasks as GitHub issues and keeps a project board in step:
+
+```bash
+taskgraph github push --dry-run   # preview, then run without --dry-run
+taskgraph github progress on      # status changes go to GitHub, not commits
+```
+
+Commit `tasks.json` like code; `taskgraph init` sets up a merge driver so
+tasks added on two branches merge cleanly. [Working with
+others][working-with-others] covers who pushes and how to hand work over.
+
 ## Reference
 
 On the docs site:
@@ -272,6 +286,8 @@ On the docs site:
   sheet, tags, dependencies and statuses.
 - [MCP tool tiers][mcp-tiers]: what `TASKGRAPH_TOOLS` loads.
 - [Models][models]: the main, research and fallback roles.
+- [GitHub sync][github-sync]: issues, project boards and progress on
+  GitHub.
 - [Troubleshooting][troubleshooting]: `doctor`, sign-in, MCP connection
   problems and building from source.
 - [Benchmarks][benchmarks]: the full results behind
@@ -328,6 +344,7 @@ functionality of the software.
 See [LICENSE](LICENSE) and [licensing details](docs/licensing.md).
 
 [benchmarks]: https://taskgraph-ai.com/best-practices/benchmarks
+[github-sync]: https://taskgraph-ai.com/capabilities/github-sync
 [installation]: https://taskgraph-ai.com/getting-started/installation
 [mcp-tiers]: https://taskgraph-ai.com/capabilities/mcp#tool-tiers-at-a-glance
 [migrating]: https://taskgraph-ai.com/migrating-from-taskmaster
@@ -336,3 +353,4 @@ See [LICENSE](LICENSE) and [licensing details](docs/licensing.md).
 [quick-reference]: https://taskgraph-ai.com/capabilities/cli-root-commands#quick-reference
 [troubleshooting]: https://taskgraph-ai.com/getting-started/faq#troubleshooting
 [upgrading]: https://taskgraph-ai.com/upgrading
+[working-with-others]: https://taskgraph-ai.com/best-practices/working-with-others
