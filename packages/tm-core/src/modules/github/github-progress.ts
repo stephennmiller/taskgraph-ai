@@ -23,7 +23,7 @@ import { type TaskClaim, withoutClaim } from '../tasks/utils/claim.js';
 import type { GitHubDomain, GitHubDomainOptions } from './github-domain.js';
 import { DEFAULT_LABEL_PREFIX } from './services/issue-renderer.js';
 import { statusFromIssue } from './services/issue-status.js';
-import { writeProgress } from './services/progress-writer.js';
+import { sentOf, writeProgress } from './services/progress-writer.js';
 import { getLink } from './services/sync-planner.js';
 import type { GitHubLink, PullPlan, PushPlan, SyncTask } from './types.js';
 
@@ -45,10 +45,6 @@ const CLAIM_ATTEMPTS = 3;
 
 const messageOf = (error: unknown) =>
 	error instanceof Error ? error.message : String(error);
-const sentOf = ({ status, assignee }: Task): SentProgress => ({
-	status,
-	assignee
-});
 
 /** Each task and subtask of the tasks, by its key in progress.json */
 function itemsByKey(tasks: SyncTask[]): Map<string, Task> {
@@ -76,6 +72,17 @@ export class GitHubProgress {
 			path.join(projectRoot, TASKGRAPH_PROGRESS_FILE),
 			options.getProgressMode?.() ?? 'file'
 		);
+	}
+
+	private repoName?: Promise<string>;
+
+	/** The repo, asked once: each ask runs `gh` (a failed ask is asked again) */
+	private repo(): Promise<string> {
+		this.repoName ??= this.host.resolveRepo().catch((error) => {
+			this.repoName = undefined;
+			throw error;
+		});
+		return this.repoName;
 	}
 
 	private get enabled(): boolean {
@@ -144,7 +151,7 @@ export class GitHubProgress {
 			}
 			const top = keys.filter((k) => !k.includes('.') && items.has(k));
 			if (top.length === 0) return keys.filter((k) => !sent.has(k));
-			const repo = await this.host.resolveRepo();
+			const repo = await this.repo();
 			const targets = top
 				.map((k) => items.get(k) as Task)
 				.filter((task) => getLink(task, repo));
@@ -222,7 +229,7 @@ export class GitHubProgress {
 		assigned: boolean
 	): Promise<boolean> {
 		if (id.includes('.')) return false;
-		const repo = await this.host.resolveRepo();
+		const repo = await this.repo();
 		const task = itemsByKey(await this.host.loadTasks(tag)).get(id);
 		const link = task && getLink(task, repo);
 		if (!link || link.imported) return false;

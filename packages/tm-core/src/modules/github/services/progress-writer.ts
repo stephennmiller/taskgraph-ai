@@ -36,7 +36,8 @@ export interface ProgressWrite {
 }
 
 const noPause = async () => {};
-const sentOf = ({ status, assignee }: Task): SentProgress => ({
+/** What the outbox entry of `item` holds for GitHub */
+export const sentOf = ({ status, assignee }: Task): SentProgress => ({
 	status,
 	assignee
 });
