@@ -8,9 +8,10 @@
 import { createDependencyState } from '../../dependencies/dependency-check.js';
 import type {
 	BoardField,
-	GitHubClient
+	GitHubClient,
+	ProjectIssue
 } from '../adapters/github-client.interface.js';
-import type { PlanStep, SyncTask } from '../types.js';
+import type { PlanStep, PushPlan, SyncTask } from '../types.js';
 import { getLink } from './sync-planner.js';
 
 /** `github.project` in config.json, with the defaults filled in */
@@ -107,32 +108,46 @@ function boardOptions(
 	};
 }
 
-export interface BoardCounts {
-	/** Issues added to the board */
-	added: number;
-	/** Status and Priority values changed */
-	updated: number;
-	warnings: string[];
+/** One issue's changes on the board; `number` is unset for an issue push creates */
+interface BoardChange {
+	/** Push saves a new issue's link on this task */
+	task: SyncTask['task'];
+	number?: number;
+	issueId?: string;
+	/** Set when the issue is on the board already */
+	itemId?: string;
+	fields: Array<{ fieldId: string; optionId: string }>;
 }
 
+/** What push will change on the board, read while planning (#1218) */
+export interface BoardPlan {
+	boardId: string;
+	fieldNames: Record<BoardField, string>;
+	changes: BoardChange[];
+	/** Issues to add, and Status and Priority values to set */
+	counts: NonNullable<PushPlan['project']>;
+}
+
+const notSynced = (reason: string) => `Project board not synced: ${reason}`;
+
 /**
- * Add each planned task's issue to the board and set Status and Priority
- * where they differ. Imported issues are left alone, as push leaves them.
- * Never throws: a problem is a warning
+ * Read the board and work out what push changes there: each planned task's
+ * issue is added if missing, and Status and Priority set where they differ.
+ * Imported issues are left alone, as push leaves them. Only reads, so it
+ * also runs for a dry run. Never throws: without a board plan, a warning
+ * says why
  */
-export async function syncProjectBoard(
+export async function planProjectBoard(
 	client: GitHubClient,
 	raw: unknown,
 	repo: string,
 	steps: PlanStep[],
-	tasks: SyncTask[],
-	pace: () => Promise<void>
-): Promise<BoardCounts> {
-	const counts: BoardCounts = { added: 0, updated: 0, warnings: [] };
+	tasks: SyncTask[]
+): Promise<{ board?: BoardPlan; warnings: string[] }> {
+	const warnings: string[] = [];
 	const config = projectConfigFrom(raw);
 	if (typeof config === 'string') {
-		counts.warnings.push(`Project board not synced: ${config}`);
-		return counts;
+		return { warnings: [notSynced(config)] };
 	}
 	const project = `project ${config.owner}/${config.number}`;
 	try {
@@ -142,14 +157,17 @@ export async function syncProjectBoard(
 			config.fieldNames
 		);
 		if (!board) {
-			counts.warnings.push(
-				`Project board not synced: ${project} was not found, or the GitHub token can't read it (run \`gh auth refresh -s project\`)`
-			);
-			return counts;
+			return {
+				warnings: [
+					notSynced(
+						`${project} was not found, or the GitHub token can't read it (run \`gh auth refresh -s project\`)`
+					)
+				]
+			};
 		}
 		for (const kind of ['status', 'priority'] as const) {
 			if (!board.fields[kind]) {
-				counts.warnings.push(
+				warnings.push(
 					`${project} has no single-select field "${config.fieldNames[kind]}"; push did not set it`
 				);
 			}
@@ -157,15 +175,26 @@ export async function syncProjectBoard(
 
 		const key = (tag: string, id: string) => `${tag}\u0000${id}`;
 		const byKey = new Map(tasks.map((t) => [key(t.tag, String(t.task.id)), t]));
-		const targets = steps.flatMap((step) => {
-			const target = byKey.get(key(step.tag, step.taskId));
-			const link = target && getLink(target.task, repo);
-			return step.action !== 'close' && link && !link.imported
-				? [{ target, number: link.issueNumber }]
-				: [];
-		});
+		const targets = steps.flatMap(
+			(
+				step
+			): Array<{
+				target: SyncTask;
+				number?: number;
+			}> => {
+				const target = byKey.get(key(step.tag, step.taskId));
+				if (!target || step.action === 'close') return [];
+				if (step.action === 'create') return [{ target }];
+				// A recovered link is on the step only
+				const link = getLink(target.task, repo);
+				const number = link?.issueNumber ?? step.issueNumber;
+				return number !== undefined && !link?.imported
+					? [{ target, number }]
+					: [];
+			}
+		);
 		const issues = await client.getProjectItems(
-			targets.map((t) => t.number),
+			targets.flatMap((t) => (t.number === undefined ? [] : [t.number])),
 			board.id,
 			config.fieldNames
 		);
@@ -178,15 +207,23 @@ export async function syncProjectBoard(
 				)
 			])
 		);
+		const plan: BoardPlan = {
+			boardId: board.id,
+			fieldNames: config.fieldNames,
+			changes: [],
+			counts: { add: 0, status: 0, priority: 0 }
+		};
 		for (const { target, number } of targets) {
-			const issue = issues.get(number);
-			if (!issue) continue;
-			let item = issue.item;
-			if (!item) {
-				await pace();
-				item = { id: await client.addToProject(board.id, issue.id) };
-				counts.added++;
-			}
+			const issue = number === undefined ? undefined : issues.get(number);
+			if (number !== undefined && !issue) continue;
+			const item = issue?.item;
+			const change: BoardChange = {
+				task: target.task,
+				number,
+				issueId: issue?.id,
+				itemId: item?.id,
+				fields: []
+			};
 			const wanted = boardOptions(
 				target.task,
 				states.get(target.tag) as ReturnType<typeof createDependencyState>,
@@ -201,12 +238,74 @@ export async function syncProjectBoard(
 				);
 				if (!option) {
 					const warning = `${project} field "${config.fieldNames[kind]}" has no option "${name}"; add it on GitHub or map it in github.project.${kind}.options`;
-					if (!counts.warnings.includes(warning)) counts.warnings.push(warning);
+					if (!warnings.includes(warning)) warnings.push(warning);
 					continue;
 				}
-				if (item[kind] === option.id) continue;
+				if (item?.[kind] === option.id) continue;
+				change.fields.push({ fieldId: field.id, optionId: option.id });
+				plan.counts[kind]++;
+			}
+			if (!item) plan.counts.add++;
+			if (!item || change.fields.length > 0) plan.changes.push(change);
+		}
+		return { board: plan, warnings };
+	} catch (error) {
+		const message = error instanceof Error ? error.message : String(error);
+		return { warnings: [...warnings, notSynced(message)] };
+	}
+}
+
+export interface BoardCounts {
+	/** Issues added to the board */
+	added: number;
+	/** Status and Priority values changed */
+	updated: number;
+	warnings: string[];
+}
+
+/**
+ * Make the changes `planProjectBoard` found, once push has created the
+ * new issues (their links are on the tasks by then). Never throws: a
+ * problem is a warning
+ */
+export async function syncProjectBoard(
+	client: GitHubClient,
+	board: BoardPlan,
+	repo: string,
+	pace: () => Promise<void>
+): Promise<BoardCounts> {
+	const counts: BoardCounts = { added: 0, updated: 0, warnings: [] };
+	try {
+		// New issues: their numbers, then their node ids, are known only now
+		const created = new Map<BoardChange, number>();
+		for (const change of board.changes) {
+			if (change.number !== undefined) continue;
+			const number = getLink(change.task, repo)?.issueNumber;
+			if (number !== undefined) created.set(change, number);
+		}
+		const ids =
+			created.size > 0
+				? await client.getProjectItems(
+						[...created.values()],
+						board.boardId,
+						board.fieldNames
+					)
+				: new Map<number, ProjectIssue>();
+		for (const change of board.changes) {
+			const number = created.get(change);
+			const issueId =
+				change.issueId ??
+				(number === undefined ? undefined : ids.get(number)?.id);
+			let itemId = change.itemId;
+			if (!itemId) {
+				if (!issueId) continue;
 				await pace();
-				await client.setProjectField(board.id, item.id, field.id, option.id);
+				itemId = await client.addToProject(board.boardId, issueId);
+				counts.added++;
+			}
+			for (const { fieldId, optionId } of change.fields) {
+				await pace();
+				await client.setProjectField(board.boardId, itemId, fieldId, optionId);
 				counts.updated++;
 			}
 		}

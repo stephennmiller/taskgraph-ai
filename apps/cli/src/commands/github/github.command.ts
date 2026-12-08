@@ -7,6 +7,7 @@ import path from 'node:path';
 import {
 	type PullOptions,
 	type PushOptions,
+	type PushResult,
 	type TmCore,
 	createTmCore,
 	neutralizeTaskData
@@ -25,6 +26,8 @@ import {
 	formatResult,
 	formatStatus,
 	formatUnlink,
+	formatUpToDate,
+	formatWarnings,
 	hasPullChanges,
 	hasTaskChanges,
 	hasWrites
@@ -48,6 +51,7 @@ interface PushCommandOptions extends CommonOptions {
 	repo?: string;
 	includeDetails?: boolean;
 	closeOrphans?: boolean;
+	strict?: boolean;
 }
 
 interface PullCommandOptions extends CommonOptions {
@@ -116,6 +120,7 @@ export class GithubCommand extends Command {
 				'Leave task details out of issues pushed with them'
 			)
 			.option('--close-orphans', 'Close open issues whose task is gone')
+			.option('--strict', 'Exit 1 when the push printed a warning')
 			.addOption(projectOption())
 			.option('--json', 'Print JSON (needs --yes or --dry-run)')
 			.addHelpText(
@@ -245,7 +250,6 @@ Examples:
 	}
 
 	private async runPush(options: PushCommandOptions): Promise<void> {
-		const core = this.core();
 		const pushOptions: PushOptions = {
 			repo: options.repo,
 			tag: options.tag,
@@ -255,23 +259,49 @@ Examples:
 			closeOrphans: options.closeOrphans
 		};
 
+		const result = await this.pushOrPreview(options, pushOptions);
+		// Exit 0 by default: the issues did sync, and scripts may rely on that (#1217)
+		if (options.strict && result && result.warnings.length > 0) {
+			process.exitCode = 1;
+		}
+	}
+
+	/** The push's result; undefined when the user said no */
+	private async pushOrPreview(
+		options: PushCommandOptions,
+		pushOptions: PushOptions
+	): Promise<PushResult | undefined> {
+		const core = this.core();
 		if (options.dryRun) {
 			const result = await core.github.push({ ...pushOptions, dryRun: true });
 			this.print(options, result, [
 				formatPlan(result.plan),
 				formatResult(result)
 			]);
-			return;
+			this.warn(options, result.warnings);
+			return result;
 		}
 
+		// push runs this plan, so GitHub and the board are read once (#1218)
 		const plan = await core.github.planPush(pushOptions);
 		if (!hasWrites(plan)) {
-			const result = await core.github.push({ ...pushOptions, dryRun: true });
-			this.print(options, { ...result, dryRun: false }, [
-				formatPlan(plan),
-				'GitHub is already up to date.'
-			]);
-			return;
+			const result = await core.github.push(
+				{ ...pushOptions, dryRun: true },
+				plan
+			);
+			// As a real push reports it: --json with --yes had `project` before (#1218)
+			const project = plan.projectBoard && {
+				added: 0,
+				updated: 0,
+				synced: plan.project !== undefined
+			};
+			this.print(
+				options,
+				{ ...result, dryRun: false, ...(project && { project }) },
+				[formatPlan(plan), formatUpToDate(plan)]
+			);
+			this.warn(options, result.warnings);
+			return result;
 		}
 
 		if (!options.yes) {
@@ -281,18 +311,37 @@ Examples:
 				);
 			}
 			console.log(formatPlan(plan));
+			this.warn(options, plan.warnings ?? []);
 			const yes = await confirm(
 				`Write these changes to ${plan.repo}?`,
 				'Cancelled; nothing was written to GitHub'
 			);
-			if (!yes) return;
+			if (!yes) return undefined;
 		}
 
-		const result = await core.github.push({ ...pushOptions, dryRun: false });
+		const result = await core.github.push(
+			{ ...pushOptions, dryRun: false },
+			plan
+		);
 		this.print(options, result, [
 			...(options.yes ? [formatPlan(result.plan)] : []),
 			formatResult(result)
 		]);
+		// Asked first: the plan's warnings were printed above the question
+		this.warn(
+			options,
+			options.yes
+				? result.warnings
+				: result.warnings.filter((w) => !plan.warnings?.includes(w))
+		);
+		return result;
+	}
+
+	/** Warnings on stderr, so piped stdout stays the plan and counts (#1217) */
+	private warn(options: CommonOptions, warnings: string[]): void {
+		if (warnings.length > 0 && !options.json) {
+			console.error(formatWarnings(warnings));
+		}
 	}
 
 	private async runPull(options: PullCommandOptions): Promise<void> {

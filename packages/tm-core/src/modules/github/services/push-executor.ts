@@ -18,6 +18,7 @@ import { stripTerminalControls } from '../../../common/utils/terminal-text.js';
 import type {
 	GitHubLink,
 	PlanStep,
+	ProjectCounts,
 	PushPlan,
 	RemoteIssue,
 	RenderedIssue,
@@ -36,7 +37,7 @@ import {
 	planBlockedBy
 } from './blocked-by.js';
 import { statusFromIssue } from './issue-status.js';
-import { syncProjectBoard } from './project-board.js';
+import { type BoardPlan, syncProjectBoard } from './project-board.js';
 import { getLink } from './sync-planner.js';
 
 /** The slice of TasksDomain the executor needs */
@@ -57,8 +58,11 @@ export interface ExecutorDeps {
 	labelPrefix?: string;
 	/** Sync GitHub's "blocked by" relationships; off when the plan couldn't read them */
 	syncBlockedBy?: boolean;
-	/** `github.project` as configured; left out, no board is synced (#1191) */
-	project?: unknown;
+	/**
+	 * The board changes the plan read (#1191, #1218); null when a board is
+	 * configured but couldn't be read, left out when none is
+	 */
+	board?: BoardPlan | null;
 	delayMs?: number;
 	sleep?: (ms: number) => Promise<void>;
 	now?: () => Date;
@@ -72,7 +76,7 @@ export interface ExecutionCounts {
 	blockedByAdded: number;
 	blockedByRemoved: number;
 	/** Set when a project board is configured */
-	project?: { added: number; updated: number };
+	project?: ProjectCounts;
 	/** Things the push could not do, such as a missing milestone or issue dependencies */
 	warnings: string[];
 }
@@ -377,17 +381,18 @@ export async function executePush(
 	}
 
 	// Pass 4: the project board, now that every issue exists (#1191)
-	if (deps.project !== undefined) {
+	if (deps.board) {
 		const { warnings, ...board } = await syncProjectBoard(
 			client,
-			deps.project,
+			deps.board,
 			repo,
-			plan.steps,
-			tasks,
 			pace
 		);
-		counts.project = board;
+		counts.project = { ...board, synced: warnings.length === 0 };
 		counts.warnings.push(...warnings);
+	} else if (deps.board === null) {
+		// The plan's warning says why (#1217)
+		counts.project = { added: 0, updated: 0, synced: false };
 	}
 
 	for (const step of plan.steps.filter((s) => s.action === 'close')) {
