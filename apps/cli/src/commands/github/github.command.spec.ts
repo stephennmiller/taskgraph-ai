@@ -333,6 +333,32 @@ describe('GithubCommand', () => {
 	});
 
 	describe('push', () => {
+		it('help names the config settings that change push (#1212)', () => {
+			let help = '';
+			const push = new GithubCommand().commands.find(
+				(c) => c.name() === 'push'
+			);
+			push
+				?.configureOutput({
+					writeOut: (text) => {
+						help += text;
+					}
+				})
+				.outputHelp();
+			help = stripVTControlCharacters(help);
+
+			for (const key of [
+				'project',
+				'milestones',
+				'issueTypes',
+				'labelPrefix'
+			]) {
+				expect(help).toMatch(new RegExp(`^  ${key} `, 'm'));
+			}
+			expect(help).toContain('taskgraph-ai.com/capabilities/github-sync');
+			expect(help.split('\n').every((line) => line.length <= 80)).toBe(true);
+		});
+
 		it('asks before writing and leaves the tag to core', async () => {
 			await (command as any).runPush({});
 

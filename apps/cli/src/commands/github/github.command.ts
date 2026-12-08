@@ -121,6 +121,13 @@ export class GithubCommand extends Command {
 			.addHelpText(
 				'after',
 				`
+Settings under "github" in .taskgraph/config.json change what push does:
+  project      Keep a Projects board's Status and Priority in step
+  milestones   Put new issues in a milestone, per tag
+  issueTypes   Give new issues an issue type, per tag
+  labelPrefix  Start labels with another word than taskgraph
+See https://taskgraph-ai.com/capabilities/github-sync
+
 Examples:
   $ taskgraph github push --dry-run      # Preview the active tag
   $ taskgraph github push --all-tags -y  # Push every tag without asking
