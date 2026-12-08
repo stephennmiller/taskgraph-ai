@@ -32,11 +32,22 @@ export interface PlanInput {
 
 const keyOf = (tag: string, id: string) => `${tag}\u0000${id}`;
 
+/** GitHub owner and repository names ignore case */
+export const sameRepo = (a: string, b: string) =>
+	a.toLowerCase() === b.toLowerCase();
+
+/** The stored link to any repo, if it is one */
+export const storedLink = (task: Task) => {
+	const link = task.metadata?.github as GitHubLink | undefined;
+	return typeof link?.issueNumber === 'number' && typeof link.repo === 'string'
+		? link
+		: undefined;
+};
+
 /** The stored link, if it points at the repo being pushed to */
 export function getLink(task: Task, repo: string): GitHubLink | undefined {
-	const link = task.metadata?.github as GitHubLink | undefined;
-	if (!link || typeof link.issueNumber !== 'number') return undefined;
-	return link.repo === repo ? link : undefined;
+	const link = storedLink(task);
+	return link && sameRepo(link.repo, repo) ? link : undefined;
 }
 
 export function planSync(input: PlanInput): PushPlan {

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Task } from '../../../common/types/index.js';
 import type { GitHubLink, RemoteIssue, SyncTask } from '../types.js';
 import { hashIssue, markerFor, renderIssue } from './issue-renderer.js';
+import { otherLinkedRepos, relinkRenamed } from './repo-rename.js';
 import { getLink, planSync } from './sync-planner.js';
 
 const REPO = 'acme/app';
@@ -70,6 +71,61 @@ describe('getLink', () => {
 
 		expect(getLink(task, REPO)?.issueNumber).toBe(5);
 		expect(getLink(task, 'other/repo')).toBeUndefined();
+	});
+
+	// #1213: GitHub names ignore case
+	it('takes a link whose repo differs only in case', () => {
+		const { task } = syncedTask('1', 5);
+
+		expect(getLink(task, 'Acme/App')?.issueNumber).toBe(5);
+	});
+});
+
+/** A synced task whose link was saved under `repo` */
+function linkedTo(id: string, number: number, repo: string): SyncTask {
+	const synced = syncedTask(id, number);
+	const link = synced.task.metadata?.github as GitHubLink;
+	link.repo = repo;
+	link.url = `https://github.com/${repo}/issues/${number}`;
+	return synced;
+}
+
+// #1213
+describe('relinkRenamed', () => {
+	it('lists each other repo once, ignoring case and the current one', () => {
+		const tasks = [
+			linkedTo('1', 1, 'acme/old'),
+			linkedTo('2', 2, 'Acme/Old'),
+			linkedTo('3', 3, 'ACME/APP'),
+			{ tag: 'master', task: makeTask('4') }
+		];
+
+		expect(otherLinkedRepos(tasks, REPO)).toEqual(['Acme/Old']);
+	});
+
+	it("moves links under the repo's old name to it, and they plan as unchanged", () => {
+		const tasks = [linkedTo('1', 1, 'acme/old'), linkedTo('2', 2, 'other/x')];
+
+		const changed = relinkRenamed(tasks, REPO, new Set(['acme/old']));
+
+		expect(changed.map((t) => t.task.id)).toEqual(['1']);
+		expect(tasks[0].task.metadata?.github).toMatchObject({
+			repo: REPO,
+			url: `https://github.com/${REPO}/issues/1`
+		});
+		expect(plan(tasks).steps.map((s) => s.action)).toEqual(['skip', 'create']);
+	});
+
+	it('rewrites the URL whatever the case of its stored repo', () => {
+		const tasks = [linkedTo('1', 1, 'acme/old')];
+		(tasks[0].task.metadata?.github as GitHubLink).url =
+			'https://github.com/Acme/Old/issues/1';
+
+		relinkRenamed(tasks, REPO, new Set(['acme/old']));
+
+		expect((tasks[0].task.metadata?.github as GitHubLink).url).toBe(
+			`https://github.com/${REPO}/issues/1`
+		);
 	});
 });
 
