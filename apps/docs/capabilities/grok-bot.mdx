@@ -31,7 +31,7 @@ TASKGRAPH_TOOLS=get_tasks,next_task,get_task,set_task_status npx -y taskgraph-ai
 That list loads four tools. `get_tasks` is `taskgraph list`, `next_task` is `taskgraph next`, `get_task` is `taskgraph show`, and `set_task_status` is `taskgraph set-status`. Each tool call takes `projectRoot`, the absolute path of the project.
 
 <Warning>
-Keep the connector on this list. `core`, the default, adds `add_note`, which writes task text, and `parse_prd` and `expand_task`, which call the AI. `all` registers every tool and gives the MCP host full project control. See [MCP tools](/capabilities/mcp).
+Keep the connector on this list. `core`, the default, adds `add_note`, which writes task text, and `parse_prd` and `expand_task`, which call the AI. `all` registers every tool and gives the MCP host full project control. If the bot needs more than these four, prefer `core` or `standard`. See [MCP tools](/capabilities/mcp).
 </Warning>
 
 `next_task` with `claim: true` also starts the task: it sets it in progress and records who claimed it, and assigns an unassigned task to the login `gh` is signed in as. Leave `claim` off for a bot connector unless you want it to claim tasks.
@@ -113,7 +113,7 @@ The project's `.env` was one line, `TASKGRAPH_TOOLS=all`, for the checks below. 
 
 ### `next`, then `show`, then `set-status`
 
-The client was `apps/mcp/tests/smoke/mcp-stdio.smoke.mjs`. `--tools core` sets `TASKGRAPH_TOOLS=core` on the server process, which is the connector `env`. `TASKGRAPH_TOOLS` and `TASKGRAPH_PROJECT_ROOT` were unset in the shell first, so the only tier the server received was that `core`.
+The client was `apps/mcp/tests/smoke/mcp-stdio.smoke.mjs`. `--tools core` sets `TASKGRAPH_TOOLS=core` on the server process, which is the connector `env`. The sample then used `core`; it now names four tools, and the three calls below are among them. `TASKGRAPH_TOOLS` and `TASKGRAPH_PROJECT_ROOT` were unset in the shell first, so the only tier the server received was that `core`.
 
 ```bash
 unset TASKGRAPH_PROJECT_ROOT || true
