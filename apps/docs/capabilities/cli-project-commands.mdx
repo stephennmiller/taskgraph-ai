@@ -173,6 +173,26 @@ Commands can no longer save such a value: a write that would add an unknown stat
 
 The JSON has `ok`, `cliVersion` and `checks`, each with `name` (`node`, `claude`, `signed-in`, `project`, `data-files`, `tasks`, `merge-driver`, `plugin`, `mcp`), `status` (`pass`, `fail`, `skip`) and, when they apply, `detail`, `problem` and `required`. A failed `data-files` or `tasks` check has `findings`: each with `kind` (`unreadable-file`, `unknown-status`, `unknown-priority`, `bad-id`, `duplicate-id`, `dependency`, `unchecked`), `file`, `message`, `fixable` (whether `--fix` repairs it) and, when they apply, `line`, `tag`, `taskId` and `fix`. With `--fix`, the `tasks` check has `repaired` (each with `tag`, `taskId` and `message`) when it changed something, or `repairError` when it couldn't. The `merge-driver` check has `fixed` when `--fix` set the driver up, or `repairError` when it couldn't.
 
+## Rewrite tasks.json in the current layout
+
+```bash
+taskgraph format           # save every tag unchanged, in the current layout
+taskgraph format --check   # change nothing; exit 1 if format would
+```
+
+A version of TaskGraph that changes how `tasks.json` is laid out (key order, which metadata keys it keeps) rewrites a tag the first time a command saves it, so that commit holds the layout change and the real one together. Run `taskgraph format` after upgrading and commit the result on its own: it loads every tag and saves it as the next command would, without changing a task.
+
+```
+✓ Rewrote .taskgraph/tasks/tasks.json in the current layout
+```
+
+`--check` writes nothing. It prints the file and exits 1 when `format` would change it, so CI can keep the layout from drifting:
+
+```
+✗ .taskgraph/tasks/tasks.json isn't in the current layout
+  Run `taskgraph format` to rewrite it without changing a task
+```
+
 ## Install the latest version
 
 ```bash

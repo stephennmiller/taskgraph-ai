@@ -7,7 +7,9 @@ import { stripVTControlCharacters } from 'node:util';
 import type { PullPlan, PushPlan, PushResult } from '@tm/core';
 import { describe, expect, it } from 'vitest';
 import {
+	formatFlush,
 	formatPlan,
+	formatProgressSwitch,
 	formatPullPlan,
 	formatResult,
 	formatStatus,
@@ -24,7 +26,9 @@ describe('formatStatus', () => {
 			ghAvailable: true,
 			repo: 'acme/app',
 			linkedTasks: 2,
-			unlinkedTasks: 3
+			unlinkedTasks: 3,
+			progress: 'file',
+			queued: 0
 		});
 
 		expect(plain(text)).toBe(
@@ -41,7 +45,9 @@ describe('formatStatus', () => {
 			ghAvailable: false,
 			repo: null,
 			linkedTasks: 0,
-			unlinkedTasks: 1
+			unlinkedTasks: 1,
+			progress: 'file',
+			queued: 0
 		});
 
 		// No Repo row: without gh it was never looked for
@@ -54,12 +60,32 @@ describe('formatStatus', () => {
 		);
 	});
 
+	it('shows progress on GitHub and how to send what is queued', () => {
+		const text = formatStatus({
+			ghAvailable: true,
+			repo: 'acme/app',
+			linkedTasks: 1,
+			unlinkedTasks: 0,
+			progress: 'github',
+			queued: 2
+		});
+
+		expect(plain(text)).toContain(
+			[
+				'! Progress  on GitHub, 2 changes queued',
+				'  Run taskgraph github push --flush-only to send them'
+			].join('\n')
+		);
+	});
+
 	it('says how to name the repo when gh is signed in and finds none', () => {
 		const text = formatStatus({
 			ghAvailable: true,
 			repo: null,
 			linkedTasks: 0,
-			unlinkedTasks: 0
+			unlinkedTasks: 0,
+			progress: 'file',
+			queued: 0
 		});
 
 		expect(plain(text)).toBe(
@@ -77,7 +103,9 @@ describe('formatStatus', () => {
 			ghAvailable: true,
 			repo: 'acme/app\u001b[2J',
 			linkedTasks: 0,
-			unlinkedTasks: 0
+			unlinkedTasks: 0,
+			progress: 'file',
+			queued: 0
 		});
 
 		expect(text).not.toContain('\u001b[2J');
@@ -274,5 +302,112 @@ describe('project board (#1191)', () => {
 			expect(hasWrites(plan)).toBe(false);
 			expect(formatUpToDate(plan)).toBe('The issues are already up to date.');
 		});
+	});
+});
+
+describe('syncing against the last sync (#1227, #1228)', () => {
+	it('lists an unchanged issue held open until its pull request merges', () => {
+		const text = plain(
+			formatPlan({
+				repo: 'acme/app',
+				orphans: [],
+				steps: [
+					{
+						action: 'skip',
+						tag: 'master',
+						taskId: '2',
+						title: 'Ship',
+						issueNumber: 2,
+						pullRequest: 20,
+						reason: '#2 stays open until pull request #20 merges'
+					}
+				]
+			})
+		);
+
+		expect(text).toContain(
+			'skip   [master] 2 Ship -> #2 (#2 stays open until pull request #20 merges)'
+		);
+	});
+
+	it('marks a status taken from a moved board card', () => {
+		const text = plain(
+			formatPullPlan({
+				repo: 'acme/app',
+				steps: [
+					{
+						action: 'apply',
+						tag: 'master',
+						taskId: '2',
+						title: 'Ship',
+						issueNumber: 2,
+						from: 'pending',
+						to: 'in-progress',
+						card: 'In progress',
+						issueStatus: 'pending'
+					}
+				]
+			})
+		);
+
+		expect(text).toContain('pending -> in-progress (board)');
+	});
+});
+
+describe('formatProgressSwitch', () => {
+	it('says what to commit after turning progress on GitHub on', () => {
+		const text = formatProgressSwitch({
+			mode: 'github',
+			changed: ['.gitignore', '.taskgraph/tasks/tasks.json'],
+			pulled: 1
+		});
+
+		expect(plain(text)).toBe(
+			[
+				'✓ Task progress now lives on GitHub',
+				'  Pulled 1 change from GitHub',
+				"Commit this so everyone's clone does the same:",
+				'  git add .gitignore .taskgraph/tasks/tasks.json',
+				"  git commit -m 'chore: keep task progress on GitHub'"
+			].join('\n')
+		);
+	});
+
+	it('says a re-run had nothing to do, and what never reached GitHub', () => {
+		const text = formatProgressSwitch({ mode: 'file', changed: [], queued: 1 });
+
+		expect(plain(text)).toBe(
+			[
+				'✓ Task progress already lives in tasks.json',
+				'  1 change never reached GitHub; taskgraph github push sends them',
+				'Nothing to commit.'
+			].join('\n')
+		);
+	});
+
+	it('says why the pull was skipped', () => {
+		const text = formatProgressSwitch({
+			mode: 'github',
+			changed: [],
+			pullError: 'GitHub API error (503)'
+		});
+
+		expect(plain(text)).toContain(
+			"Didn't pull from GitHub (GitHub API error (503)); run taskgraph github pull later"
+		);
+	});
+});
+
+describe('formatFlush', () => {
+	it('counts what was sent and what waits for push', () => {
+		expect(plain(formatFlush({ sent: 2, queued: 1 }))).toBe(
+			[
+				'✓ Sent 2 queued changes to GitHub',
+				'Still queued: 1 change to tasks with no issue yet; taskgraph github push creates them'
+			].join('\n')
+		);
+		expect(plain(formatFlush({ sent: 0, queued: 0 }))).toBe(
+			'Nothing was queued.'
+		);
 	});
 });

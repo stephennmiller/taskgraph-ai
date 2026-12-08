@@ -13,6 +13,7 @@ import type {
 import { DEFAULT_CONFIG_VALUES as DEFAULTS } from '../../../common/interfaces/configuration.interface.js';
 import { getLogger } from '../../../common/logger/index.js';
 import { normalizeDefinitionOfDone } from '../../tasks/utils/acceptance-criteria.js';
+import type { ProgressMode } from '../../storage/adapters/file-storage/progress-cache.js';
 import { DEFAULT_ARCHIVE_AFTER_DAYS } from '../../tasks/utils/archive.js';
 import { ConfigLoader } from '../services/config-loader.service.js';
 import {
@@ -40,6 +41,7 @@ export class ConfigManager {
 	private config: PartialConfiguration = {};
 	private initialized = false;
 	private warnedResponseLanguage = false;
+	private warnedProgressMode = false;
 
 	// Services
 	private loader: ConfigLoader;
@@ -246,6 +248,26 @@ export class ConfigManager {
 	/** Issue type name per tag that `github push` sets on new issues (`github.issueTypes`) */
 	getGitHubIssueTypes(): Map<string, string> {
 		return this.getGitHubNamesByTag('issueTypes');
+	}
+
+	/**
+	 * Where task progress lives (`github.progress`, experimental, #1228):
+	 * 'file' keeps it in tasks.json; 'github' keeps it in the gitignored
+	 * .taskgraph/progress.json. 'file' when unset or not one of the two.
+	 */
+	getProgressMode(): ProgressMode {
+		const raw = (this.config as { github?: { progress?: unknown } }).github
+			?.progress;
+		if (raw === undefined || raw === 'file' || raw === 'github') {
+			return raw ?? 'file';
+		}
+		if (!this.warnedProgressMode) {
+			this.warnedProgressMode = true;
+			getLogger('ConfigManager').warn(
+				'github.progress must be "file" or "github"; keeping task progress in tasks.json.'
+			);
+		}
+		return 'file';
 	}
 
 	/** A `github` setting keyed by tag; entries whose name isn't a non-empty string are left out */

@@ -10,11 +10,6 @@ import type { TaskStatus } from '../../../common/types/index.js';
 import type { TasksDomain } from '../../tasks/tasks-domain.js';
 import { assigneeOf } from '../../tasks/utils/assignee.js';
 import type { GitHubClient } from '../adapters/github-client.interface.js';
-import {
-	ERROR_CODES,
-	errorWithHint
-} from '../../../common/errors/taskgraph-error.js';
-import { stripTerminalControls } from '../../../common/utils/terminal-text.js';
 import type {
 	GitHubLink,
 	PlanStep,
@@ -36,7 +31,8 @@ import {
 	linkedIssueNumbers,
 	planBlockedBy
 } from './blocked-by.js';
-import { statusFromIssue } from './issue-status.js';
+import { heldBy, reassignIssue, withAssigneeHint } from './issue-assignee.js';
+import { statusFromIssue, statusToPush } from './issue-status.js';
 import { type BoardPlan, syncProjectBoard } from './project-board.js';
 import { getLink } from './sync-planner.js';
 
@@ -130,13 +126,28 @@ export async function executePush(
 
 	const detailsFor = (task: SyncTask['task']) =>
 		deps.includeDetails ?? getLink(task, repo)?.includeDetails;
-	const render = ({ tag, task }: SyncTask) =>
-		renderIssue(task, {
-			tag,
-			labelPrefix: prefix,
-			includeDetails: detailsFor(task),
-			issueNumbers: numbers.get(tag)
-		});
+	const remoteOf = new Map(deps.remote.map((i) => [i.number, i]));
+	// The status written, and the base saved after (#1227, #1228)
+	const statusOf = ({ task }: SyncTask, step: PlanStep) => {
+		const link = getLink(task, repo);
+		return statusToPush(
+			task,
+			link,
+			link && remoteOf.get(link.issueNumber),
+			step.pullRequest,
+			prefix
+		);
+	};
+	const render = ({ tag, task }: SyncTask, step: PlanStep) =>
+		renderIssue(
+			{ ...task, status: statusOf({ tag, task }, step).status },
+			{
+				tag,
+				labelPrefix: prefix,
+				includeDetails: detailsFor(task),
+				issueNumbers: numbers.get(tag)
+			}
+		);
 
 	// The issue's labels as GitHub holds them; push owns only the taskgraph ones
 	const labelsOn = new Map(deps.remote.map((i) => [i.number, i.labels]));
@@ -168,10 +179,15 @@ export async function executePush(
 			...(assignee && { assignee }),
 			...(detailsFor(task) && { includeDetails: true })
 		};
-		// Read metadata under the lock: a claim made during the push stays
+		// Read metadata under the lock: a claim made during the push stays,
+		// and so does the board's base, which pass 4 moves (#1228)
 		const saved = await deps.tasks.modifyTask(
 			task.id,
-			(current) => ({ metadata: { ...current.metadata, github: link } }),
+			(current) => {
+				const board = getLink(current as SyncTask['task'], repo)?.board;
+				const github = board ? { ...link, board } : link;
+				return { metadata: { ...current.metadata, github } };
+			},
 			tag
 		);
 		task.metadata = saved.metadata;
@@ -181,43 +197,6 @@ export async function executePush(
 	const pace = async () => {
 		if (wrote && delayMs > 0) await sleep(delayMs);
 		wrote = true;
-	};
-
-	/**
-	 * Move the issue from the last synced assignee to the task's, leaving
-	 * anyone else assigned on GitHub alone. The add goes first: GitHub
-	 * ignores a login it can't assign without an error, and the old
-	 * assignee stays until the new one has taken
-	 * @returns The new base: the task's assignee if GitHub kept it
-	 */
-	const reassignIssue = async (
-		number: number,
-		base: string | undefined,
-		assignee: string | undefined,
-		{ taskId }: { taskId: string }
-	): Promise<string | undefined> => {
-		let issue: RemoteIssue | undefined;
-		if (assignee) {
-			await pace();
-			issue = await withAssigneeHint(
-				() => client.changeAssignees(number, 'add', [assignee]),
-				{ assignee, repo, taskId }
-			);
-			// With no base there is no one to keep; GitHub drops every assignee
-			// without push access, and the task keeps its own as on create
-			if (base && !heldBy(issue, assignee)) {
-				throw errorWithHint(
-					ERROR_CODES.API_ERROR,
-					`GitHub did not assign ${stripTerminalControls(assignee)} to issue #${number}`,
-					assigneeHint(assignee, repo, taskId)
-				);
-			}
-		}
-		if (base && base !== assignee) {
-			await pace();
-			issue = await client.changeAssignees(number, 'remove', [base]);
-		}
-		return issue ? heldBy(issue, assignee) : undefined;
 	};
 
 	const pending = plan.steps.filter(
@@ -246,7 +225,7 @@ export async function executePush(
 	const labels = new Set<string>([prefix]);
 	for (const step of pending) {
 		const target = find(step);
-		if (target) for (const l of render(target).labels) labels.add(l);
+		if (target) for (const l of render(target, step).labels) labels.add(l);
 	}
 	if (pending.length > 0) {
 		await client.ensureLabels([...labels].map((l) => labelSpec(l, prefix)));
@@ -275,7 +254,7 @@ export async function executePush(
 	for (const step of creates) {
 		const target = find(step);
 		if (!target) continue;
-		const rendered = render(target);
+		const rendered = render(target, step);
 		const assignee = assigneeOf(target.task);
 		const milestone = inMilestone(step) ? milestoneOf.get(step.tag) : undefined;
 		const type = typeOf.get(step.tag);
@@ -311,7 +290,8 @@ export async function executePush(
 		if (!target) continue;
 		const link = getLink(target.task, repo);
 		if (!link) continue;
-		const rendered = render(target);
+		const rendered = render(target, step);
+		const { base: status } = statusOf(target, step);
 		const hash = hashIssue(rendered);
 		const assignee = assigneeOf(target.task);
 		const reassign = assignee !== link.assignee;
@@ -339,18 +319,15 @@ export async function executePush(
 			}
 		}
 		if (reassign) {
-			base = await reassignIssue(link.issueNumber, link.assignee, assignee, {
+			base = await reassignIssue(client, pace, {
+				repo,
+				number: link.issueNumber,
+				base: link.assignee,
+				assignee,
 				taskId: step.taskId
 			});
 		}
-		await saveLink(
-			target,
-			link.issueNumber,
-			link.url,
-			hash,
-			target.task.status,
-			base
-		);
+		await saveLink(target, link.issueNumber, link.url, hash, status, base);
 		if (step.action === 'update') counts.updated++;
 	}
 
@@ -386,7 +363,20 @@ export async function executePush(
 			client,
 			deps.board,
 			repo,
-			pace
+			pace,
+			({ task, tag, record }) =>
+				deps.tasks
+					.modifyTask(
+						task.id,
+						(current) => {
+							const link = getLink(current as SyncTask['task'], repo);
+							if (!link) return {};
+							const github: GitHubLink = { ...link, board: record };
+							return { metadata: { ...current.metadata, github } };
+						},
+						tag
+					)
+					.then(() => undefined)
 		);
 		counts.project = { ...board, synced: warnings.length === 0 };
 		counts.warnings.push(...warnings);
@@ -472,48 +462,4 @@ async function resolveIssueTypes(
 			);
 	}
 	return types;
-}
-
-/**
- * The base after a write that sent `assignee`: it, if GitHub kept it.
- * Without push access GitHub drops assignees silently, and a base naming
- * someone else would have the next push remove them
- */
-function heldBy(
-	issue: RemoteIssue,
-	assignee: string | undefined
-): string | undefined {
-	return assignee && issue.assignees.includes(assignee) ? assignee : undefined;
-}
-
-/**
- * Run a GitHub write that sets `assignee`; GitHub refuses (422) a login that
- * can't be assigned in the repo, so say how to fix that
- */
-async function withAssigneeHint<T>(
-	write: () => Promise<T>,
-	{
-		assignee,
-		repo,
-		taskId
-	}: { assignee: string | undefined; repo: string; taskId: string }
-): Promise<T> {
-	try {
-		return await write();
-	} catch (error) {
-		if (
-			!assignee ||
-			!(error instanceof Error) ||
-			!/\(422\)/.test(error.message)
-		) {
-			throw error;
-		}
-		throw Object.assign(error, {
-			hint: assigneeHint(assignee, repo, taskId)
-		});
-	}
-}
-
-function assigneeHint(assignee: string, repo: string, taskId: string) {
-	return `Only collaborators on ${repo} can be assigned. Add ${stripTerminalControls(assignee)} as a collaborator, or change it with \`taskgraph update ${taskId} --assignee <login>\``;
 }

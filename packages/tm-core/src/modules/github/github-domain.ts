@@ -16,8 +16,9 @@ import type { Task } from '../../common/types/index.js';
 import { untrustLoop } from '../loop/loop-trust.js';
 import type { TasksDomain } from '../tasks/tasks-domain.js';
 import { nextTaskId } from '../tasks/utils/archive.js';
-import { parseTaskIds } from '../tasks/validation/task-id.js';
+import type { ProgressMode } from '../storage/adapters/file-storage/progress-cache.js';
 import type { GitHubClient } from './adapters/github-client.interface.js';
+import { GitHubProgress } from './github-progress.js';
 import { GhCliClient } from './adapters/gh-cli-client.js';
 import {
 	blockedByWarning,
@@ -26,11 +27,23 @@ import {
 } from './services/blocked-by.js';
 import { DEFAULT_LABEL_PREFIX } from './services/issue-renderer.js';
 import { importedDetails, planImport } from './services/import-planner.js';
-import { type BoardPlan, planProjectBoard } from './services/project-board.js';
+import {
+	type BoardPlan,
+	planProjectBoard,
+	readCards
+} from './services/project-board.js';
 import { executePush } from './services/push-executor.js';
 import { planPull } from './services/pull-planner.js';
+import { recordAssignee, recordPull } from './services/pull-recorder.js';
 import { followRenames, saveRenamed } from './services/repo-rename.js';
-import { assertStillNew, getLink, planSync } from './services/sync-planner.js';
+import { branchWarning, closingPullRequests } from './services/push-checks.js';
+import {
+	assertStillNew,
+	closableIssues,
+	getLink,
+	planSync,
+	wantedTaskIds
+} from './services/sync-planner.js';
 import type {
 	GitHubLink,
 	GitHubStatus,
@@ -40,7 +53,6 @@ import type {
 	PullOptions,
 	PullPlan,
 	PullResult,
-	PullStep,
 	PushOptions,
 	PushPlan,
 	PushResult,
@@ -49,7 +61,10 @@ import type {
 } from './types.js';
 
 /** The options push and pull share for choosing repo, tags and tasks */
-type ScopeOptions = Pick<PushOptions, 'repo' | 'tag' | 'allTags' | 'taskIds'>;
+type ScopeOptions = Pick<
+	PushOptions,
+	'repo' | 'tag' | 'allTags' | 'taskIds' | 'dryRun'
+>;
 
 export interface GitHubDomainOptions {
 	/** Build a client for `owner/name`; defaults to the `gh` CLI client */
@@ -64,6 +79,8 @@ export interface GitHubDomainOptions {
 	getLabelPrefix?: () => string;
 	/** `github.project` from config.json: the board push keeps in step (#1191) */
 	getProject?: () => unknown;
+	/** `github.progress`: 'github' writes status changes through (#1228) */
+	getProgressMode?: () => ProgressMode;
 	sleep?: (ms: number) => Promise<void>;
 	now?: () => Date;
 }
@@ -75,11 +92,15 @@ export class GitHubDomain {
 	private login?: Promise<string | null>;
 	/** What planPush read, so push runs that plan without reading GitHub again */
 	private readonly prepared = new WeakMap<PushPlan, Prepared>();
+	/** Status changes written straight to GitHub, and the outbox */
+	readonly progress: GitHubProgress;
 
 	constructor(
 		private readonly projectRoot: string,
 		private readonly options: GitHubDomainOptions = {}
-	) {}
+	) {
+		this.progress = new GitHubProgress(this, projectRoot, options);
+	}
 
 	/** Wired by TmCore after the tasks domain is initialized */
 	setTasksDomain(tasks: TasksDomain): void {
@@ -99,7 +120,8 @@ export class GitHubDomain {
 			ghAvailable,
 			repo,
 			linkedTasks,
-			unlinkedTasks: tasks.length - linkedTasks
+			unlinkedTasks: tasks.length - linkedTasks,
+			...(await this.progress.summary())
 		};
 	}
 
@@ -112,7 +134,7 @@ export class GitHubDomain {
 		return this.login;
 	}
 
-	/** currentLogin, throwing a MISSING_CONFIGURATION error with a fix when there is none */
+	/** currentLogin, or a MISSING_CONFIGURATION error with a fix */
 	async requireLogin(): Promise<string> {
 		const login = await this.currentLogin();
 		if (login) return login;
@@ -125,6 +147,8 @@ export class GitHubDomain {
 
 	/** Work out what a push would do, without writing anything */
 	async planPush(options: PushOptions = {}): Promise<PushPlan> {
+		// Queued status changes go first, even with nothing else to push (#1228)
+		if (!options.dryRun) await this.progress.flush(this.resolveTag(options));
 		const prepared = await this.prepare(options);
 		this.prepared.set(prepared.plan, prepared);
 		return prepared.plan;
@@ -138,6 +162,8 @@ export class GitHubDomain {
 		options: PushOptions = {},
 		planned?: PushPlan
 	): Promise<PushResult> {
+		if (!options.dryRun && !planned)
+			await this.progress.flush(this.resolveTag(options));
 		const { plan, client, tasks, remote, labelPrefix, board, renamed } =
 			(planned && this.prepared.get(planned)) ?? (await this.prepare(options));
 		const counts = { created: 0, updated: 0, skipped: 0, closed: 0 };
@@ -188,6 +214,7 @@ export class GitHubDomain {
 			sleep: this.options.sleep,
 			now: this.options.now
 		});
+		await this.progress.settlePushed(plan, tasks);
 		return {
 			dryRun: false,
 			plan,
@@ -225,19 +252,32 @@ export class GitHubDomain {
 			if (step.assignTo !== undefined && target) {
 				counts.assigned++;
 				if (!options.dryRun) {
-					await this.recordAssignee(plan.repo, step.assignTo, target);
+					await recordAssignee(
+						this.requireTasks(),
+						plan.repo,
+						step.assignTo,
+						target
+					);
 				}
 			}
 			if (step.action === 'conflict') counts.conflicts++;
 			else if (step.action === 'skip') counts.skipped++;
 			else {
 				if (!options.dryRun && target) {
-					await this.recordPull(plan.repo, step, target);
+					const now = this.options.now?.() ?? new Date();
+					await recordPull(
+						this.requireTasks(),
+						plan.repo,
+						step,
+						target,
+						now.toISOString()
+					);
 				}
 				if (step.action === 'apply') counts.applied++;
 				else counts.synced++;
 			}
 		}
+		if (!options.dryRun) await this.progress.settlePulled(plan, tasks);
 		return { dryRun: Boolean(options.dryRun), plan, ...counts };
 	}
 
@@ -384,21 +424,18 @@ export class GitHubDomain {
 		const repo = await this.resolveRepo(options.repo);
 		const client = this.client(repo);
 		const tag = this.resolveTag(options);
-		const tasks = await this.loadTasks(tag);
+		let tasks = await this.loadTasks(tag);
 		const renamed = await this.followRenames(repo, tasks);
 		const labelPrefix = this.options.getLabelPrefix?.() ?? DEFAULT_LABEL_PREFIX;
 		const remote = await client.listIssues(labelPrefix);
-		const wanted = this.resolveTaskIds(options.taskIds);
-		if (wanted) {
-			const known = new Set(tasks.map((t) => String(t.task.id)));
-			const missing = wanted.filter((id) => !known.has(id));
-			if (missing.length > 0) {
-				throw new TaskGraphError(
-					`Task ${missing.join(', ')} not found`,
-					ERROR_CODES.TASK_NOT_FOUND
-				);
-			}
-		}
+		const wanted = wantedTaskIds(options.taskIds, tasks);
+		tasks = await this.progress.relink(
+			repo,
+			tag,
+			tasks,
+			remote,
+			options.dryRun
+		);
 		return { repo, client, tag, tasks, remote, wanted, labelPrefix, renamed };
 	}
 
@@ -419,9 +456,8 @@ export class GitHubDomain {
 		const { repo, client, tag, tasks, remote, wanted, labelPrefix, renamed } =
 			await this.scope(options);
 		// A token that cannot read its own user (Actions' GITHUB_TOKEN) only
-		// turns off link recovery; any other failure, a rate limit (also 403)
-		// included, stops the push, which
-		// without recovery could duplicate issues
+		// turns off link recovery; any other failure (rate limits too) stops
+		// the push, which without recovery could duplicate issues
 		const viewer = await client.getViewer().catch((error: unknown) => {
 			if (
 				error instanceof Error &&
@@ -432,7 +468,13 @@ export class GitHubDomain {
 			}
 			throw error;
 		});
+		const [{ closing, warnings }, branch] = await Promise.all([
+			closingPullRequests(client, closableIssues(tasks, repo, remote)),
+			branchWarning(this.projectRoot, client)
+		]);
+		if (branch) warnings.unshift(branch);
 		const full = planSync({
+			closing,
 			repo,
 			tasks,
 			remote,
@@ -444,22 +486,21 @@ export class GitHubDomain {
 		});
 		// Plan against every task so unselected ones are not mistaken for
 		// orphans, then keep only the selected steps
-		const plan = wanted
-			? {
-					...full,
-					steps: full.steps.filter(
-						(s) => s.action === 'close' || wanted.includes(s.taskId)
-					)
-				}
-			: full;
-		// Issue dependencies are an extra: if GitHub can't give them, say so once and push the rest
+		const plan = {
+			...full,
+			steps: full.steps.filter(
+				(s) => !wanted || s.action === 'close' || wanted.includes(s.taskId)
+			),
+			...(warnings.length > 0 && { warnings })
+		};
+		// Dependencies are extra: if GitHub can't give them, warn once
 		try {
 			const relations = await client.getBlockedBy(
 				linkedIssueNumbers(tasks, repo)
 			);
 			plan.blockedBy = planBlockedBy(repo, plan.steps, tasks, relations);
 		} catch (error) {
-			plan.warnings = [blockedByWarning(error)];
+			plan.warnings = [...warnings, blockedByWarning(error)];
 		}
 		// The board is read here, so a dry run shows its changes too (#1218)
 		const project = this.options.getProject?.();
@@ -497,67 +538,22 @@ export class GitHubDomain {
 			return link && !labeled.has(link.issueNumber);
 		});
 		if (missing) remote = await client.listIssues(undefined, 'all');
+		const project = this.options.getProject?.();
+		const { cards, warnings } =
+			project === undefined
+				? { cards: undefined, warnings: [] }
+				: await readCards(client, project, repo, selected, tasks);
+		const plan = await this.progress.guardPull(
+			planPull({ repo, tasks: selected, remote, labelPrefix, cards })
+		);
 		return {
-			plan: planPull({ repo, tasks: selected, remote, labelPrefix }),
+			plan: warnings.length > 0 ? { ...plan, warnings } : plan,
 			tasks: selected,
 			renamed
 		};
 	}
 
-	/** Set the task's status if the issue won, and move the link's base to it */
-	private async recordPull(
-		repo: string,
-		step: PullStep,
-		{ task }: SyncTask
-	): Promise<void> {
-		const { to } = step;
-		if (!getLink(task, repo) || !to) return;
-		const tasksDomain = this.requireTasks();
-		if (step.action === 'apply') {
-			// The issue's state wins a pull, criteria or not
-			await tasksDomain.updateStatus(step.taskId, to, step.tag, {
-				force: true
-			});
-		}
-		const syncedAt = (this.options.now?.() ?? new Date()).toISOString();
-		// Merge into the link as stored now, so a push that finished meanwhile keeps its fields
-		await tasksDomain.modifyTask(
-			task.id,
-			(current) => {
-				const latest = getLink(current as Task, repo);
-				if (!latest) return {};
-				const github: GitHubLink = {
-					...latest,
-					lastPushedStatus: to,
-					syncedAt
-				};
-				return { metadata: { ...current.metadata, github } };
-			},
-			step.tag
-		);
-	}
-
-	/** Give the task the issue's assignee, and move the link's base to it */
-	private async recordAssignee(
-		repo: string,
-		login: string | null,
-		{ tag, task }: SyncTask
-	): Promise<void> {
-		const assignee = login ?? undefined;
-		await this.requireTasks().modifyTask(
-			task.id,
-			(current) => {
-				const latest = getLink(current as Task, repo);
-				// Assigned again since the pull read it: that change wins
-				if (!latest || current.assignee !== task.assignee) return {};
-				const github: GitHubLink = { ...latest, assignee };
-				return { assignee, metadata: { ...current.metadata, github } };
-			},
-			tag
-		);
-	}
-
-	private async resolveRepo(repo?: string): Promise<string> {
+	async resolveRepo(repo?: string): Promise<string> {
 		const resolved = repo ?? (await this.detectRepo());
 		if (!resolved) {
 			throw errorWithHint(
@@ -569,7 +565,7 @@ export class GitHubDomain {
 		return resolved;
 	}
 
-	private client(repo: string): GitHubClient {
+	client(repo: string): GitHubClient {
 		return this.options.clientFactory
 			? this.options.clientFactory(repo)
 			: new GhCliClient(repo, { cwd: this.projectRoot });
@@ -587,20 +583,12 @@ export class GitHubDomain {
 		return options.tag ?? this.options.getActiveTag?.();
 	}
 
-	private resolveTaskIds(
-		taskIds: PushOptions['taskIds']
-	): string[] | undefined {
-		if (taskIds === undefined) return undefined;
-		if (Array.isArray(taskIds)) return taskIds.map(String);
-		return parseTaskIds(taskIds);
-	}
-
 	private async detectRepo(): Promise<string | null> {
 		const info = await getGitHubRepoInfo(this.projectRoot);
 		return info ? `${info.owner.login}/${info.name}` : null;
 	}
 
-	private requireTasks(): TasksDomain {
+	requireTasks(): TasksDomain {
 		if (!this.tasksDomain) {
 			throw new TaskGraphError(
 				'GitHubDomain is not wired to the tasks domain',
@@ -610,7 +598,7 @@ export class GitHubDomain {
 		return this.tasksDomain;
 	}
 
-	private async loadTasks(tag?: string): Promise<SyncTask[]> {
+	async loadTasks(tag?: string): Promise<SyncTask[]> {
 		const tasksDomain = this.requireTasks();
 		const tags = tag
 			? [tag]

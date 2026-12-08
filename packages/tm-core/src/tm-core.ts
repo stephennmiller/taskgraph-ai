@@ -160,7 +160,10 @@ export class TmCore {
 			// Initialize domain facades
 			this._tasks = new TasksDomain(this._configManager);
 			this._config = new ConfigDomain(this._configManager);
-			this._loop = new LoopDomain(this._configManager, this._tasks);
+			// A loop's status changes reach GitHub when it ends (#1228)
+			this._loop = new LoopDomain(this._configManager, this._tasks, (tag) =>
+				this._github.progress.flush(tag)
+			);
 
 			// Initialize domains that need async setup
 			await this._tasks.initialize();
@@ -180,7 +183,8 @@ export class TmCore {
 						this._configManager.getConfig() as {
 							github?: { project?: unknown };
 						}
-					).github?.project
+					).github?.project,
+				getProgressMode: () => this._configManager.getProgressMode()
 			});
 			this._github.setTasksDomain(this._tasks);
 

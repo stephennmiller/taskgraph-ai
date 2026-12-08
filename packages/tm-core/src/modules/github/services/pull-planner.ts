@@ -15,6 +15,7 @@ import type {
 } from '../types.js';
 import { assigneeOf } from '../../tasks/utils/assignee.js';
 import { sameStatus, statusFromIssue } from './issue-status.js';
+import { type Card, sameName } from './project-board.js';
 import { getLink } from './sync-planner.js';
 
 export interface PullPlanInput {
@@ -24,6 +25,8 @@ export interface PullPlanInput {
 	remote: RemoteIssue[];
 	/** `github.labelPrefix`; defaults to `taskgraph` */
 	labelPrefix?: string;
+	/** Each linked issue's card on the `github.project` board (#1228) */
+	cards?: ReadonlyMap<number, Card>;
 }
 
 export function planPull(input: PullPlanInput): PullPlan {
@@ -53,15 +56,29 @@ export function planPull(input: PullPlanInput): PullPlan {
 		const from = task.status;
 		// An imported issue says only open (pending) or closed. Push never
 		// writes to it, so a local change can't conflict with it
-		const to =
+		const issueTo =
 			link.imported && issue.state === 'open'
 				? 'pending'
 				: statusFromIssue(issue, link.lastPushedStatus, input.labelPrefix);
+		// A card moved since the last sync sets `to` when the issue didn't
+		// change; the issue's change wins (#1228)
+		const card = link.imported ? undefined : input.cards?.get(link.issueNumber);
+		const moved =
+			card?.status !== undefined &&
+			card.base !== undefined &&
+			!sameName(card.name, card.base);
+		const fromCard =
+			moved && sameStatus(issueTo, link.lastPushedStatus)
+				? card.status
+				: undefined;
+		const to = fromCard ?? issueTo;
 		const step = {
 			...base,
 			issueNumber: link.issueNumber,
 			from,
 			to,
+			...(moved && { card: card.name }),
+			...(fromCard && { issueStatus: issueTo }),
 			...assignee
 		};
 		const localChanged =

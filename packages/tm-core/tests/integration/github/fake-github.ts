@@ -31,7 +31,11 @@ export class FakeGitHub implements GitHubClient {
 	>();
 	boardWrites = 0;
 	async getRepo() {
-		return { fullName: REPO, url: `https://github.com/${REPO}` };
+		return {
+			fullName: REPO,
+			url: `https://github.com/${REPO}`,
+			defaultBranch: 'main'
+		};
 	}
 	async getViewer() {
 		return 'octocat';
@@ -42,12 +46,19 @@ export class FakeGitHub implements GitHubClient {
 			.filter((i) => state === 'all' || i.state === 'open')
 			.map((i) => ({ ...i }));
 	}
+	async getIssue(number: number) {
+		const issue = this.issues.find((i) => i.number === number);
+		if (!issue) throw new Error(`GitHub API error (404): no issue ${number}`);
+		return { ...issue };
+	}
 	async createIssue(input: CreateIssueInput) {
 		const number = this.issues.length + 1;
 		const issue: RemoteIssue = {
 			number,
 			url: `https://github.com/${REPO}/issues/${number}`,
 			state: 'open',
+			// The pusher has access to the repo
+			authorAssociation: 'OWNER',
 			...input,
 			// GitHub matches logins case-insensitively; the client lowercases them
 			assignees: (input.assignees ?? []).map((a) => a.toLowerCase())
@@ -96,6 +107,11 @@ export class FakeGitHub implements GitHubClient {
 				}
 			])
 		);
+	}
+	/** Open pull requests that close each issue, by issue number (#1227) */
+	closing = new Map<number, number[]>();
+	async getClosingPullRequests(numbers: number[]) {
+		return new Map([...this.closing].filter(([n]) => numbers.includes(n)));
 	}
 	async changeBlockedBy(
 		change: 'add' | 'remove',
@@ -156,4 +172,23 @@ export const makeTask = (id: string, overrides: Partial<Task> = {}): Task => ({
 	testStrategy: '',
 	subtasks: [],
 	...overrides
+});
+
+const option = (name: string) => ({ id: `O_${name}`, name });
+
+/** A board with the default Status options (Deferred and Cancelled left out) */
+export const board = (): ProjectBoard => ({
+	id: 'PVT_1',
+	fields: {
+		status: {
+			id: 'F_status',
+			options: ['Ready', 'Blocked', 'In progress', 'In review', 'Done'].map(
+				option
+			)
+		},
+		priority: {
+			id: 'F_priority',
+			options: ['High', 'Medium', 'Low'].map(option)
+		}
+	}
 });

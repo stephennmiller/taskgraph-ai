@@ -252,7 +252,18 @@ Invariants:
 - A write is all or nothing: temp file, then rename.
 - The first two refuse a write adding an unknown status or priority
   or a bad ID (`assertNoNewTaskProblems`, #1119).
-- Lock order is always tasks.json, then archive.json.
+- Lock order is always tasks.json, then archive.json, and tasks.json,
+  then progress.json.
+
+With `github.progress: "github"` (experimental, #1228) `mutateTasks` runs
+the change on tasks.json with `.taskgraph/progress.json` laid over it
+(`progress-cache.ts`): changed status, updatedAt, assignee, claim keys and
+`metadata.github` go to progress.json as `pending: true` entries, and
+tasks.json gets only the plan, keeping its frozen status (`pending` for a
+new task). A change to progress only leaves tasks.json unwritten. Reads
+(`loadTasks`) lay the cache over the file the same way. Only a changed
+status or assignee (or a new item) marks an entry pending; a new link
+base or claim alone keeps the entry's flag as it was.
 
 A 4-process stress run (20 mixed writes each) lost no update.
 
@@ -268,7 +279,10 @@ A 4-process stress run (20 mixed writes each) lost no update.
 IDs are saved as strings. Each written task and subtask has its keys in a
 fixed order ending with `id`, and a tag's metadata holds no
 `lastModified`/`taskCount`/`completedCount` (dropped on write), so plain
-`git merge` (GitHub) merges edits and appends cleanly (#1209). The git merge driver
+`git merge` (GitHub) merges edits and appends cleanly (#1209).
+`taskgraph format` (`formatTasksFile`) saves every tag unchanged through
+`mutateTags`, so a project can commit a layout change on its own; `--check`
+writes nothing and exits 1 when that save would change the file (#1225). The git merge driver
 (`git/merge-driver/merge-tasks-json.ts`) is a pure three-way merge that
 matches tasks by ID; an ID both sides added is renumbered on the incoming
 side with its references.
@@ -298,6 +312,18 @@ With `github.project` set, a fourth pass adds each issue to that Projects
 board and sets its Status and Priority where they differ (#1191); a
 problem there is also a warning.
 Links are recovered by a `(tag, id)` marker in the issue body.
+
+With `github.progress: "github"` (`github/github-progress.ts`), set-status
+and `next --claim` write each pending task's issue label and state,
+assignee and board card at once (`progress-writer.ts`), move the link's
+bases and clear `pending` (`ProgressStore.settle`, only while the entry
+still holds what was sent). A failure, or a loop session, leaves the entry
+pending; the loop's end and `github push` (before it plans) send it.
+Subtasks stay in the cache. Pull turns an `apply` on a pending entry into a
+conflict and never writes it. A claim reads the issue before and after
+writing: someone else assigned first, or a login sorting before this one
+assigned at the same moment, makes this clone take GitHub's status and
+assignee and claim the next task (three tries).
 
 Invariant: `lastPushedStatus` is the status GitHub holds for the issue.
 Pass 1 records the status of the issue it created or recovered, and pass 2

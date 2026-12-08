@@ -8,129 +8,18 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { Task } from '../../../src/common/types/index.js';
-import type {
-	CreateIssueInput,
-	GitHubClient,
-	UpdateIssueInput
-} from '../../../src/modules/github/adapters/github-client.interface.js';
 import { GitHubDomain } from '../../../src/modules/github/github-domain.js';
-import type {
-	RemoteIssue,
-	RepoInfo
-} from '../../../src/modules/github/types.js';
 import { FileStorage } from '../../../src/modules/storage/adapters/file-storage/file-storage.js';
 import { type TmCore, createTmCore } from '../../../src/tm-core.js';
+import type { RemoteIssue } from '../../../src/modules/github/types.js';
 import { seedTasks } from '../seed-tasks.js';
-
-const REPO = 'acme/app';
-const VIEWER = 'octocat';
-
-class InMemoryGitHub implements GitHubClient {
-	issues: RemoteIssue[] = [];
-	writes = 0;
-	/** Throw on the Nth createIssue call (1-based) */
-	failCreateOn?: number;
-	/** Throw on every updateIssue call, as a rate limit would */
-	failUpdates = false;
-	/** Runs while an issue is being created, as another session would */
-	duringCreate?: () => Promise<unknown>;
-	milestones = [{ number: 4, title: 'Tidemark v1' }];
-	milestoneLists = 0;
-	issueTypes: string[] | Error = ['Task', 'Bug', 'Feature'];
-	issueTypeLists = 0;
-	private creates = 0;
-
-	async getRepo(): Promise<RepoInfo> {
-		return { fullName: REPO, url: `https://github.com/${REPO}` };
-	}
-	async getViewer(): Promise<string> {
-		return VIEWER;
-	}
-	async listIssues(label: string): Promise<RemoteIssue[]> {
-		return this.issues
-			.filter((i) => i.labels.includes(label))
-			.map((i) => ({ ...i }));
-	}
-	async createIssue(input: CreateIssueInput): Promise<RemoteIssue> {
-		this.creates++;
-		if (this.creates === this.failCreateOn) throw new Error('network down');
-		await this.duringCreate?.();
-		this.writes++;
-		const number = this.issues.length + 1;
-		const issue: RemoteIssue = {
-			number,
-			url: `https://github.com/${REPO}/issues/${number}`,
-			state: 'open',
-			author: VIEWER,
-			assignees: [],
-			...input
-		};
-		this.issues.push(issue);
-		return { ...issue };
-	}
-	async updateIssue(
-		number: number,
-		input: UpdateIssueInput
-	): Promise<RemoteIssue> {
-		if (this.failUpdates) throw new Error('secondary rate limit');
-		this.writes++;
-		const issue = this.issues.find((i) => i.number === number);
-		if (!issue) throw new Error(`no issue ${number}`);
-		Object.assign(issue, input);
-		return { ...issue };
-	}
-	async changeAssignees(): Promise<RemoteIssue> {
-		throw new Error('these tests assign nobody');
-	}
-	async listMilestones() {
-		this.milestoneLists++;
-		return this.milestones;
-	}
-	async listIssueTypes() {
-		this.issueTypeLists++;
-		if (this.issueTypes instanceof Error) throw this.issueTypes;
-		return this.issueTypes;
-	}
-	async ensureLabels(): Promise<void> {
-		this.writes++;
-	}
-	// Issue dependencies are covered in blocked-by.test.ts
-	async getBlockedBy() {
-		return new Map();
-	}
-	async changeBlockedBy(): Promise<void> {}
-	// Project boards are covered in project-board.test.ts
-	async getProject(): Promise<null> {
-		return null;
-	}
-	async getProjectItems() {
-		return new Map();
-	}
-	async addToProject(): Promise<string> {
-		throw new Error('no project board here');
-	}
-	async setProjectField(): Promise<void> {}
-}
+import { makeTask } from './fake-github.js';
+import { InMemoryGitHub, REPO } from './in-memory-github.js';
 
 const milestoneOf = (issue: RemoteIssue) =>
 	(issue as RemoteIssue & { milestone?: number }).milestone;
 const typeOf = (issue: RemoteIssue) =>
 	(issue as RemoteIssue & { type?: string }).type;
-
-function makeTask(id: string, overrides: Partial<Task> = {}): Task {
-	return {
-		id,
-		title: `Task ${id}`,
-		description: `Description ${id}`,
-		status: 'pending',
-		priority: 'medium',
-		dependencies: [],
-		details: '',
-		testStrategy: '',
-		subtasks: [],
-		...overrides
-	};
-}
 
 describe('GitHub push - integration', () => {
 	let projectDir: string;

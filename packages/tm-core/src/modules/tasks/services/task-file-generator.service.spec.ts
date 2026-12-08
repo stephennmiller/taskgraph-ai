@@ -26,6 +26,7 @@ function createMockStorage(tasks: Task[] = []): IStorage {
 		restoreArchivedTask: vi.fn(),
 		modifyTask: vi.fn(),
 		mutateTags: vi.fn(),
+		switchProgress: vi.fn(),
 		deleteTask: vi.fn(),
 		exists: vi.fn().mockResolvedValue(true),
 		loadMetadata: vi.fn(),

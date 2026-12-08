@@ -45,6 +45,7 @@ import { ListTasksCommand } from './commands/list.command.js';
 import { GoCommand } from './commands/go.command.js';
 import { GithubCommand } from './commands/github/github.command.js';
 import { LoopCommand } from './commands/loop.command.js';
+import { FormatCommand } from './commands/format.command.js';
 import { MergeDriverCommand } from './commands/merge-driver.command.js';
 import { MoveCommand } from './commands/move.command.js';
 import { NextCommand } from './commands/next.command.js';
@@ -228,6 +229,12 @@ export class CommandRegistry {
 			name: 'fix-dependencies',
 			description: 'Fix invalid dependencies, or --check',
 			commandClass: FixDependenciesCommand as any,
+			category: 'task'
+		},
+		{
+			name: 'format',
+			description: 'Rewrite tasks.json in the current layout',
+			commandClass: FormatCommand as any,
 			category: 'task'
 		},
 		// Hidden aliases kept so scripts keep working (#882)

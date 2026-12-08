@@ -7,6 +7,7 @@ import {
 	TaskGraphError
 } from '../../../common/errors/taskgraph-error.js';
 import type { Task } from '../../../common/types/index.js';
+import { parseTaskIds } from '../../tasks/validation/task-id.js';
 import type {
 	GitHubLink,
 	OrphanIssue,
@@ -17,7 +18,7 @@ import type {
 } from '../types.js';
 import { assigneeOf } from '../../tasks/utils/assignee.js';
 import { hashIssue, parseMarker, renderIssue } from './issue-renderer.js';
-import { statusFromIssue } from './issue-status.js';
+import { sameStatus, statusFromIssue, statusToPush } from './issue-status.js';
 
 export interface PlanInput {
 	repo: string;
@@ -32,6 +33,8 @@ export interface PlanInput {
 	viewer?: string;
 	/** `github.labelPrefix`; defaults to `taskgraph` */
 	labelPrefix?: string;
+	/** An open pull request that closes the issue, by issue number (#1227) */
+	closing?: ReadonlyMap<number, number>;
 }
 
 const keyOf = (tag: string, id: string) => `${tag}\u0000${id}`;
@@ -54,8 +57,34 @@ export function getLink(task: Task, repo: string): GitHubLink | undefined {
 	return link && sameRepo(link.repo, repo) ? link : undefined;
 }
 
+/**
+ * Issues push would close as done now, so it asks GitHub which open pull
+ * request closes them (#1227): the task became done since the last sync,
+ * and its issue is open
+ */
+export function closableIssues(
+	tasks: SyncTask[],
+	repo: string,
+	remote: RemoteIssue[]
+): number[] {
+	const open = new Set(
+		remote.filter((i) => i.state === 'open').map((i) => i.number)
+	);
+	return tasks.flatMap(({ task }) => {
+		const link = getLink(task, repo);
+		return link &&
+			!link.imported &&
+			task.status === 'done' &&
+			!sameStatus('done', link.lastPushedStatus) &&
+			open.has(link.issueNumber)
+			? [link.issueNumber]
+			: [];
+	});
+}
+
 export function planSync(input: PlanInput): PushPlan {
 	const { repo, tasks, remote } = input;
+	const byNumber = new Map(remote.map((issue) => [issue.number, issue]));
 
 	const byMarker = new Map<string, RemoteIssue>();
 	for (const issue of remote) {
@@ -112,18 +141,41 @@ export function planSync(input: PlanInput): PushPlan {
 					reason: 'imported issue, push leaves it alone'
 				};
 			}
-			const rendered = renderIssue(task, {
-				tag,
-				labelPrefix: input.labelPrefix,
-				includeDetails: input.includeDetails ?? link.includeDetails,
-				issueNumbers: numbers.get(tag)
-			});
-			if (hashIssue(rendered) !== link.bodyHash) {
+			const pullRequest = input.closing?.get(number);
+			const { status } = statusToPush(
+				task,
+				link,
+				byNumber.get(number),
+				pullRequest,
+				input.labelPrefix
+			);
+			const held: Partial<PlanStep> =
+				pullRequest === undefined
+					? {}
+					: {
+							pullRequest,
+							reason: `#${number} stays open until pull request #${pullRequest} merges`
+						};
+			const hashWith = (s: Task['status']) =>
+				hashIssue(
+					renderIssue(
+						{ ...task, status: s },
+						{
+							tag,
+							labelPrefix: input.labelPrefix,
+							includeDetails: input.includeDetails ?? link.includeDetails,
+							issueNumbers: numbers.get(tag)
+						}
+					)
+				);
+			// As last pushed, before GitHub's status was taken in: unchanged too
+			if (![status, task.status].some((s) => hashWith(s) === link.bodyHash)) {
 				return {
 					...base,
 					action: 'update',
 					issueNumber: number,
-					reason: 'content changed'
+					reason: 'content changed',
+					...held
 				};
 			}
 			if (assigneeOf(task) !== link.assignee) {
@@ -131,7 +183,8 @@ export function planSync(input: PlanInput): PushPlan {
 					...base,
 					action: 'update',
 					issueNumber: number,
-					reason: 'assignee changed'
+					reason: 'assignee changed',
+					...held
 				};
 			}
 			if (
@@ -142,7 +195,8 @@ export function planSync(input: PlanInput): PushPlan {
 					...base,
 					action: 'update',
 					issueNumber: number,
-					reason: 'details choice saved'
+					reason: 'details choice saved',
+					...held
 				};
 			}
 			const waitsOnNew = (task.dependencies ?? []).some((dep) =>
@@ -153,10 +207,11 @@ export function planSync(input: PlanInput): PushPlan {
 					...base,
 					action: 'update',
 					issueNumber: number,
-					reason: 'dependency issue not created yet'
+					reason: 'dependency issue not created yet',
+					...held
 				};
 			}
-			return { ...base, action: 'skip', issueNumber: number };
+			return { ...base, action: 'skip', issueNumber: number, ...held };
 		}
 	);
 
@@ -212,4 +267,27 @@ export function assertStillNew(plan: PushPlan, now: SyncTask[]): void {
 			ERROR_CODES.VALIDATION_ERROR
 		);
 	}
+}
+
+/**
+ * The top-level task IDs push or pull was given (`--id`), or undefined for
+ * all. Throws TASK_NOT_FOUND naming each ID no task in `tasks` has
+ */
+export function wantedTaskIds(
+	taskIds: string[] | string | undefined,
+	tasks: SyncTask[]
+): string[] | undefined {
+	if (taskIds === undefined) return undefined;
+	const wanted = Array.isArray(taskIds)
+		? taskIds.map(String)
+		: parseTaskIds(taskIds);
+	const known = new Set(tasks.map((t) => String(t.task.id)));
+	const missing = wanted.filter((id) => !known.has(id));
+	if (missing.length > 0) {
+		throw new TaskGraphError(
+			`Task ${missing.join(', ')} not found`,
+			ERROR_CODES.TASK_NOT_FOUND
+		);
+	}
+	return wanted;
 }

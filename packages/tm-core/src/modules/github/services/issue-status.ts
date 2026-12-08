@@ -4,9 +4,9 @@
  */
 
 import { statusesWhere } from '../../../common/constants/index.js';
-import type { TaskStatus } from '../../../common/types/index.js';
+import type { Task, TaskStatus } from '../../../common/types/index.js';
 import { normalizeTaskStatus } from '../../tasks/utils/legacy-status.js';
-import type { RemoteIssue } from '../types.js';
+import type { GitHubLink, RemoteIssue } from '../types.js';
 import { DEFAULT_LABEL_PREFIX, ownedPrefixes } from './issue-renderer.js';
 
 /** Statuses the renderer puts on an open issue as a label */
@@ -57,4 +57,30 @@ export function statusFromIssue(
 		if (added) return added;
 	}
 	return fromLabels[0];
+}
+
+/**
+ * The status push writes to an issue, and the base it then records.
+ * When the task's status changed since the last push or pull, the task's,
+ * except that a done task stays in review while an open pull request will
+ * close its issue (#1227). Otherwise the issue's own, so a stale clone
+ * can't undo a change made on GitHub; the base stays, so pull applies it
+ * (#1228)
+ */
+export function statusToPush(
+	task: Task,
+	link: GitHubLink | undefined,
+	issue: RemoteIssue | undefined,
+	pullRequest: number | undefined,
+	labelPrefix?: string
+): { status: TaskStatus; base: TaskStatus } {
+	if (link && issue && sameStatus(task.status, link.lastPushedStatus)) {
+		const base = link.lastPushedStatus;
+		return { status: statusFromIssue(issue, base, labelPrefix), base };
+	}
+	const status =
+		task.status === 'done' && pullRequest !== undefined
+			? 'review'
+			: task.status;
+	return { status, base: status };
 }

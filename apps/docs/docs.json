@@ -40,6 +40,7 @@
 							"best-practices/index",
 							"best-practices/configuration-advanced",
 							"best-practices/advanced-tasks",
+							"best-practices/working-with-others",
 							"best-practices/benchmarks"
 						]
 					},
@@ -70,6 +71,8 @@
 							"capabilities/loop-custom-prompts",
 							"capabilities/research",
 							"capabilities/github-sync",
+							"capabilities/github-project-board",
+							"capabilities/github-progress",
 							"capabilities/merge-driver",
 							"capabilities/json-output",
 							"capabilities/grok-bot"

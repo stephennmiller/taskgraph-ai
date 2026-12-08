@@ -44,7 +44,7 @@ export type {
 } from './common/interfaces/storage.interface.js';
 
 // Storage adapters - FileStorage for direct local file access
-export { FileStorage } from './modules/storage/index.js';
+export { FileStorage, formatTasksFile } from './modules/storage/index.js';
 
 // File operations - for atomic file modifications
 export { FileOperations } from './modules/storage/adapters/file-storage/file-operations.js';
@@ -186,7 +186,9 @@ export type {
 	PushPlan,
 	PushResult,
 	UnlinkResult,
-	PlanStep
+	PlanStep,
+	ProgressSwitchResult,
+	ProgressSyncResult
 } from './modules/github/index.js';
 
 // ========== Advanced API (for CLI/Extension/MCP) ==========

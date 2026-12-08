@@ -43,6 +43,8 @@ export function claimNextInTasks(
 		}
 	).filter((item) => {
 		const parentId = (item as Task & { parentId?: string }).parentId;
+		// A skipped task's subtasks go with it: someone else holds it on GitHub
+		if (options.except?.has(String(item.id).split('.')[0])) return false;
 		return (
 			!options.among ||
 			(parentId === undefined && options.among.has(String(item.id)))

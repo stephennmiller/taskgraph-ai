@@ -177,6 +177,32 @@ describe('GhCliClient', () => {
 		);
 	});
 
+	it('reads the open pull requests that close each issue (#1227)', () => {
+		respond(200, {
+			data: {
+				repository: {
+					i2: {
+						closedByPullRequestsReferences: {
+							nodes: [
+								{ number: 20, state: 'OPEN' },
+								{ number: 19, state: 'MERGED' }
+							]
+						}
+					},
+					i3: { closedByPullRequestsReferences: { nodes: [] } }
+				}
+			}
+		});
+
+		return client.getClosingPullRequests([2, 3]).then((closing) => {
+			const body = JSON.parse(stdinEnd.mock.calls[0][0]);
+			expect(body.query).toContain(
+				'i2: issue(number: 2) { closedByPullRequestsReferences(first: 10) { nodes { number state } } }'
+			);
+			expect([...closing]).toEqual([[2, [20]]]);
+		});
+	});
+
 	it.each([
 		['add', 'addBlockedBy', 'AddBlockedByInput'],
 		['remove', 'removeBlockedBy', 'RemoveBlockedByInput']
@@ -339,6 +365,19 @@ describe('GhCliClient', () => {
 			});
 	});
 
+	it('reads one issue by number', () => {
+		respond(200, rawIssue(5, { assignees: [{ login: 'Mona' }] }));
+
+		return client.getIssue(5).then((issue) => {
+			expect(callArgs(0).slice(2, 5)).toEqual([
+				'-X',
+				'GET',
+				'repos/acme/app/issues/5'
+			]);
+			expect(issue).toMatchObject({ number: 5, assignees: ['mona'] });
+		});
+	});
+
 	it('closes an issue with a state reason', () => {
 		respond(200, rawIssue(5, { state: 'closed', state_reason: 'not_planned' }));
 
@@ -477,13 +516,15 @@ describe('GhCliClient', () => {
 	it('reads the repo from the API', () => {
 		respond(200, {
 			full_name: 'acme/app',
-			html_url: 'https://github.com/acme/app'
+			html_url: 'https://github.com/acme/app',
+			default_branch: 'main'
 		});
 
 		return client.getRepo().then((repo) => {
 			expect(repo).toEqual({
 				fullName: 'acme/app',
-				url: 'https://github.com/acme/app'
+				url: 'https://github.com/acme/app',
+				defaultBranch: 'main'
 			});
 		});
 	});

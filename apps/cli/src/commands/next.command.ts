@@ -5,9 +5,9 @@
 
 import path from 'node:path';
 import {
+	type ProgressSyncResult,
 	type Task,
 	type TaskChecklist,
-	type TaskClaim,
 	type TmCore,
 	createTmCore,
 	neutralizeTaskData,
@@ -16,6 +16,7 @@ import {
 import { Command } from 'commander';
 import { projectOption, tagOption } from '../utils/shared-options.js';
 import { formatClaim } from '../ui/formatters/claim-formatters.js';
+import { formatGitHubQueued } from '../ui/formatters/status-change-formatters.js';
 import { formatTaskDetail } from '../ui/formatters/task-detail-formatters.js';
 import { formatNoNextTask } from '../ui/formatters/task-list-formatters.js';
 import { fencesTaskData } from '../ui/layout/helpers.js';
@@ -45,6 +46,8 @@ export interface ClaimNextResult {
 	claimedAt: string | null;
 	tag: string;
 	hasAnyTasks: boolean;
+	/** With `github.progress: "github"`: whether GitHub got the claim (#1228) */
+	githubSync?: ProgressSyncResult['githubSync'];
 }
 
 /**
@@ -193,9 +196,8 @@ export class NextCommand extends Command {
 			throw new Error('TmCore not initialized');
 		}
 
-		const claim: TaskClaim | null = await this.tmCore.tasks.claimNext({
-			tag: options.tag,
-			assignee: (await this.tmCore.github.currentLogin()) ?? undefined
+		const { claim, githubSync } = await this.tmCore.github.progress.claimNext({
+			tag: options.tag
 		});
 		const tag = options.tag || this.tmCore.config.getActiveTag();
 		const hasAnyTasks = claim
@@ -208,7 +210,8 @@ export class NextCommand extends Command {
 			claimedBy: claim?.claimedBy ?? null,
 			claimedAt: claim?.claimedAt ?? null,
 			tag,
-			hasAnyTasks
+			hasAnyTasks,
+			...(githubSync && { githubSync })
 		};
 	}
 
@@ -243,6 +246,7 @@ export class NextCommand extends Command {
 				}
 			)
 		);
+		if (result.githubSync === 'queued') console.log(formatGitHubQueued());
 	}
 
 	/**

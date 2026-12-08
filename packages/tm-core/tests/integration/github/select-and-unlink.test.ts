@@ -32,6 +32,9 @@ class FakeGitHub implements GitHubClient {
 	async listIssues(label: string) {
 		return this.issues.filter((i) => i.labels.includes(label));
 	}
+	async getIssue(): Promise<RemoteIssue> {
+		throw new Error('these tests read issues by listing them');
+	}
 	async createIssue(input: CreateIssueInput) {
 		const number = this.issues.length + 1;
 		const issue: RemoteIssue = {
@@ -62,6 +65,9 @@ class FakeGitHub implements GitHubClient {
 	async ensureLabels() {}
 	async getBlockedBy() {
 		return new Map();
+	}
+	async getClosingPullRequests() {
+		return new Map<number, number[]>();
 	}
 	async changeBlockedBy() {}
 	// Project boards are covered in project-board.test.ts

@@ -5,7 +5,10 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { TASKGRAPH_TASKS_DIR } from '../../common/constants/paths.js';
+import {
+	GITIGNORE_FILE,
+	TASKGRAPH_TASKS_DIR
+} from '../../common/constants/paths.js';
 import { writeProjectFile } from '../storage/adapters/file-storage/file-operations.js';
 
 /** .gitignore sits in the project root; init allows it to link within the project */
@@ -337,4 +340,19 @@ export function manageGitignoreFile(
 			log
 		);
 	}
+}
+
+/**
+ * Add `line` to the project's .gitignore, creating it, unless a line there
+ * already names it (with or without a leading slash)
+ * @returns Whether the file changed
+ */
+export function addGitignoreLine(projectRoot: string, line: string): boolean {
+	const target = path.join(projectRoot, GITIGNORE_FILE);
+	const text = fs.existsSync(target) ? fs.readFileSync(target, 'utf8') : '';
+	const lines = new Set(text.split('\n').map((l) => l.trim()));
+	if (lines.has(line) || lines.has(`/${line}`)) return false;
+	const gap = text && !text.endsWith('\n') ? '\n' : '';
+	writeGitignore(target, `${text}${gap}${line}\n`);
+	return true;
 }
