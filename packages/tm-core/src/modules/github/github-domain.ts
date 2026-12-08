@@ -501,7 +501,13 @@ export class GitHubDomain {
 			);
 			board = read.board ?? null;
 			plan.projectBoard = true;
-			if (read.board) plan.project = read.board.counts;
+			if (read.board) {
+				plan.project = read.board.counts;
+				const bases = read.board.changes.filter(
+					(c) => c.itemId && c.fields.length === 0
+				).length;
+				if (bases > 0) plan.boardBases = bases;
+			}
 			if (read.warnings.length > 0) {
 				plan.warnings = [...(plan.warnings ?? []), ...read.warnings];
 			}

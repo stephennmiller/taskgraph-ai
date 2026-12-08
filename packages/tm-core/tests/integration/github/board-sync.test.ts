@@ -189,6 +189,26 @@ describe('GitHub sync against the last sync', () => {
 		expect((await linkOf('1')).board?.status).toBe('Ready');
 	});
 
+	it('counts recording the base as a write on a link saved before it, when the card is in step', async () => {
+		await setup();
+		await tmCore.tasks.modifyTask(
+			'1',
+			(current) => {
+				const { board: _, ...github } = current.metadata?.github as GitHubLink;
+				return { metadata: { ...current.metadata, github } };
+			},
+			'master'
+		);
+
+		// The CLI runs a real push only when the plan has a write
+		const plan = await domain.planPush({ repo: REPO });
+		expect(plan.boardBases).toBe(1);
+		await domain.push({ repo: REPO, delayMs: 0 }, plan);
+
+		expect((await linkOf('1')).board?.status).toBe('Ready');
+		expect((await domain.planPush({ repo: REPO })).boardBases).toBeUndefined();
+	});
+
 	describe('a done task whose pull request is still open (#1227)', () => {
 		it('keeps the issue open and in review, and says why in the plan', async () => {
 			await setup();

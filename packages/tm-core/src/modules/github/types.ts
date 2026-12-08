@@ -143,6 +143,12 @@ export interface PushPlan {
 	 * or it couldn't be read; a warning then says why
 	 */
 	project?: { add: number; status: number; priority: number };
+	/**
+	 * Cards already in step whose base push records on the link, such as
+	 * links saved before the base existed (#1228): a write, though GitHub
+	 * gets none
+	 */
+	boardBases?: number;
 }
 
 export interface PushOptions {
