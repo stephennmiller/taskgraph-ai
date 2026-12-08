@@ -368,6 +368,27 @@ describe('mergeTasksJson', () => {
 				lastModified: '2026-03-01T00:00:00.000Z'
 			});
 		});
+
+		it('drops lastModified when one side is from a build that no longer writes it (#1209)', () => {
+			const old = (lastModified: string) => ({
+				master: { tasks: [task(1)], metadata: { lastModified } }
+			});
+			const upgraded = { master: { tasks: [task(1)], metadata: {} } };
+
+			for (const [ours, theirs] of [
+				[upgraded, old('2026-02-01T00:00:00.000Z')],
+				[old('2026-02-01T00:00:00.000Z'), upgraded]
+			]) {
+				const result = mergeTasksJson(
+					old('2026-01-01T00:00:00.000Z'),
+					ours,
+					theirs
+				);
+
+				expect(result.conflicts).toEqual([]);
+				expect((result.merged as Json).master.metadata).toEqual({});
+			}
+		});
 	});
 
 	describe('both sides edit the same task', () => {
