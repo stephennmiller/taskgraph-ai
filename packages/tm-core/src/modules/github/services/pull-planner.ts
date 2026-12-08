@@ -15,7 +15,7 @@ import type {
 } from '../types.js';
 import { assigneeOf } from '../../tasks/utils/assignee.js';
 import { sameStatus, statusFromIssue } from './issue-status.js';
-import type { Card } from './project-board.js';
+import { type Card, sameName } from './project-board.js';
 import { getLink } from './sync-planner.js';
 
 export interface PullPlanInput {
@@ -66,7 +66,7 @@ export function planPull(input: PullPlanInput): PullPlan {
 		const moved =
 			card?.status !== undefined &&
 			link.board?.status !== undefined &&
-			card.name.toLowerCase() !== link.board.status.toLowerCase();
+			!sameName(card.name, link.board.status);
 		const fromCard =
 			moved && sameStatus(issueTo, link.lastPushedStatus)
 				? card.status

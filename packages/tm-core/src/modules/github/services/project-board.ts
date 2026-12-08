@@ -112,7 +112,8 @@ function boardOptions(
 /** The option names a link records as the board's base (#1228) */
 type BoardRecord = NonNullable<GitHubLink['board']>;
 
-const sameName = (a?: string, b?: string) =>
+/** Option names match without regard to case */
+export const sameName = (a?: string, b?: string) =>
 	a !== undefined && b !== undefined && a.toLowerCase() === b.toLowerCase();
 
 /** One issue's changes on the board; `number` is unset for an issue push creates */
@@ -249,9 +250,7 @@ export async function planProjectBoard(
 				const field = board.fields[kind];
 				const name = wanted[kind];
 				if (!field || !name) continue;
-				const option = field.options.find(
-					(o) => o.name.toLowerCase() === name.toLowerCase()
-				);
+				const option = field.options.find((o) => sameName(o.name, name));
 				if (!option) {
 					const warning = `${project} field "${config.fieldNames[kind]}" has no option "${name}"; add it on GitHub or map it in github.project.${kind}.options`;
 					if (!warnings.includes(warning)) warnings.push(warning);

@@ -454,11 +454,10 @@ export class GitHubDomain {
 			}
 			throw error;
 		});
-		const { closing, warnings } = await closingPullRequests(
-			client,
-			closableIssues(tasks, repo, remote)
-		);
-		const branch = await branchWarning(this.projectRoot, client);
+		const [{ closing, warnings }, branch] = await Promise.all([
+			closingPullRequests(client, closableIssues(tasks, repo, remote)),
+			branchWarning(this.projectRoot, client)
+		]);
 		if (branch) warnings.unshift(branch);
 		const full = planSync({
 			closing,
