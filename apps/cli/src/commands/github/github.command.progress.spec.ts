@@ -65,4 +65,19 @@ describe('GithubCommand progress', () => {
 		expect(github.push).not.toHaveBeenCalled();
 		expect(output()).toContain('Sent 1 queued change');
 	});
+
+	it('refuses push --flush-only with --dry-run, which would still send', async () => {
+		command.commands
+			.find((c) => c.name() === 'push')
+			?.exitOverride()
+			.configureOutput({ writeErr: () => {} });
+
+		await expect(
+			command.parseAsync(['push', '--flush-only', '--dry-run'], {
+				from: 'user'
+			})
+		).rejects.toThrow(/cannot be used with/);
+
+		expect(progress.flushCounted).not.toHaveBeenCalled();
+	});
 });

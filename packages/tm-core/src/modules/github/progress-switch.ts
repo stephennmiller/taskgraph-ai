@@ -50,8 +50,9 @@ const read = (file: string) => {
 /**
  * on: refuse without a GitHub repo and sign-in, pull once, ignore
  * progress.json, set the mode, then seed the cache from tasks.json and
- * take links, assignees and claims out of it. off: write the cache back
- * into tasks.json, then set the mode; progress.json stays.
+ * take links, assignees and claims out of it. off: pull (which relinks
+ * every task by its issue marker; a failed pull changes nothing), write the
+ * cache back into tasks.json, then set the mode; progress.json stays.
  * @param from The mode this process started in
  */
 export async function switchProgress(
@@ -85,6 +86,14 @@ export async function switchProgress(
 		setMode();
 		await host.requireTasks().switchProgress('github');
 	} else if (from === 'github') {
+		// A clone links a task only once a push or pull relinks it (mode
+		// 'github' keeps links out of tasks.json): write back unlinked, and
+		// the next push in mode 'file' opens a second issue for each
+		const pull = await host.pull({
+			repo: await host.resolveRepo(options.repo),
+			allTags: true
+		});
+		result.pulled = pull.applied + pull.assigned;
 		result.queued = await options.queued();
 		// tasks.json first: until the mode changes, the cache is still read
 		await host.requireTasks().switchProgress('file');

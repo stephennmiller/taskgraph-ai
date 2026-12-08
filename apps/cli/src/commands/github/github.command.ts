@@ -12,7 +12,7 @@ import {
 	createTmCore,
 	neutralizeTaskData
 } from '@tm/core';
-import { Argument, Command } from 'commander';
+import { Argument, Command, Option } from 'commander';
 import { projectOption, tagOption } from '../../utils/shared-options.js';
 import { confirm } from '../../utils/confirm.js';
 import { displayError } from '../../utils/error-handler.js';
@@ -125,9 +125,11 @@ export class GithubCommand extends Command {
 			)
 			.option('--close-orphans', 'Close open issues whose task is gone')
 			.option('--strict', 'Exit 1 when the push printed a warning')
-			.option(
-				'--flush-only',
-				'Only send the queued status changes (github.progress "github")'
+			.addOption(
+				new Option(
+					'--flush-only',
+					'Only send the queued status changes (github.progress "github")'
+				).conflicts('dryRun')
 			)
 			.addOption(projectOption())
 			.option('--json', 'Print JSON (needs --yes or --dry-run)')
@@ -271,7 +273,7 @@ Examples:
 				`
 on: pulls once, moves status, assignees and issue links out of tasks.json
 into the gitignored .taskgraph/progress.json, and sets github.progress.
-off: writes them back into tasks.json. Both print what to commit.
+off: pulls, then writes them back into tasks.json. Both print what to commit.
 See https://taskgraph-ai.com/capabilities/github-progress
 `
 			)

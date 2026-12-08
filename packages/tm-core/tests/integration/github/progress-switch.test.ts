@@ -260,4 +260,37 @@ describe('github progress on|off', () => {
 			issueNumber: 1
 		});
 	});
+
+	it('off on a clone with no cache relinks first, so the next push opens no second issue', async () => {
+		await setup();
+		await domain.progress.switchTo('github');
+		github.issues[1].state = 'closed';
+		// A teammate's clone, and alice opened the issues: push's own
+		// recovery in mode 'file' wouldn't take them
+		for (const issue of github.issues) issue.author = 'alice';
+		fs.rmSync(path.join(projectDir, '.taskgraph/progress.json'));
+		await open();
+
+		await domain.progress.switchTo('file');
+
+		const [one, two] = tasksJson().master.tasks;
+		expect(one.metadata.github).toMatchObject({ issueNumber: 1 });
+		expect(two.status).toBe('done');
+		await open();
+		await domain.push({ repo: REPO, delayMs: 0 });
+		expect(github.issues).toHaveLength(3);
+	});
+
+	it('off changes nothing when its pull fails', async () => {
+		await setup();
+		await domain.progress.switchTo('github');
+		await open();
+		const before = file('.taskgraph/tasks/tasks.json');
+		vi.spyOn(github, 'listIssues').mockRejectedValue(new Error('offline'));
+
+		await expect(domain.progress.switchTo('file')).rejects.toThrow('offline');
+
+		expect(config().github.progress).toBe('github');
+		expect(file('.taskgraph/tasks/tasks.json')).toBe(before);
+	});
 });

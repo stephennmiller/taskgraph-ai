@@ -787,6 +787,8 @@ describe('--json contract', () => {
 			{
 			  "ghAvailable": "boolean",
 			  "linkedTasks": "number",
+			  "progress": "string",
+			  "queued": "number",
 			  "repo": "string",
 			  "schemaVersion": "number",
 			  "unlinkedTasks": "number",

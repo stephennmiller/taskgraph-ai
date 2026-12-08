@@ -47,6 +47,6 @@ taskgraph github push                 # sends the queue first, then syncs as usu
 taskgraph github progress off
 ```
 
-This writes each task's status, assignee, claim and link from `progress.json` back into `tasks.json`, sets `github.progress` to `"file"` and prints what to commit. `progress.json` stays; you can delete it. Changes still queued are in `tasks.json` now, and the next `github push` sends them.
+It pulls first, which links each task to its issue again, so a later `push` doesn't open a second one; when the pull fails, nothing changes. Then it writes each task's status, assignee, claim and link from `progress.json` back into `tasks.json`, sets `github.progress` to `"file"` and prints what to commit. `progress.json` stays; you can delete it. Changes still queued are in `tasks.json` now, and the next `github push` sends them.
 
 For the habits that keep a shared plan in step, see [Working with Others](/best-practices/working-with-others).
