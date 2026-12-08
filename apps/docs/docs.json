@@ -70,6 +70,7 @@
 							"capabilities/loop-custom-prompts",
 							"capabilities/research",
 							"capabilities/github-sync",
+							"capabilities/github-project-board",
 							"capabilities/merge-driver",
 							"capabilities/json-output",
 							"capabilities/grok-bot"

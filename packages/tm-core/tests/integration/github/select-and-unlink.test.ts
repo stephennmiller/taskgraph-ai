@@ -63,6 +63,9 @@ class FakeGitHub implements GitHubClient {
 	async getBlockedBy() {
 		return new Map();
 	}
+	async getClosingPullRequests() {
+		return new Map<number, number[]>();
+	}
 	async changeBlockedBy() {}
 	// Project boards are covered in project-board.test.ts
 	async getProject(): Promise<null> {

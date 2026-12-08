@@ -26,11 +26,22 @@ import {
 } from './services/blocked-by.js';
 import { DEFAULT_LABEL_PREFIX } from './services/issue-renderer.js';
 import { importedDetails, planImport } from './services/import-planner.js';
-import { type BoardPlan, planProjectBoard } from './services/project-board.js';
+import {
+	type BoardPlan,
+	planProjectBoard,
+	readCards
+} from './services/project-board.js';
 import { executePush } from './services/push-executor.js';
 import { planPull } from './services/pull-planner.js';
+import { recordAssignee, recordPull } from './services/pull-recorder.js';
 import { followRenames, saveRenamed } from './services/repo-rename.js';
-import { assertStillNew, getLink, planSync } from './services/sync-planner.js';
+import { branchWarning, closingPullRequests } from './services/push-checks.js';
+import {
+	assertStillNew,
+	closableIssues,
+	getLink,
+	planSync
+} from './services/sync-planner.js';
 import type {
 	GitHubLink,
 	GitHubStatus,
@@ -40,7 +51,6 @@ import type {
 	PullOptions,
 	PullPlan,
 	PullResult,
-	PullStep,
 	PushOptions,
 	PushPlan,
 	PushResult,
@@ -225,14 +235,26 @@ export class GitHubDomain {
 			if (step.assignTo !== undefined && target) {
 				counts.assigned++;
 				if (!options.dryRun) {
-					await this.recordAssignee(plan.repo, step.assignTo, target);
+					await recordAssignee(
+						this.requireTasks(),
+						plan.repo,
+						step.assignTo,
+						target
+					);
 				}
 			}
 			if (step.action === 'conflict') counts.conflicts++;
 			else if (step.action === 'skip') counts.skipped++;
 			else {
 				if (!options.dryRun && target) {
-					await this.recordPull(plan.repo, step, target);
+					const now = this.options.now?.() ?? new Date();
+					await recordPull(
+						this.requireTasks(),
+						plan.repo,
+						step,
+						target,
+						now.toISOString()
+					);
 				}
 				if (step.action === 'apply') counts.applied++;
 				else counts.synced++;
@@ -432,7 +454,13 @@ export class GitHubDomain {
 			}
 			throw error;
 		});
+		const [{ closing, warnings }, branch] = await Promise.all([
+			closingPullRequests(client, closableIssues(tasks, repo, remote)),
+			branchWarning(this.projectRoot, client)
+		]);
+		if (branch) warnings.unshift(branch);
 		const full = planSync({
+			closing,
 			repo,
 			tasks,
 			remote,
@@ -444,14 +472,13 @@ export class GitHubDomain {
 		});
 		// Plan against every task so unselected ones are not mistaken for
 		// orphans, then keep only the selected steps
-		const plan = wanted
-			? {
-					...full,
-					steps: full.steps.filter(
-						(s) => s.action === 'close' || wanted.includes(s.taskId)
-					)
-				}
-			: full;
+		const plan = {
+			...full,
+			steps: full.steps.filter(
+				(s) => !wanted || s.action === 'close' || wanted.includes(s.taskId)
+			),
+			...(warnings.length > 0 && { warnings })
+		};
 		// Issue dependencies are an extra: if GitHub can't give them, say so once and push the rest
 		try {
 			const relations = await client.getBlockedBy(
@@ -459,7 +486,7 @@ export class GitHubDomain {
 			);
 			plan.blockedBy = planBlockedBy(repo, plan.steps, tasks, relations);
 		} catch (error) {
-			plan.warnings = [blockedByWarning(error)];
+			plan.warnings = [...warnings, blockedByWarning(error)];
 		}
 		// The board is read here, so a dry run shows its changes too (#1218)
 		const project = this.options.getProject?.();
@@ -497,64 +524,23 @@ export class GitHubDomain {
 			return link && !labeled.has(link.issueNumber);
 		});
 		if (missing) remote = await client.listIssues(undefined, 'all');
+		const project = this.options.getProject?.();
+		const { cards, warnings } =
+			project === undefined
+				? { cards: undefined, warnings: [] }
+				: await readCards(client, project, repo, selected, tasks);
+		const plan = planPull({
+			repo,
+			tasks: selected,
+			remote,
+			labelPrefix,
+			cards
+		});
 		return {
-			plan: planPull({ repo, tasks: selected, remote, labelPrefix }),
+			plan: warnings.length > 0 ? { ...plan, warnings } : plan,
 			tasks: selected,
 			renamed
 		};
-	}
-
-	/** Set the task's status if the issue won, and move the link's base to it */
-	private async recordPull(
-		repo: string,
-		step: PullStep,
-		{ task }: SyncTask
-	): Promise<void> {
-		const { to } = step;
-		if (!getLink(task, repo) || !to) return;
-		const tasksDomain = this.requireTasks();
-		if (step.action === 'apply') {
-			// The issue's state wins a pull, criteria or not
-			await tasksDomain.updateStatus(step.taskId, to, step.tag, {
-				force: true
-			});
-		}
-		const syncedAt = (this.options.now?.() ?? new Date()).toISOString();
-		// Merge into the link as stored now, so a push that finished meanwhile keeps its fields
-		await tasksDomain.modifyTask(
-			task.id,
-			(current) => {
-				const latest = getLink(current as Task, repo);
-				if (!latest) return {};
-				const github: GitHubLink = {
-					...latest,
-					lastPushedStatus: to,
-					syncedAt
-				};
-				return { metadata: { ...current.metadata, github } };
-			},
-			step.tag
-		);
-	}
-
-	/** Give the task the issue's assignee, and move the link's base to it */
-	private async recordAssignee(
-		repo: string,
-		login: string | null,
-		{ tag, task }: SyncTask
-	): Promise<void> {
-		const assignee = login ?? undefined;
-		await this.requireTasks().modifyTask(
-			task.id,
-			(current) => {
-				const latest = getLink(current as Task, repo);
-				// Assigned again since the pull read it: that change wins
-				if (!latest || current.assignee !== task.assignee) return {};
-				const github: GitHubLink = { ...latest, assignee };
-				return { assignee, metadata: { ...current.metadata, github } };
-			},
-			tag
-		);
 	}
 
 	private async resolveRepo(repo?: string): Promise<string> {

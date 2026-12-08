@@ -31,7 +31,11 @@ export class FakeGitHub implements GitHubClient {
 	>();
 	boardWrites = 0;
 	async getRepo() {
-		return { fullName: REPO, url: `https://github.com/${REPO}` };
+		return {
+			fullName: REPO,
+			url: `https://github.com/${REPO}`,
+			defaultBranch: 'main'
+		};
 	}
 	async getViewer() {
 		return 'octocat';
@@ -97,6 +101,11 @@ export class FakeGitHub implements GitHubClient {
 			])
 		);
 	}
+	/** Open pull requests that close each issue, by issue number (#1227) */
+	closing = new Map<number, number[]>();
+	async getClosingPullRequests(numbers: number[]) {
+		return new Map([...this.closing].filter(([n]) => numbers.includes(n)));
+	}
 	async changeBlockedBy(
 		change: 'add' | 'remove',
 		issueId: string,
@@ -156,4 +165,23 @@ export const makeTask = (id: string, overrides: Partial<Task> = {}): Task => ({
 	testStrategy: '',
 	subtasks: [],
 	...overrides
+});
+
+const option = (name: string) => ({ id: `O_${name}`, name });
+
+/** A board with the default Status options (Deferred and Cancelled left out) */
+export const board = (): ProjectBoard => ({
+	id: 'PVT_1',
+	fields: {
+		status: {
+			id: 'F_status',
+			options: ['Ready', 'Blocked', 'In progress', 'In review', 'Done'].map(
+				option
+			)
+		},
+		priority: {
+			id: 'F_priority',
+			options: ['High', 'Medium', 'Low'].map(option)
+		}
+	}
 });

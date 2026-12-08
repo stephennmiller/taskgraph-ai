@@ -36,7 +36,7 @@ import {
 	linkedIssueNumbers,
 	planBlockedBy
 } from './blocked-by.js';
-import { statusFromIssue } from './issue-status.js';
+import { statusFromIssue, statusToPush } from './issue-status.js';
 import { type BoardPlan, syncProjectBoard } from './project-board.js';
 import { getLink } from './sync-planner.js';
 
@@ -130,13 +130,28 @@ export async function executePush(
 
 	const detailsFor = (task: SyncTask['task']) =>
 		deps.includeDetails ?? getLink(task, repo)?.includeDetails;
-	const render = ({ tag, task }: SyncTask) =>
-		renderIssue(task, {
-			tag,
-			labelPrefix: prefix,
-			includeDetails: detailsFor(task),
-			issueNumbers: numbers.get(tag)
-		});
+	const remoteOf = new Map(deps.remote.map((i) => [i.number, i]));
+	// The status written, and the base saved after (#1227, #1228)
+	const statusOf = ({ task }: SyncTask, step: PlanStep) => {
+		const link = getLink(task, repo);
+		return statusToPush(
+			task,
+			link,
+			link && remoteOf.get(link.issueNumber),
+			step.pullRequest,
+			prefix
+		);
+	};
+	const render = ({ tag, task }: SyncTask, step: PlanStep) =>
+		renderIssue(
+			{ ...task, status: statusOf({ tag, task }, step).status },
+			{
+				tag,
+				labelPrefix: prefix,
+				includeDetails: detailsFor(task),
+				issueNumbers: numbers.get(tag)
+			}
+		);
 
 	// The issue's labels as GitHub holds them; push owns only the taskgraph ones
 	const labelsOn = new Map(deps.remote.map((i) => [i.number, i.labels]));
@@ -168,10 +183,15 @@ export async function executePush(
 			...(assignee && { assignee }),
 			...(detailsFor(task) && { includeDetails: true })
 		};
-		// Read metadata under the lock: a claim made during the push stays
+		// Read metadata under the lock: a claim made during the push stays,
+		// and so does the board's base, which pass 4 moves (#1228)
 		const saved = await deps.tasks.modifyTask(
 			task.id,
-			(current) => ({ metadata: { ...current.metadata, github: link } }),
+			(current) => {
+				const board = getLink(current as SyncTask['task'], repo)?.board;
+				const github = board ? { ...link, board } : link;
+				return { metadata: { ...current.metadata, github } };
+			},
 			tag
 		);
 		task.metadata = saved.metadata;
@@ -246,7 +266,7 @@ export async function executePush(
 	const labels = new Set<string>([prefix]);
 	for (const step of pending) {
 		const target = find(step);
-		if (target) for (const l of render(target).labels) labels.add(l);
+		if (target) for (const l of render(target, step).labels) labels.add(l);
 	}
 	if (pending.length > 0) {
 		await client.ensureLabels([...labels].map((l) => labelSpec(l, prefix)));
@@ -275,7 +295,7 @@ export async function executePush(
 	for (const step of creates) {
 		const target = find(step);
 		if (!target) continue;
-		const rendered = render(target);
+		const rendered = render(target, step);
 		const assignee = assigneeOf(target.task);
 		const milestone = inMilestone(step) ? milestoneOf.get(step.tag) : undefined;
 		const type = typeOf.get(step.tag);
@@ -311,7 +331,8 @@ export async function executePush(
 		if (!target) continue;
 		const link = getLink(target.task, repo);
 		if (!link) continue;
-		const rendered = render(target);
+		const rendered = render(target, step);
+		const { base: status } = statusOf(target, step);
 		const hash = hashIssue(rendered);
 		const assignee = assigneeOf(target.task);
 		const reassign = assignee !== link.assignee;
@@ -343,14 +364,7 @@ export async function executePush(
 				taskId: step.taskId
 			});
 		}
-		await saveLink(
-			target,
-			link.issueNumber,
-			link.url,
-			hash,
-			target.task.status,
-			base
-		);
+		await saveLink(target, link.issueNumber, link.url, hash, status, base);
 		if (step.action === 'update') counts.updated++;
 	}
 
@@ -386,7 +400,20 @@ export async function executePush(
 			client,
 			deps.board,
 			repo,
-			pace
+			pace,
+			({ task, tag, record }) =>
+				deps.tasks
+					.modifyTask(
+						task.id,
+						(current) => {
+							const link = getLink(current as SyncTask['task'], repo);
+							if (!link) return {};
+							const github: GitHubLink = { ...link, board: record };
+							return { metadata: { ...current.metadata, github } };
+						},
+						tag
+					)
+					.then(() => undefined)
 		);
 		counts.project = { ...board, synced: warnings.length === 0 };
 		counts.warnings.push(...warnings);

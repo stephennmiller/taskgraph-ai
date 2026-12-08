@@ -11,7 +11,8 @@ import type {
 	GitHubClient,
 	ProjectIssue
 } from '../adapters/github-client.interface.js';
-import type { PlanStep, PushPlan, SyncTask } from '../types.js';
+import type { TaskStatus } from '../../../common/types/index.js';
+import type { GitHubLink, PlanStep, PushPlan, SyncTask } from '../types.js';
 import { getLink } from './sync-planner.js';
 
 /** `github.project` in config.json, with the defaults filled in */
@@ -108,15 +109,58 @@ function boardOptions(
 	};
 }
 
+/** The option names a link records as the board's base (#1228) */
+type BoardRecord = NonNullable<GitHubLink['board']>;
+
+type DependencyState = ReturnType<typeof createDependencyState>;
+
+/**
+ * The board's base on a task's link. A link saved before the base existed
+ * has none: its Status is then what that push wrote, from the last pushed
+ * status. Its Priority isn't known
+ */
+function boardBase(
+	task: SyncTask['task'],
+	link: GitHubLink | undefined,
+	state: DependencyState,
+	config: ProjectConfig
+): BoardRecord {
+	if (!link || link.board) return link?.board ?? {};
+	const status = boardOptions(
+		{ ...task, status: link.lastPushedStatus },
+		state,
+		config
+	).status;
+	return status ? { status } : {};
+}
+
+/** `createDependencyState` over each tag's tasks */
+const dependencyStates = (tasks: SyncTask[]) =>
+	new Map(
+		[...new Set(tasks.map((t) => t.tag))].map((tag) => [
+			tag,
+			createDependencyState(
+				tasks.filter((t) => t.tag === tag).map((t) => t.task)
+			)
+		])
+	);
+
+/** Option names match without regard to case */
+export const sameName = (a?: string, b?: string) =>
+	a !== undefined && b !== undefined && a.toLowerCase() === b.toLowerCase();
+
 /** One issue's changes on the board; `number` is unset for an issue push creates */
 interface BoardChange {
 	/** Push saves a new issue's link on this task */
 	task: SyncTask['task'];
+	tag: string;
 	number?: number;
 	issueId?: string;
 	/** Set when the issue is on the board already */
 	itemId?: string;
 	fields: Array<{ fieldId: string; optionId: string }>;
+	/** The base push saves on the link once the fields are set */
+	record: BoardRecord;
 }
 
 /** What push will change on the board, read while planning (#1218) */
@@ -180,16 +224,17 @@ export async function planProjectBoard(
 				step
 			): Array<{
 				target: SyncTask;
+				step: PlanStep;
 				number?: number;
 			}> => {
 				const target = byKey.get(key(step.tag, step.taskId));
 				if (!target || step.action === 'close') return [];
-				if (step.action === 'create') return [{ target }];
+				if (step.action === 'create') return [{ target, step }];
 				// A recovered link is on the step only
 				const link = getLink(target.task, repo);
 				const number = link?.issueNumber ?? step.issueNumber;
 				return number !== undefined && !link?.imported
-					? [{ target, number }]
+					? [{ target, step, number }]
 					: [];
 			}
 		);
@@ -199,54 +244,62 @@ export async function planProjectBoard(
 			config.fieldNames
 		);
 
-		const states = new Map(
-			[...new Set(tasks.map((t) => t.tag))].map((tag) => [
-				tag,
-				createDependencyState(
-					tasks.filter((t) => t.tag === tag).map((t) => t.task)
-				)
-			])
-		);
+		const states = dependencyStates(tasks);
 		const plan: BoardPlan = {
 			boardId: board.id,
 			fieldNames: config.fieldNames,
 			changes: [],
 			counts: { add: 0, status: 0, priority: 0 }
 		};
-		for (const { target, number } of targets) {
+		for (const { target, step, number } of targets) {
 			const issue = number === undefined ? undefined : issues.get(number);
 			if (number !== undefined && !issue) continue;
 			const item = issue?.item;
+			const state = states.get(target.tag) as DependencyState;
+			const base = boardBase(
+				target.task,
+				getLink(target.task, repo),
+				state,
+				config
+			);
 			const change: BoardChange = {
 				task: target.task,
+				tag: target.tag,
 				number,
 				issueId: issue?.id,
 				itemId: item?.id,
-				fields: []
+				fields: [],
+				record: { ...base }
 			};
-			const wanted = boardOptions(
-				target.task,
-				states.get(target.tag) as ReturnType<typeof createDependencyState>,
-				config
-			);
+			// Done, but its issue stays open until the pull request merges (#1227)
+			const status = step.pullRequest ? 'review' : target.task.status;
+			const wanted = boardOptions({ ...target.task, status }, state, config);
 			for (const kind of ['status', 'priority'] as const) {
 				const field = board.fields[kind];
 				const name = wanted[kind];
 				if (!field || !name) continue;
-				const option = field.options.find(
-					(o) => o.name.toLowerCase() === name.toLowerCase()
-				);
+				const option = field.options.find((o) => sameName(o.name, name));
 				if (!option) {
 					const warning = `${project} field "${config.fieldNames[kind]}" has no option "${name}"; add it on GitHub or map it in github.project.${kind}.options`;
 					if (!warnings.includes(warning)) warnings.push(warning);
 					continue;
 				}
-				if (item?.[kind] === option.id) continue;
-				change.fields.push({ fieldId: field.id, optionId: option.id });
-				plan.counts[kind]++;
+				if (item?.[kind] !== option.id) {
+					// Unchanged here since the last sync: the card's value is
+					// someone else's change, and stays (#1228)
+					if (item && sameName(base[kind], name)) continue;
+					change.fields.push({ fieldId: field.id, optionId: option.id });
+					plan.counts[kind]++;
+				}
+				change.record[kind] = name;
 			}
 			if (!item) plan.counts.add++;
-			if (!item || change.fields.length > 0) plan.changes.push(change);
+			const recorded = (['status', 'priority'] as const).every(
+				(kind) => change.record[kind] === base[kind]
+			);
+			if (!item || change.fields.length > 0 || !recorded) {
+				plan.changes.push(change);
+			}
 		}
 		return { board: plan, warnings };
 	} catch (error) {
@@ -254,6 +307,78 @@ export async function planProjectBoard(
 		return { warnings: [...warnings, notSynced(message)] };
 	}
 }
+
+/** A card's Status: its option name, and the task status that maps to it */
+export interface Card {
+	name: string;
+	status?: TaskStatus;
+	/** The Status option at the last sync, to tell whether the card moved */
+	base?: string;
+}
+
+/**
+ * The Status of each linked task's card, for pull (#1228). Only cards with
+ * a base are read, since pull can't tell who moved one without it. Never
+ * throws: a problem is a warning
+ * @param all Every task in the tags, for dependency state; defaults to `tasks`
+ */
+export async function readCards(
+	client: GitHubClient,
+	raw: unknown,
+	repo: string,
+	tasks: SyncTask[],
+	all: SyncTask[] = tasks
+): Promise<{ cards: Map<number, Card>; warnings: string[] }> {
+	const cards = new Map<number, Card>();
+	const config = projectConfigFrom(raw);
+	if (typeof config === 'string') {
+		const linked = tasks.some(({ task }) => getLink(task, repo));
+		return { cards, warnings: linked ? [notRead(config)] : [] };
+	}
+	const states = dependencyStates(all);
+	const bases = new Map<number, string>();
+	for (const { tag, task } of tasks) {
+		const link = getLink(task, repo);
+		if (!link || link.imported) continue;
+		const state = states.get(tag) as DependencyState;
+		const base = boardBase(task, link, state, config).status;
+		if (base) bases.set(link.issueNumber, base);
+	}
+	const numbers = [...bases.keys()];
+	if (numbers.length === 0) return { cards, warnings: [] };
+	try {
+		const board = await client.getProject(
+			config.owner,
+			config.number,
+			config.fieldNames
+		);
+		const options = board?.fields.status?.options;
+		if (!board || !options) {
+			const what = `project ${config.owner}/${config.number} or its "${config.fieldNames.status}" field`;
+			return { cards, warnings: [notRead(`${what} was not found`)] };
+		}
+		const items = await client.getProjectItems(
+			numbers,
+			board.id,
+			config.fieldNames
+		);
+		for (const [n, { item }] of items) {
+			const name = options.find((o) => o.id === item?.status)?.name;
+			if (!name) continue;
+			const status = [...config.options.status].find(([, o]) =>
+				sameName(o, name)
+			)?.[0] as TaskStatus | undefined;
+			cards.set(n, { name, status, base: bases.get(n) });
+		}
+		return { cards, warnings: [] };
+	} catch (error) {
+		const message = error instanceof Error ? error.message : String(error);
+		return { cards, warnings: [notRead(message)] };
+	}
+}
+
+const notRead = (reason: string) =>
+	`Project board not read, card moves not pulled: ${reason}`;
 
 export interface BoardCounts {
 	/** Issues added to the board */
@@ -272,7 +397,13 @@ export async function syncProjectBoard(
 	client: GitHubClient,
 	board: BoardPlan,
 	repo: string,
-	pace: () => Promise<void>
+	pace: () => Promise<void>,
+	/** Saves a card's new base on its task's link (#1228) */
+	save: (change: {
+		task: SyncTask['task'];
+		tag: string;
+		record: BoardRecord;
+	}) => Promise<void>
 ): Promise<BoardCounts> {
 	const counts: BoardCounts = { added: 0, updated: 0, warnings: [] };
 	try {
@@ -308,6 +439,7 @@ export async function syncProjectBoard(
 				await client.setProjectField(board.boardId, itemId, fieldId, optionId);
 				counts.updated++;
 			}
+			await save(change);
 		}
 	} catch (error) {
 		const message = error instanceof Error ? error.message : String(error);

@@ -276,3 +276,52 @@ describe('project board (#1191)', () => {
 		});
 	});
 });
+
+describe('syncing against the last sync (#1227, #1228)', () => {
+	it('lists an unchanged issue held open until its pull request merges', () => {
+		const text = plain(
+			formatPlan({
+				repo: 'acme/app',
+				orphans: [],
+				steps: [
+					{
+						action: 'skip',
+						tag: 'master',
+						taskId: '2',
+						title: 'Ship',
+						issueNumber: 2,
+						pullRequest: 20,
+						reason: '#2 stays open until pull request #20 merges'
+					}
+				]
+			})
+		);
+
+		expect(text).toContain(
+			'skip   [master] 2 Ship -> #2 (#2 stays open until pull request #20 merges)'
+		);
+	});
+
+	it('marks a status taken from a moved board card', () => {
+		const text = plain(
+			formatPullPlan({
+				repo: 'acme/app',
+				steps: [
+					{
+						action: 'apply',
+						tag: 'master',
+						taskId: '2',
+						title: 'Ship',
+						issueNumber: 2,
+						from: 'pending',
+						to: 'in-progress',
+						card: 'In progress',
+						issueStatus: 'pending'
+					}
+				]
+			})
+		);
+
+		expect(text).toContain('pending -> in-progress (board)');
+	});
+});

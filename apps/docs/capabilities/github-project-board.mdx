@@ -1,0 +1,60 @@
+---
+title: GitHub Project Board
+sidebarTitle: "Project Board"
+description: "Keep a GitHub Projects board's Status and Priority in step with your tasks on github push, and read moved cards back on pull"
+---
+
+To keep a GitHub Projects board in step, name it in `.taskgraph/config.json`: the user or organization that owns it, and its number (the `3` in `github.com/orgs/acme/projects/3`):
+
+```json
+{
+  "github": {
+    "project": { "owner": "acme", "number": 3 }
+  }
+}
+```
+
+Push then adds each issue it manages to the board, new and existing, and sets two single-select fields:
+
+| Field | Task | Option |
+|-------|------|--------|
+| Status | `pending`, its dependencies done | Ready |
+| Status | `pending`, a dependency not done | Blocked |
+| Status | `in-progress` | In progress |
+| Status | `review` | In review |
+| Status | `done` | Done |
+| Status | `deferred`, `cancelled`, `blocked` | Deferred, Cancelled, Blocked |
+| Priority | `critical`, `high`, `medium`, `low` | Critical, High, Medium, Low |
+
+So a task moves from Blocked to Ready on the next push after its dependencies are done. Option names are matched without regard to case. When your board names them differently, set the field name or any option name; the rest keep the defaults:
+
+```json
+{
+  "github": {
+    "project": {
+      "owner": "acme",
+      "number": 3,
+      "status": { "field": "Stage", "options": { "pending": "Todo", "review": "QA" } },
+      "priority": { "options": { "critical": "P0", "high": "P1", "medium": "P2", "low": "P3" } }
+    }
+  }
+}
+```
+
+Push reads the board's fields once per run and changes a value only when the task changed since the last push or pull and the board holds something else. A card someone moved on GitHub stays where they put it while its task is unchanged here, so a push from a clone that is behind can't move it back; `taskgraph github pull` brings the move into the task (see [Pulling status](/capabilities/github-sync#pulling-status)). Each task's link records the Status and Priority option names at the last sync to compare against. A task pushed by an older version has no record yet: its Status record is taken to be the option its last pushed status maps to, which is what that push set, and its Priority is set where it differs, as before. It doesn't create boards, fields or options, and it leaves imported issues alone. A board push can't find or read, a field it lacks, or an option name it doesn't have is a warning after the counts (`warnings` in `--json` output and the MCP result), and the rest of the push goes ahead; the counts then say `project board: not synced (see warning)`. `gh` needs the `project` scope to write to a board: run `gh auth refresh -s project` once.
+
+## Built-in workflows
+
+New GitHub Projects boards come with built-in workflows, and several of them set the same Status field push sets:
+
+| Workflow | Sets Status when |
+|----------|------------------|
+| Item added to project | an issue or pull request is added to the board |
+| Item reopened | an issue is reopened |
+| Item closed | an issue is closed |
+| Pull request linked to issue | a pull request that closes the issue is opened |
+| Pull request merged | a pull request on the board is merged |
+
+Each one moves a card that push set, for example from In review back to In progress when a pull request with `Closes #2` opens. Push then leaves the card where the workflow put it, because the task didn't change, and the next `pull` makes it the task's status. Turn these workflows off under the board's **Workflows** menu, or point each at the option push would set, for example "Pull request linked to issue" at In review and "Item closed" at Done. GitHub's API can't change workflows, so this is a setting you change by hand.
+
+Push reads the board while it plans, once per run, so the plan and `--dry-run` show what changes there, such as `project board: 1 to add, 2 Status and 1 Priority to set` (`plan.project` in `--json` output: `add`, `status` and `priority`). When neither the issues nor the board need a change, push prints `GitHub is already up to date.` and stops without asking.
