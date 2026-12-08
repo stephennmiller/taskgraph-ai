@@ -74,6 +74,7 @@ function fakeRun(
 			},
 			remove: async (worktree: string) => {
 				calls.removed.push(worktree);
+				return true;
 			},
 			resolve: async (t: ParallelTask, budgetUsd?: number) => {
 				calls.resolved.push(`${t.id}:${budgetUsd}`);
@@ -105,6 +106,19 @@ function fakeRun(
 }
 
 describe('runMergingWaves', () => {
+	it('reports a merged task whose worktree git kept', async () => {
+		const { calls, deps } = fakeRun([wave([task('1'), task('2')])]);
+		deps.remove = async (worktree: string) => {
+			calls.removed.push(worktree);
+			return !worktree.endsWith('task-2');
+		};
+
+		const result = await runMergingWaves({ parallel: 2 }, deps);
+
+		expect(calls.done).toEqual(['1', '2']);
+		expect(result.worktreeLeftIds).toEqual(['2']);
+	});
+
 	it('merges each finished task, marks it done and runs the next wave until nothing is ready', async () => {
 		const { calls, deps } = fakeRun([
 			wave([task('1')]),

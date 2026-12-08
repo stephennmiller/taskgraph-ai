@@ -3,7 +3,11 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { findTaskCommits, taskCommitTag } from './task-commits.js';
+import {
+	findTaskCommits,
+	taskCommitTag,
+	withTagMarker
+} from './task-commits.js';
 
 describe('findTaskCommits', () => {
 	let dir: string;
@@ -70,5 +74,19 @@ describe('findTaskCommits', () => {
 		dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tm-task-commits-'));
 
 		expect(await findTaskCommits(dir, '3')).toEqual([]);
+	});
+});
+
+describe('withTagMarker', () => {
+	it('puts the tag in the marker', () => {
+		expect(withTagMarker('Commit with [task <id>] in it', 'auth')).toBe(
+			'Commit with [task auth/<id>] in it'
+		);
+	});
+
+	it('keeps replacement patterns in the tag literal', () => {
+		expect(withTagMarker('x [task <id>] y', "a$&b$`c$'")).toBe(
+			"x [task a$&b$`c$'/<id>] y"
+		);
 	});
 });
