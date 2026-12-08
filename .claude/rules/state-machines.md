@@ -268,7 +268,10 @@ A 4-process stress run (20 mixed writes each) lost no update.
 IDs are saved as strings. Each written task and subtask has its keys in a
 fixed order ending with `id`, and a tag's metadata holds no
 `lastModified`/`taskCount`/`completedCount` (dropped on write), so plain
-`git merge` (GitHub) merges edits and appends cleanly (#1209). The git merge driver
+`git merge` (GitHub) merges edits and appends cleanly (#1209).
+`taskgraph format` (`formatTasksFile`) saves every tag unchanged through
+`mutateTags`, so a project can commit a layout change on its own; `--check`
+writes nothing and exits 1 when that save would change the file (#1225). The git merge driver
 (`git/merge-driver/merge-tasks-json.ts`) is a pure three-way merge that
 matches tasks by ID; an ID both sides added is renumbered on the incoming
 side with its references.

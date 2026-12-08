@@ -1,0 +1,120 @@
+/**
+ * @fileoverview formatTasksFile against a real tasks.json (#1225): it
+ * rewrites an older layout without changing a task, and with `check` only
+ * says whether it would.
+ */
+
+import * as fs from 'node:fs';
+import * as os from 'node:os';
+import * as path from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { ERROR_CODES } from '../../../src/common/errors/taskgraph-error.js';
+import { FileStorage } from '../../../src/modules/storage/adapters/file-storage/file-storage.js';
+import { formatTasksFile } from '../../../src/modules/storage/adapters/file-storage/format-tasks-file.js';
+
+// The layout before 0.64.6: summary keys in metadata, id first
+const OLD_LAYOUT = {
+	master: {
+		tasks: [
+			{
+				id: '1',
+				title: 'Set up',
+				status: 'done',
+				dependencies: [],
+				subtasks: [
+					{
+						id: '1',
+						title: 'Init',
+						status: 'done',
+						dependencies: [],
+						parentId: '1'
+					}
+				]
+			}
+		],
+		metadata: {
+			lastModified: '2026-01-01T00:00:00.000Z',
+			taskCount: 1,
+			completedCount: 1,
+			created: '2026-01-01T00:00:00.000Z'
+		}
+	},
+	feature: {
+		tasks: [
+			{
+				id: '2',
+				title: 'Build',
+				status: 'pending',
+				dependencies: ['1'],
+				subtasks: []
+			}
+		],
+		metadata: { lastModified: '2026-01-01T00:00:00.000Z', taskCount: 1 }
+	}
+};
+
+describe('formatTasksFile', () => {
+	let projectDir: string;
+	let tasksPath: string;
+
+	const read = () => fs.readFileSync(tasksPath, 'utf-8');
+	const allTasks = async (storage: FileStorage) => ({
+		master: await storage.loadTasks('master'),
+		feature: await storage.loadTasks('feature')
+	});
+
+	beforeEach(() => {
+		projectDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tm-format-'));
+		tasksPath = path.join(projectDir, '.taskgraph', 'tasks', 'tasks.json');
+		fs.mkdirSync(path.dirname(tasksPath), { recursive: true });
+		fs.writeFileSync(tasksPath, JSON.stringify(OLD_LAYOUT, null, 2));
+	});
+
+	afterEach(() => {
+		fs.rmSync(projectDir, { recursive: true, force: true });
+	});
+
+	it('with check, reports an old layout and writes nothing', async () => {
+		const before = read();
+
+		const result = await formatTasksFile(projectDir, true);
+
+		expect(result).toEqual({ path: tasksPath, changed: true });
+		expect(read()).toBe(before);
+	});
+
+	it('rewrites every tag in the current layout without changing a task', async () => {
+		const storage = new FileStorage(projectDir);
+		const tasksBefore = await allTasks(storage);
+
+		const result = await formatTasksFile(projectDir);
+
+		expect(result.changed).toBe(true);
+		const saved = JSON.parse(read());
+		for (const tag of ['master', 'feature']) {
+			expect(saved[tag].metadata).not.toHaveProperty('lastModified');
+			expect(saved[tag].metadata).not.toHaveProperty('taskCount');
+			expect(Object.keys(saved[tag].tasks[0]).at(-1)).toBe('id');
+		}
+		expect(saved.master.metadata.created).toBe('2026-01-01T00:00:00.000Z');
+		expect(await allTasks(storage)).toEqual(tasksBefore);
+	});
+
+	it('reports a file already in the current layout as unchanged', async () => {
+		await formatTasksFile(projectDir);
+		const formatted = read();
+
+		expect((await formatTasksFile(projectDir, true)).changed).toBe(false);
+		expect((await formatTasksFile(projectDir)).changed).toBe(false);
+		expect(read()).toBe(formatted);
+	});
+
+	it('refuses a project without tasks.json', async () => {
+		fs.rmSync(tasksPath);
+
+		await expect(formatTasksFile(projectDir, true)).rejects.toMatchObject({
+			code: ERROR_CODES.NOT_FOUND
+		});
+		expect(fs.existsSync(tasksPath)).toBe(false);
+	});
+});

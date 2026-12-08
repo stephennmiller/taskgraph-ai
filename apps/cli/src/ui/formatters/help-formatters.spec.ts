@@ -39,7 +39,8 @@ const ALLOWED_COMMANDS = new Set([
 	'archive',
 	'tags',
 	'depend',
-	'fix-dependencies'
+	'fix-dependencies',
+	'format'
 ]);
 
 const allRows = () => HELP_GROUPS.flatMap((group) => group.commands);
@@ -68,11 +69,11 @@ describe('formatHelp', () => {
 	// 37 with doctor (#256). 38 with upgrade (#696). 35 once remove-subtask
 	// and the dependency commands merged, 32 once update-task,
 	// complexity-report and scope-up / scope-down merged (#882). 33 with go
-	// (#957).
-	it('lists at most 33 rows with no repeated command', () => {
+	// (#957). 34 with format (#1225).
+	it('lists at most 34 rows with no repeated command', () => {
 		const names = rowNames();
 
-		expect(names.length).toBeLessThanOrEqual(33);
+		expect(names.length).toBeLessThanOrEqual(34);
 		expect(new Set(names).size).toBe(names.length);
 	});
 

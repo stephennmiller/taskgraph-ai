@@ -120,7 +120,14 @@ export const HELP_GROUPS: readonly HelpGroup[] = [
 				desc: 'Move finished tasks out, or restore one'
 			},
 			{ name: 'depend', desc: 'Add or --remove a dependency' },
-			{ name: 'fix-dependencies', desc: 'Fix invalid dependencies, or --check' }
+			{
+				name: 'fix-dependencies',
+				desc: 'Fix invalid dependencies, or --check'
+			},
+			{
+				name: 'format',
+				desc: 'Rewrite tasks.json in the current layout'
+			}
 		]
 	}
 ];
