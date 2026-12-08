@@ -264,6 +264,18 @@ describe('GitHub push - project board', () => {
 		expect(result.project).toEqual({ added: 3, updated: 6, synced: true });
 	});
 
+	it('does not create issues again when another push created them after the plan (#1218)', async () => {
+		await setup();
+		const plan = await domain.planPush({ repo: REPO });
+		// Another push, such as a second terminal, runs while this one waits to confirm
+		await push();
+
+		await expect(domain.push({ repo: REPO, delayMs: 0 }, plan)).rejects.toThrow(
+			/changed since/
+		);
+		expect(github.issues).toHaveLength(3);
+	});
+
 	it('marks the plan as syncing a board only when one is configured', async () => {
 		await setup();
 		await push();

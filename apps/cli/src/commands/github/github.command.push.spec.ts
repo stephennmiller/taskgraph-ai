@@ -71,6 +71,25 @@ describe('GithubCommand push', () => {
 		expect(output()).toContain('GitHub is already up to date.');
 	});
 
+	it('keeps `project` in --json --yes output when nothing changes (#1218)', async () => {
+		github.planPush.mockResolvedValue({
+			...PLAN,
+			steps: [PLAN.steps[2]],
+			orphans: [],
+			projectBoard: true,
+			project: { add: 0, status: 0, priority: 0 }
+		});
+		github.push.mockResolvedValue(RESULT({ dryRun: true }));
+
+		await (command as any).runPush({ yes: true, json: true });
+
+		expect(JSON.parse(output()).project).toEqual({
+			added: 0,
+			updated: 0,
+			synced: true
+		});
+	});
+
 	describe('warnings (#1217)', () => {
 		let errorSpy: any;
 		const warned = RESULT({

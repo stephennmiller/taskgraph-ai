@@ -282,10 +282,17 @@ Examples:
 				{ ...pushOptions, dryRun: true },
 				plan
 			);
-			this.print(options, { ...result, dryRun: false }, [
-				formatPlan(plan),
-				formatUpToDate(plan)
-			]);
+			// As a real push reports it: --json with --yes had `project` before (#1218)
+			const project = plan.projectBoard && {
+				added: 0,
+				updated: 0,
+				synced: plan.project !== undefined
+			};
+			this.print(
+				options,
+				{ ...result, dryRun: false, ...(project && { project }) },
+				[formatPlan(plan), formatUpToDate(plan)]
+			);
 			this.warn(options, result.warnings);
 			return result;
 		}

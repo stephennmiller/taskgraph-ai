@@ -2,6 +2,10 @@
  * @fileoverview Pure planner: local tasks + links + GitHub state -> steps
  */
 
+import {
+	ERROR_CODES,
+	TaskGraphError
+} from '../../../common/errors/taskgraph-error.js';
 import type { Task } from '../../../common/types/index.js';
 import type {
 	GitHubLink,
@@ -186,4 +190,26 @@ export function planSync(input: PlanInput): PushPlan {
 	}
 
 	return { repo, steps, orphans };
+}
+
+/**
+ * A plan shown before a prompt is stale once another push linked a task it
+ * would create: running it would open a second issue (#1218)
+ */
+export function assertStillNew(plan: PushPlan, now: SyncTask[]): void {
+	const key = (tag: string, id: string) => `${tag}\u0000${id}`;
+	const creates = new Set(
+		plan.steps
+			.filter((s) => s.action === 'create')
+			.map((s) => key(s.tag, s.taskId))
+	);
+	const linked = now.some(
+		(t) => creates.has(key(t.tag, String(t.task.id))) && storedLink(t.task)
+	);
+	if (linked) {
+		throw new TaskGraphError(
+			'The tasks changed since the plan: another push linked a task this one would create. Nothing was written; run push again',
+			ERROR_CODES.VALIDATION_ERROR
+		);
+	}
 }

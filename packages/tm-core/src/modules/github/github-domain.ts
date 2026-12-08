@@ -30,7 +30,7 @@ import { type BoardPlan, planProjectBoard } from './services/project-board.js';
 import { executePush } from './services/push-executor.js';
 import { planPull } from './services/pull-planner.js';
 import { followRenames, saveRenamed } from './services/repo-rename.js';
-import { getLink, planSync } from './services/sync-planner.js';
+import { assertStillNew, getLink, planSync } from './services/sync-planner.js';
 import type {
 	GitHubLink,
 	GitHubStatus,
@@ -168,7 +168,11 @@ export class GitHubDomain {
 		}
 
 		// A plan is written once
-		if (planned) this.prepared.delete(planned);
+		if (planned) {
+			this.prepared.delete(planned);
+			// The tasks may have changed while the user read the plan
+			assertStillNew(plan, await this.loadTasks(this.resolveTag(options)));
+		}
 		await this.saveRenamed(plan.repo, renamed);
 		const done = await executePush(plan, tasks, {
 			client,
