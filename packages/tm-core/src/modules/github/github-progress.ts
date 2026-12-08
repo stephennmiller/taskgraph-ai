@@ -16,20 +16,40 @@ import { TASKGRAPH_PROGRESS_FILE } from '../../common/constants/paths.js';
 import type { Task } from '../../common/types/index.js';
 import { FileOperations } from '../storage/adapters/file-storage/file-operations.js';
 import {
+	type ProgressMode,
 	ProgressStore,
 	type SentProgress
 } from '../storage/adapters/file-storage/progress-cache.js';
 import { type TaskClaim, withoutClaim } from '../tasks/utils/claim.js';
 import type { GitHubDomain, GitHubDomainOptions } from './github-domain.js';
-import { DEFAULT_LABEL_PREFIX } from './services/issue-renderer.js';
+import {
+	DEFAULT_LABEL_PREFIX,
+	parseMarker
+} from './services/issue-renderer.js';
 import { sameStatus, statusFromIssue } from './services/issue-status.js';
+import {
+	type ProgressSwitchResult,
+	switchProgress
+} from './progress-switch.js';
 import { sentOf, writeProgress } from './services/progress-writer.js';
 import { getLink } from './services/sync-planner.js';
-import type { GitHubLink, PullPlan, PushPlan, SyncTask } from './types.js';
+import type {
+	GitHubLink,
+	PullPlan,
+	PushPlan,
+	RemoteIssue,
+	SyncTask
+} from './types.js';
 
 type Host = Pick<
 	GitHubDomain,
-	'resolveRepo' | 'client' | 'loadTasks' | 'requireTasks' | 'currentLogin'
+	| 'resolveRepo'
+	| 'client'
+	| 'loadTasks'
+	| 'requireTasks'
+	| 'currentLogin'
+	| 'requireLogin'
+	| 'pull'
 >;
 
 /** What a status change did on GitHub; empty in mode 'file' */
@@ -63,7 +83,7 @@ export class GitHubProgress {
 
 	constructor(
 		private readonly host: Host,
-		projectRoot: string,
+		private readonly projectRoot: string,
 		private readonly options: GitHubDomainOptions,
 		private readonly env: NodeJS.ProcessEnv = process.env
 	) {
@@ -135,6 +155,46 @@ export class GitHubProgress {
 				await this.write(name);
 			}
 		}
+	}
+
+	/** `github progress on|off`: see progress-switch.ts */
+	switchTo(
+		to: ProgressMode,
+		options: { repo?: string } = {}
+	): Promise<ProgressSwitchResult> {
+		return switchProgress(this.host, this.projectRoot, this.store.mode, to, {
+			...options,
+			queued: () => this.queued()
+		});
+	}
+
+	/**
+	 * `github push --flush-only`: flush the tag's outbox (the active tag's,
+	 * or every tag's with allTags). Throws on a failed write
+	 * @returns How many were sent and how many still wait for a push
+	 */
+	async flushCounted(
+		options: { tag?: string; allTags?: boolean } = {}
+	): Promise<{ sent: number; queued: number }> {
+		const tag = options.allTags ? undefined : this.tagOf(options.tag);
+		const before = await this.queued(tag);
+		await this.flush(tag);
+		const queued = await this.queued(tag);
+		return { sent: before - queued, queued };
+	}
+
+	/** For `github status`: the mode, and how many changes are queued */
+	async summary(): Promise<{ progress: ProgressMode; queued: number }> {
+		return { progress: this.store.mode, queued: await this.queued() };
+	}
+
+	/** How many entries the outbox holds, in the tag or in every tag */
+	async queued(tag?: string): Promise<number> {
+		let count = 0;
+		for (const [name, keys] of await this.store.pendingKeys()) {
+			if (tag === undefined || name === tag) count += keys.length;
+		}
+		return count;
 	}
 
 	/**
@@ -291,6 +351,70 @@ export class GitHubProgress {
 		);
 		await this.store.settle(tag, new Map([[id, sentOf(saved as Task)]]));
 		return true;
+	}
+
+	/**
+	 * A task this clone has no link for (a fresh clone, or a teammate's
+	 * after `github progress on` took links out of tasks.json) finds its
+	 * issue by the marker in the body and takes the issue's status and
+	 * assignee, so push doesn't open a second issue. Any author counts:
+	 * `remote` was listed by the bare label, which only people with triage
+	 * access can add.
+	 * @returns The tasks, read again when one was relinked
+	 */
+	async relink(
+		repo: string,
+		tag: string | undefined,
+		tasks: SyncTask[],
+		remote: RemoteIssue[]
+	): Promise<SyncTask[]> {
+		if (!this.enabled) return tasks;
+		const linked = new Set(
+			tasks.map(({ task }) => getLink(task, repo)?.issueNumber)
+		);
+		const byMarker = new Map<string, RemoteIssue>();
+		for (const issue of remote) {
+			const marker = parseMarker(issue.body);
+			if (marker && !linked.has(issue.number)) {
+				byMarker.set(`${marker.tag}\u0000${marker.id}`, issue);
+			}
+		}
+		const syncedAt = (this.options.now?.() ?? new Date()).toISOString();
+		let relinked = false;
+		for (const { tag, task } of tasks) {
+			const issue = byMarker.get(`${tag}\u0000${task.id}`);
+			if (!issue || task.metadata?.github) continue;
+			const status = statusFromIssue(
+				issue,
+				undefined,
+				this.options.getLabelPrefix?.()
+			);
+			const assignee = issue.assignees[0];
+			const github: GitHubLink = {
+				repo,
+				issueNumber: issue.number,
+				url: issue.url,
+				syncedAt,
+				lastPushedStatus: status,
+				bodyHash: '',
+				...(assignee && { assignee })
+			};
+			const saved = await this.host.requireTasks().modifyTask(
+				task.id,
+				(current) => ({
+					status,
+					assignee,
+					metadata: { ...current.metadata, github }
+				}),
+				tag
+			);
+			await this.store.settle(
+				tag,
+				new Map([[String(task.id), sentOf(saved as Task)]])
+			);
+			relinked = true;
+		}
+		return relinked ? this.host.loadTasks(tag) : tasks;
 	}
 
 	/** After a push: its created and updated tasks are on GitHub now */

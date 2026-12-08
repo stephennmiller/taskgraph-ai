@@ -187,6 +187,7 @@ export type {
 	PushResult,
 	UnlinkResult,
 	PlanStep,
+	ProgressSwitchResult,
 	ProgressSyncResult
 } from './modules/github/index.js';
 

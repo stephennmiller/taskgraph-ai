@@ -12,15 +12,17 @@ import {
 	createTmCore,
 	neutralizeTaskData
 } from '@tm/core';
-import { Command } from 'commander';
+import { Argument, Command } from 'commander';
 import { projectOption, tagOption } from '../../utils/shared-options.js';
 import { confirm } from '../../utils/confirm.js';
 import { displayError } from '../../utils/error-handler.js';
 import { formatJson } from '../../utils/json-output.js';
 import { getProjectRoot } from '../../utils/project-root.js';
 import {
+	formatFlush,
 	formatImport,
 	formatPlan,
+	formatProgressSwitch,
 	formatPullPlan,
 	formatPullResult,
 	formatResult,
@@ -52,6 +54,7 @@ interface PushCommandOptions extends CommonOptions {
 	includeDetails?: boolean;
 	closeOrphans?: boolean;
 	strict?: boolean;
+	flushOnly?: boolean;
 }
 
 interface PullCommandOptions extends CommonOptions {
@@ -89,6 +92,7 @@ export class GithubCommand extends Command {
 		this.addPullCommand();
 		this.addImportCommand();
 		this.addUnlinkCommand();
+		this.addProgressCommand();
 	}
 
 	private addStatusCommand(): void {
@@ -121,6 +125,10 @@ export class GithubCommand extends Command {
 			)
 			.option('--close-orphans', 'Close open issues whose task is gone')
 			.option('--strict', 'Exit 1 when the push printed a warning')
+			.option(
+				'--flush-only',
+				'Only send the queued status changes (github.progress "github")'
+			)
 			.addOption(projectOption())
 			.option('--json', 'Print JSON (needs --yes or --dry-run)')
 			.addHelpText(
@@ -249,7 +257,46 @@ Examples:
 		console.log(options.json ? formatJson(status) : formatStatus(status));
 	}
 
+	private addProgressCommand(): void {
+		this.command('progress')
+			.description(
+				'Keep task status and assignees on GitHub (on), or in tasks.json (off)'
+			)
+			.addArgument(new Argument('<state>', 'on or off').choices(['on', 'off']))
+			.option('--repo <owner/name>', 'Repository (default: detected via gh)')
+			.addOption(projectOption())
+			.option('--json', 'Print JSON')
+			.addHelpText(
+				'after',
+				`
+on: pulls once, moves status, assignees and issue links out of tasks.json
+into the gitignored .taskgraph/progress.json, and sets github.progress.
+off: writes them back into tasks.json. Both print what to commit.
+See https://taskgraph-ai.com/capabilities/github-progress
+`
+			)
+			.action((state: 'on' | 'off', options: StatusOptions) =>
+				this.guard(options, async () => {
+					const result = await this.core().github.progress.switchTo(
+						state === 'on' ? 'github' : 'file',
+						{ repo: options.repo }
+					);
+					console.log(
+						options.json ? formatJson(result) : formatProgressSwitch(result)
+					);
+				})
+			);
+	}
+
 	private async runPush(options: PushCommandOptions): Promise<void> {
+		if (options.flushOnly) {
+			const result = await this.core().github.progress.flushCounted({
+				tag: options.tag,
+				allTags: options.allTags
+			});
+			console.log(options.json ? formatJson(result) : formatFlush(result));
+			return;
+		}
 		const pushOptions: PushOptions = {
 			repo: options.repo,
 			tag: options.tag,

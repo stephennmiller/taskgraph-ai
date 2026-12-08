@@ -231,6 +231,56 @@ export class ProgressStore {
 	}
 
 	/**
+	 * `github progress on|off`, under tasks.json's lock (FileStorage
+	 * .switchProgress). To 'github': each item's progress is cached, and
+	 * tasks.json keeps only its status and updatedAt. When the mode is
+	 * already 'github' (a re-run) the entries the cache has stay. To 'file':
+	 * the cache is laid back over tasks.json; a no-op when the mode is
+	 * already 'file', since the cache may be stale then. progress.json stays.
+	 * @param tags Each tag's tasks as stored; the changed ones are replaced
+	 * @returns The tags whose tasks changed
+	 */
+	async switchTo(
+		to: ProgressMode,
+		tags: Map<string, Task[]>
+	): Promise<string[]> {
+		if (to === 'file' && this.mode === 'file') return [];
+		const changed: string[] = [];
+		const update = (tag: string, tasks: Task[]) => {
+			if (isDeepStrictEqual(tasks, tags.get(tag))) return;
+			tags.set(tag, tasks);
+			changed.push(tag);
+		};
+		await this.fileOps.modifyJson(
+			this.filePath,
+			(raw: unknown) => {
+				const data = toProgressData(raw);
+				for (const [tag, stored] of tags) {
+					const entries = Object.hasOwn(data, tag) ? data[tag] : undefined;
+					if (to === 'file') {
+						update(tag, overlayProgress(stored, entries));
+						continue;
+					}
+					const next: Record<string, ProgressRecord> = Object.create(null);
+					const kept = this.mode === 'github' ? entries : undefined;
+					const plan = mapItems(stored, (item, key) => {
+						next[key] = (kept && entryFor(kept, key)) ?? progressOf(item);
+						return withProgress(item, {
+							status: item.status,
+							updatedAt: item.updatedAt
+						});
+					});
+					data[tag] = next;
+					update(tag, plan);
+				}
+				return data;
+			},
+			{ skipWrite: () => to === 'file' }
+		);
+		return changed;
+	}
+
+	/**
 	 * Run a change to a tag's tasks (`stored`, as read from tasks.json under
 	 * its lock). In mode 'github' the change sees the cache laid over them,
 	 * its progress goes to progress.json under that file's lock, and only

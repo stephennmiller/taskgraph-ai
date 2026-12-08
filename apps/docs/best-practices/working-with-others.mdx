@@ -1,0 +1,42 @@
+---
+title: Working with Others
+sidebarTitle: "Working with Others"
+description: "Share one TaskGraph plan between several people: who changes tasks.json, who runs push, and how to hand work over through GitHub issues"
+---
+
+TaskGraph keeps the plan in `.taskgraph/tasks/tasks.json`, a file you commit. For one person with agents, that is all there is to it. With two or more people, a few habits keep the file and GitHub in step.
+
+## Change the plan in one pull request at a time
+
+New tasks, expanded subtasks and edited details are plan changes, and they go through review like code. Keep one open pull request at a time that changes `tasks.json`.
+
+- Edits to different tasks merge cleanly, and with the [merge driver](/capabilities/merge-driver) so do tasks both branches added: the incoming ones are renumbered.
+- Two branches that both add many tasks still make a merge hard to review, and a task's ID can change in the merge. Land one plan change before you start the next.
+
+## Decide who runs push
+
+`taskgraph github push` writes what your clone has to GitHub. Choose one person, or a CI job on the default branch, to push after each merge.
+
+- Push from the default branch. From any other branch, push warns, since GitHub would then show statuses that aren't merged.
+- Pull before you push, so your clone has what teammates changed on GitHub first.
+
+## Hand work over through issues
+
+The GitHub issues are where everyone looks, so use them to hand work over.
+
+- Take a task with `taskgraph next --claim`. It assigns you, and after the next push the issue shows who has it.
+- Put `Closes #N` in the pull request that finishes task `N`'s work. Push keeps the issue open and in review until that pull request merges; the merge closes it, and the next pull marks the task done. See [GitHub Sync](/capabilities/github-sync#what-an-issue-looks-like).
+- Talk about a task in its issue, not in `tasks.json`.
+
+## Or keep progress on GitHub
+
+Without more, each status change is still a commit to `tasks.json`, and on a protected branch a pull request. [Progress on GitHub](/capabilities/github-progress) removes most of the above:
+
+```bash
+taskgraph github progress on
+```
+
+- `set-status` and `next --claim` write the issue and the board card directly. Status changes need no commit, so they can't conflict.
+- A closed issue makes its task done on the next pull, with no commit.
+
+`tasks.json` then changes only with the plan, and the first rule here is the one left to follow.

@@ -26,6 +26,7 @@ taskgraph github pull                   # show the plan, ask, then update the ta
 taskgraph github import --dry-run       # list the open issues that would become tasks
 taskgraph github import                 # add a linked task for each open issue
 taskgraph github unlink 3               # forget the issue task 3 is linked to
+taskgraph github progress on            # keep status and assignees on GitHub
 ```
 
 `push` works on the active tag unless you pass `--tag <name>` or `--all-tags`. Without `--yes` it prints the plan and asks before writing, and it refuses to write at all when it cannot ask (piped output or `--json`). Other options:
@@ -128,13 +129,17 @@ taskgraph github import
 taskgraph github pull -y   # the task for #41 is now done
 ```
 
+## Progress on GitHub
+
+To keep status and assignees on GitHub instead of in `tasks.json`, so a status change needs no commit, run `taskgraph github progress on`. See [Progress on GitHub](/capabilities/github-progress).
+
 ## MCP tools
 
 There is no MCP tool for pull or import, because it changes your local tasks. Use the CLI. Both tools below are in the `all` tier. Set `TASKGRAPH_TOOLS` to `all` (see [MCP Tools](/capabilities/mcp)) to load them. `all` gives the MCP host full project control. Prefer `core` or `standard` unless you need these tools.
 
 ### `github_status`
 
-Read-only. Reports whether `gh` is usable, the repository that would be used, and the counts of linked and unlinked tasks.
+Read-only. Reports whether `gh` is usable, the repository that would be used, the counts of linked and unlinked tasks, where task progress lives (`progress`: `"file"` or `"github"`) and how many changes are queued for GitHub (`queued`).
 
 | Parameter | Description |
 |-----------|-------------|

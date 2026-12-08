@@ -4,6 +4,7 @@
 
 export { GitHubDomain, type GitHubDomainOptions } from './github-domain.js';
 export type { ProgressSyncResult } from './github-progress.js';
+export type { ProgressSwitchResult } from './progress-switch.js';
 export type { GitHubClient } from './adapters/github-client.interface.js';
 export { GhCliClient } from './adapters/gh-cli-client.js';
 export { renderIssue } from './services/issue-renderer.js';

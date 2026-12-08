@@ -1,0 +1,52 @@
+---
+title: Progress on GitHub
+sidebarTitle: "Progress on GitHub"
+description: "Keep task status and assignees on GitHub issues and the board instead of in tasks.json, so a status change needs no commit"
+---
+
+<Note>Experimental. Without it, nothing below changes how TaskGraph works.</Note>
+
+By default a task's status and assignee live in the committed `tasks.json`, so every status change is a commit, and on a protected branch a pull request. With progress on GitHub, the plan (titles, details, dependencies, acceptance criteria) stays in `tasks.json`, and the progress lives on GitHub:
+
+- `set-status` and `next --claim` write the issue's status label, its open or closed state, the assignee and the board card straight away, without changing `tasks.json`. There's nothing to commit.
+- Each clone keeps a copy in `.taskgraph/progress.json`, which git ignores: status, assignee, claims and the issue links. `pull` refreshes it, so a closed issue makes its task `done` with no commit.
+- `tasks.json` keeps each task's status as it was when you turned this on, so the file stays valid for older versions. New tasks are `pending` there.
+
+## Turning it on
+
+```bash
+taskgraph github progress on
+```
+
+It needs `gh` signed in and a GitHub repository, and stops with the fix when either is missing. Then it:
+
+1. Pulls once, so the copy starts from what GitHub has.
+2. Adds `.taskgraph/progress.json` to `.gitignore`.
+3. Sets `"github": { "progress": "github" }` in `.taskgraph/config.json`.
+4. Copies each task's status, assignee, claim and issue link into `progress.json`, then takes the assignee, claim and link out of `tasks.json`, in one write.
+
+It ends by printing the `git add` and `git commit` to run. Merge that commit so every clone works the same way. Running it again changes nothing.
+
+A teammate's clone has no `progress.json` after that merge. Their first `github push` or `github pull` finds each task's issue by the hidden marker in its body and takes the issue's status and assignee, so no issue is opened twice. A task you imported from an issue has no marker; run `taskgraph github import` to link it again.
+
+## When GitHub can't be reached
+
+A status change is saved locally first. When GitHub can't be reached, or `gh` isn't signed in, the command says the change wasn't sent and exits 0. The change waits in a queue:
+
+```bash
+taskgraph github status               # shows "Progress  on GitHub, 2 changes queued"
+taskgraph github push --flush-only    # send just the queued changes
+taskgraph github push                 # sends the queue first, then syncs as usual
+```
+
+`pull` never overwrites a queued change: when GitHub changed the same task, the plan lists it as a conflict and the local status stays. A task with no issue yet waits for `push` to create it. Subtasks have no issues, so their status stays in your clone. During a [loop](/capabilities/loop) run, status changes stay queued and are sent when the loop ends.
+
+## Turning it off
+
+```bash
+taskgraph github progress off
+```
+
+This writes each task's status, assignee, claim and link from `progress.json` back into `tasks.json`, sets `github.progress` to `"file"` and prints what to commit. `progress.json` stays; you can delete it. Changes still queued are in `tasks.json` now, and the next `github push` sends them.
+
+For the habits that keep a shared plan in step, see [Working with Others](/best-practices/working-with-others).

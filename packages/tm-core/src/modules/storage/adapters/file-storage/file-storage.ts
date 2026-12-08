@@ -387,6 +387,23 @@ export class FileStorage implements IStorage {
 		return result;
 	}
 
+	/** See IStorage.switchProgress */
+	async switchProgress(to: ProgressMode): Promise<boolean> {
+		let changed: string[] = [];
+		await this.fileOps.modifyJson(
+			this.pathResolver.getTasksPath(),
+			async (data) =>
+				(
+					await mutateTagsIn(this.formatHandler, data, async (tags) => {
+						changed = await this.progress.switchTo(to, tags);
+						return { changed, result: undefined };
+					})
+				).data,
+			{ skipWrite: () => changed.length === 0 }
+		);
+		return changed.length > 0;
+	}
+
 	/**
 	 * Check if the tasks file exists
 	 */

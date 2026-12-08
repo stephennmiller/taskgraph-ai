@@ -17,6 +17,7 @@ import {
 	type GitHubStatus,
 	type ImportResult,
 	type PlanStep,
+	type ProgressSwitchResult,
 	type PullPlan,
 	type PullResult,
 	type PullStep,
@@ -288,6 +289,18 @@ export function formatStatus(status: GitHubStatus): string {
 		'Linked',
 		`${status.linkedTasks} of ${plural(total, 'task')}`
 	]);
+	if (status.progress === 'github') {
+		rows.push(
+			status.queued > 0
+				? [
+						chalk.yellow('!'),
+						'Progress',
+						`on GitHub, ${plural(status.queued, 'change')} queued`,
+						'Run `taskgraph github push --flush-only` to send them'
+					]
+				: [pass, 'Progress', 'on GitHub, nothing queued']
+		);
+	}
 	const width = Math.max(...rows.map(([, label]) => label.length));
 	return rows
 		.flatMap(([mark, label, value, fix]) => [
@@ -351,4 +364,57 @@ export function formatImport(
 			? 'Next: taskgraph github import'
 			: 'Next: taskgraph github pull -y once issues close'
 	].join('\n');
+}
+
+/**
+ * ✓ Task progress now lives on GitHub
+ *   Pulled 2 changes from GitHub
+ * Commit this so everyone's clone does the same:
+ *   git add .gitignore .taskgraph/config.json .taskgraph/tasks/tasks.json
+ *   git commit -m 'chore: keep task progress on GitHub'
+ */
+export function formatProgressSwitch(result: ProgressSwitchResult): string {
+	result = sanitizeForTerminal(result);
+	const on = result.mode === 'github';
+	const lines = [
+		`${chalk.green('✓')} Task progress ${
+			result.changed.length === 0 ? 'already lives' : 'now lives'
+		} ${on ? 'on GitHub' : 'in tasks.json'}`
+	];
+	if (result.pullError) {
+		lines.push(
+			`  ${theme.muted(withCode(`Didn't pull from GitHub (${result.pullError}); run \`taskgraph github pull\` later`))}`
+		);
+	} else if (result.pulled) {
+		lines.push(`  Pulled ${plural(result.pulled, 'change')} from GitHub`);
+	}
+	if (result.queued) {
+		lines.push(
+			`  ${withCode(`${plural(result.queued, 'change')} never reached GitHub; \`taskgraph github push\` sends them`)}`
+		);
+	}
+	if (result.changed.length === 0) {
+		lines.push(theme.muted('Nothing to commit.'));
+		return lines.join('\n');
+	}
+	const message = on
+		? 'chore: keep task progress on GitHub'
+		: 'chore: keep task progress in tasks.json';
+	lines.push(
+		"Commit this so everyone's clone does the same:",
+		`  git add ${result.changed.join(' ')}`,
+		`  git commit -m '${message}'`
+	);
+	return lines.join('\n');
+}
+
+/** `github push --flush-only` */
+export function formatFlush(result: { sent: number; queued: number }): string {
+	const sent =
+		result.sent > 0
+			? `${chalk.green('✓')} Sent ${plural(result.sent, 'queued change')} to GitHub`
+			: 'Nothing was queued.';
+	return result.queued > 0
+		? `${sent}\n${theme.muted(withCode(`Still queued: ${plural(result.queued, 'change')} to tasks with no issue yet; \`taskgraph github push\` creates them`))}`
+		: sent;
 }
