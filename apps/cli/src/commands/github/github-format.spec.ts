@@ -11,6 +11,8 @@ import {
 	formatPullPlan,
 	formatResult,
 	formatStatus,
+	formatUpToDate,
+	formatWarnings,
 	hasWrites
 } from './github-format.js';
 
@@ -138,11 +140,22 @@ describe('plurals in the push and pull plans', () => {
 	});
 });
 
-describe('formatResult', () => {
-	it('prints each warning under the counts, without terminal controls', () => {
-		const text = formatResult({
+describe('formatWarnings (#1217)', () => {
+	it('prints each warning on its own line, without terminal controls', () => {
+		expect(
+			plain(formatWarnings(['Milestone "v1\u001b[2J" is missing', 'Second']))
+		).toBe('Warning: Milestone "v1" is missing\nWarning: Second');
+	});
+
+	it('leaves warnings out of the plan and the counts, which go to stdout', () => {
+		const result: PushResult = {
 			dryRun: false,
-			plan: { repo: 'acme/app', steps: [], orphans: [] },
+			plan: {
+				repo: 'acme/app',
+				steps: [],
+				orphans: [],
+				warnings: ['plan warning']
+			},
 			created: 1,
 			updated: 0,
 			skipped: 0,
@@ -150,15 +163,14 @@ describe('formatResult', () => {
 			blockedByAdded: 0,
 			blockedByRemoved: 0,
 			orphans: [],
-			warnings: ['Milestone "v1\u001b[2J" is missing']
-		});
+			warnings: ['plan warning', 'write warning']
+		};
 
-		expect(plain(text)).toBe(
-			[
-				'Push complete',
-				'  created 1, updated 0, unchanged 0, closed 0',
-				'Warning: Milestone "v1" is missing'
-			].join('\n')
+		expect(plain(formatPlan(result.plan))).not.toContain('Warning');
+		expect(plain(formatResult(result))).toBe(
+			['Push complete', '  created 1, updated 0, unchanged 0, closed 0'].join(
+				'\n'
+			)
 		);
 	});
 });
@@ -179,28 +191,6 @@ describe('blocked-by relationships (#1186)', () => {
 		);
 		expect(hasWrites(plan)).toBe(true);
 	});
-
-	it('prints the plan warning once, and a warning from the write in the result', () => {
-		const planWarning = 'issue dependencies unavailable';
-		const result: PushResult = {
-			dryRun: false,
-			plan: { ...plan, blockedBy: undefined, warnings: [planWarning] },
-			created: 0,
-			updated: 0,
-			skipped: 0,
-			closed: 0,
-			blockedByAdded: 1,
-			blockedByRemoved: 0,
-			orphans: [],
-			warnings: [planWarning, 'write failed']
-		};
-
-		expect(plain(formatPlan(result.plan))).toContain(`Warning: ${planWarning}`);
-		const text = plain(formatResult(result));
-		expect(text).toContain('  blocked-by relationships: added 1, removed 0');
-		expect(text).toContain('Warning: write failed');
-		expect(text).not.toContain(planWarning);
-	});
 });
 
 describe('project board (#1191)', () => {
@@ -219,20 +209,70 @@ describe('project board (#1191)', () => {
 
 	it('counts the board changes when a board is configured', () => {
 		const text = plain(
-			formatResult({ ...result, project: { added: 1, updated: 3 } })
+			formatResult({
+				...result,
+				project: { added: 1, updated: 3, synced: true }
+			})
 		);
 
 		expect(text).toContain('  project board: added 1, fields set 3');
+	});
+
+	// #1217: a skipped board must not read as one found in step
+	it('says the board was not synced when push could not read it', () => {
+		expect(
+			plain(
+				formatResult({
+					...result,
+					project: { added: 0, updated: 0, synced: false }
+				})
+			)
+		).toContain('  project board: not synced (see warning)');
+		expect(
+			plain(
+				formatResult({
+					...result,
+					project: { added: 1, updated: 1, synced: false }
+				})
+			)
+		).toContain(
+			'  project board: added 1, fields set 1, not fully synced (see warning)'
+		);
 	});
 
 	it('prints no board line without one', () => {
 		expect(plain(formatResult(result))).not.toContain('project board');
 	});
 
-	it('counts a configured board as a write, so an in-sync push still runs', () => {
-		const plan: PushPlan = { repo: 'acme/app', steps: [], orphans: [] };
+	// #1218: the plan reads the board, so an in-step board is no write
+	describe('in the plan', () => {
+		const plan: PushPlan = {
+			repo: 'acme/app',
+			steps: [],
+			orphans: [],
+			projectBoard: true
+		};
 
-		expect(hasWrites(plan)).toBe(false);
-		expect(hasWrites({ ...plan, projectBoard: true })).toBe(true);
+		it.each([
+			[{ add: 0, status: 2, priority: 1 }, '2 Status and 1 Priority to set'],
+			[{ add: 1, status: 1, priority: 0 }, '1 to add, 1 Status to set'],
+			[{ add: 0, status: 0, priority: 0 }, 'up to date']
+		])('shows %j as "%s"', (project, line) => {
+			const withBoard = { ...plan, project };
+
+			expect(plain(formatPlan(withBoard))).toContain(
+				`  project board: ${line}`
+			);
+			expect(hasWrites(withBoard)).toBe(line !== 'up to date');
+			expect(formatUpToDate(withBoard)).toBe('GitHub is already up to date.');
+		});
+
+		it('says the board was not synced when it could not be read', () => {
+			expect(plain(formatPlan(plan))).toContain(
+				'  project board: not synced (see warning)'
+			);
+			expect(hasWrites(plan)).toBe(false);
+			expect(formatUpToDate(plan)).toBe('The issues are already up to date.');
+		});
 	});
 });

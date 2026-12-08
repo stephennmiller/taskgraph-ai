@@ -36,7 +36,10 @@ taskgraph github unlink 3               # forget the issue task 3 is linked to
 | `--include-details` | Add the task `details` and `testStrategy` fields to issue bodies (left out by default). Later pushes keep them without the flag |
 | `--no-include-details` | Remove `details` and `testStrategy` from issues pushed with them |
 | `--close-orphans` | Close open issues whose task no longer exists |
+| `--strict` | Exit 1 when the push printed a warning. Without it a push with warnings exits 0, because the issues did sync |
 | `--json` | Machine-readable output |
+
+Warnings, such as a milestone the repository lacks or a project board push can't read, go to stderr, so they stay visible when stdout is piped. `--json` keeps them in `warnings`.
 
 ### Milestones
 
@@ -107,7 +110,9 @@ So a task moves from Blocked to Ready on the next push after its dependencies ar
 }
 ```
 
-Push reads the board's fields once per run and changes a value only when it differs from what the board holds. It doesn't create boards, fields or options, and it leaves imported issues alone. A board push can't find or read, a field it lacks, or an option name it doesn't have is a warning after the counts (`warnings` in `--json` output and the MCP result), and the rest of the push goes ahead. `gh` needs the `project` scope to write to a board: run `gh auth refresh -s project` once. `--dry-run` doesn't read the board, so with one configured push runs (and asks to confirm) even when no issue changes.
+Push reads the board's fields once per run and changes a value only when it differs from what the board holds. It doesn't create boards, fields or options, and it leaves imported issues alone. A board push can't find or read, a field it lacks, or an option name it doesn't have is a warning after the counts (`warnings` in `--json` output and the MCP result), and the rest of the push goes ahead; the counts then say `project board: not synced (see warning)`. `gh` needs the `project` scope to write to a board: run `gh auth refresh -s project` once.
+
+Push reads the board while it plans, once per run, so the plan and `--dry-run` show what changes there, such as `project board: 1 to add, 2 Status and 1 Priority to set` (`plan.project` in `--json` output: `add`, `status` and `priority`). When neither the issues nor the board need a change, push prints `GitHub is already up to date.` and stops without asking.
 
 ## Pulling status
 
@@ -186,7 +191,7 @@ Creates, updates and closes issues. **It is a preview unless you pass `dryRun: f
 | `includeDetails` | Include `details` and `testStrategy` in bodies. Left out, each issue keeps the choice of its last push; `false` removes them |
 | `closeOrphans` | Close open issues whose task is gone |
 
-The result has the plan (one step per task: `create`, `update`, `skip` or `close`, with a reason, and a `blockedBy` list of the "blocked by" relationships to add and remove), the counts, any orphan issues, `warnings`, such as a configured milestone the repository lacks or issue dependencies GitHub can't give, and with a project board configured, `project`: how many issues were added to it and how many Status and Priority values were set.
+The result has the plan (one step per task: `create`, `update`, `skip` or `close`, with a reason, and a `blockedBy` list of the "blocked by" relationships to add and remove), the counts, any orphan issues, `warnings`, such as a configured milestone the repository lacks or issue dependencies GitHub can't give, and with a project board configured, `plan.project`: how many issues push adds to it and how many Status and Priority values it sets, and after a real push `project`: how many it added and set, with `synced: false` when the board couldn't be read or a write to it failed.
 
 ## What an issue looks like
 

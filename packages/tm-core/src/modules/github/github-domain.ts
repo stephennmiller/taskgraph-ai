@@ -26,6 +26,7 @@ import {
 } from './services/blocked-by.js';
 import { DEFAULT_LABEL_PREFIX } from './services/issue-renderer.js';
 import { planImport } from './services/import-planner.js';
+import { type BoardPlan, planProjectBoard } from './services/project-board.js';
 import { executePush } from './services/push-executor.js';
 import { planPull } from './services/pull-planner.js';
 import { followRenames, saveRenamed } from './services/repo-rename.js';
@@ -67,9 +68,13 @@ export interface GitHubDomainOptions {
 	now?: () => Date;
 }
 
+type Prepared = Awaited<ReturnType<GitHubDomain['prepare']>>;
+
 export class GitHubDomain {
 	private tasksDomain?: TasksDomain;
 	private login?: Promise<string | null>;
+	/** What planPush read, so push runs that plan without reading GitHub again */
+	private readonly prepared = new WeakMap<PushPlan, Prepared>();
 
 	constructor(
 		private readonly projectRoot: string,
@@ -120,13 +125,21 @@ export class GitHubDomain {
 
 	/** Work out what a push would do, without writing anything */
 	async planPush(options: PushOptions = {}): Promise<PushPlan> {
-		const { plan } = await this.prepare(options);
-		return plan;
+		const prepared = await this.prepare(options);
+		this.prepared.set(prepared.plan, prepared);
+		return prepared.plan;
 	}
 
-	async push(options: PushOptions = {}): Promise<PushResult> {
-		const { plan, client, tasks, remote, labelPrefix, renamed } =
-			await this.prepare(options);
+	/**
+	 * @param planned A plan planPush returned for the same options: push
+	 * runs it as shown, reading GitHub (and the board) once per run (#1218)
+	 */
+	async push(
+		options: PushOptions = {},
+		planned?: PushPlan
+	): Promise<PushResult> {
+		const { plan, client, tasks, remote, labelPrefix, board, renamed } =
+			(planned && this.prepared.get(planned)) ?? (await this.prepare(options));
 		const counts = { created: 0, updated: 0, skipped: 0, closed: 0 };
 		const warnings = plan.warnings ?? [];
 
@@ -154,6 +167,8 @@ export class GitHubDomain {
 			};
 		}
 
+		// A plan is written once
+		if (planned) this.prepared.delete(planned);
 		await this.saveRenamed(plan.repo, renamed);
 		const done = await executePush(plan, tasks, {
 			client,
@@ -164,7 +179,7 @@ export class GitHubDomain {
 			milestones: this.options.getMilestones?.(),
 			issueTypes: this.options.getIssueTypes?.(),
 			syncBlockedBy: plan.blockedBy !== undefined,
-			project: this.options.getProject?.(),
+			board,
 			delayMs: options.delayMs,
 			sleep: this.options.sleep,
 			now: this.options.now
@@ -442,8 +457,25 @@ export class GitHubDomain {
 		} catch (error) {
 			plan.warnings = [blockedByWarning(error)];
 		}
-		if (this.options.getProject?.() !== undefined) plan.projectBoard = true;
-		return { plan, client, tasks, remote, labelPrefix, renamed };
+		// The board is read here, so a dry run shows its changes too (#1218)
+		const project = this.options.getProject?.();
+		let board: BoardPlan | null | undefined;
+		if (project !== undefined) {
+			const read = await planProjectBoard(
+				client,
+				project,
+				repo,
+				plan.steps,
+				tasks
+			);
+			board = read.board ?? null;
+			plan.projectBoard = true;
+			if (read.board) plan.project = read.board.counts;
+			if (read.warnings.length > 0) {
+				plan.warnings = [...(plan.warnings ?? []), ...read.warnings];
+			}
+		}
+		return { plan, client, tasks, remote, labelPrefix, board, renamed };
 	}
 
 	private async preparePull(options: PullOptions) {

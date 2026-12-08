@@ -122,11 +122,14 @@ export interface PushPlan {
 	blockedBy?: BlockedByStep[];
 	/** Problems that did not stop the push, such as issue dependencies being unavailable */
 	warnings?: string[];
-	/**
-	 * `github.project` is set: a real push also brings that board in step
-	 * (#1191), which the plan doesn't read, so it may write with no steps
-	 */
+	/** `github.project` is set: push also brings that board in step (#1191) */
 	projectBoard?: boolean;
+	/**
+	 * What push changes on that board: issues to add, and Status and
+	 * Priority values to set (#1218). Left out when no board is configured
+	 * or it couldn't be read; a warning then says why
+	 */
+	project?: { add: number; status: number; priority: number };
 }
 
 export interface PushOptions {
@@ -152,6 +155,13 @@ export interface PushOptions {
 	delayMs?: number;
 }
 
+export interface ProjectCounts {
+	added: number;
+	updated: number;
+	/** False when the board couldn't be read or a write failed; a warning says why (#1217) */
+	synced: boolean;
+}
+
 export interface PushResult {
 	dryRun: boolean;
 	plan: PushPlan;
@@ -166,7 +176,7 @@ export interface PushResult {
 	 * Issues added to the `github.project` board and Status/Priority values
 	 * set there; only on a real push with a board configured (#1191)
 	 */
-	project?: { added: number; updated: number };
+	project?: ProjectCounts;
 	orphans: OrphanIssue[];
 	/** The plan's warnings, and things writing the push could not do, such as a missing milestone */
 	warnings: string[];
