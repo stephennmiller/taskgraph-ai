@@ -303,6 +303,14 @@ function mergeField(
 		return Math.max(ours, theirs);
 	}
 	if (id === undefined && DERIVED_COUNT_FIELDS.has(field)) return ours;
+	// Builds since #1209 drop the tag's lastModified: the side without it wins
+	if (
+		id === undefined &&
+		field === 'lastModified' &&
+		(ours === undefined || theirs === undefined)
+	) {
+		return undefined;
+	}
 
 	if (isObject(ours) && isObject(theirs)) {
 		return mergeObject(isObject(base) ? base : {}, ours, theirs, path, id, ctx);

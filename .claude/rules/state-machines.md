@@ -265,7 +265,10 @@ A 4-process stress run (20 mixed writes each) lost no update.
 | standard        | write to another tag | tagged, master kept |
 | any             | write                | schemaVersion >= 2  |
 
-IDs are saved as strings. The git merge driver
+IDs are saved as strings. Each written task and subtask has its keys in a
+fixed order ending with `id`, and a tag's metadata holds no
+`lastModified`/`taskCount`/`completedCount` (dropped on write), so plain
+`git merge` (GitHub) merges edits and appends cleanly (#1209). The git merge driver
 (`git/merge-driver/merge-tasks-json.ts`) is a pure three-way merge that
 matches tasks by ID; an ID both sides added is renumbered on the incoming
 side with its references.

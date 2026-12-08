@@ -174,7 +174,7 @@ describe('FileStorage claimNextTask', () => {
 		await session().claimNextTask('alice', 'b');
 
 		const saved = JSON.parse(fs.readFileSync(file, 'utf8'));
-		expect(saved.b.metadata).toMatchObject({ ...tagMetadata, taskCount: 1 });
+		expect(saved.b.metadata).toMatchObject({ ...tagMetadata, tags: ['b'] });
 	});
 
 	it('releases the claim when the task goes back to pending', async () => {
