@@ -216,7 +216,7 @@ describe('github.progress "github"', () => {
 			expect(cache()['1'].pending).toBeUndefined();
 		});
 
-		it("never claims a subtask of a task someone else holds, in this run or the next", async () => {
+		it('never claims a subtask of a task someone else holds, in this run or the next', async () => {
 			const sub = {
 				id: '1',
 				parentId: '1',
