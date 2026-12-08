@@ -4,4 +4,7 @@
  */
 
 // Export storage implementations
-export { FileStorage } from './adapters/file-storage/index.js';
+export {
+	FileStorage,
+	formatTasksFile
+} from './adapters/file-storage/index.js';

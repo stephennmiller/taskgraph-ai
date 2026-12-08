@@ -82,7 +82,9 @@ const SKIPPED: Record<string, string> = {
 	'taskgraph models --setup': 'asks its questions on a terminal',
 	'taskgraph list --watch': 'runs until Ctrl-C',
 	'taskgraph list -w': 'runs until Ctrl-C',
-	'taskgraph list -w -c': 'runs until Ctrl-C'
+	'taskgraph list -w -c': 'runs until Ctrl-C',
+	'taskgraph format --check':
+		"exits 1 by design while the fixture's tasks.json isn't in the current layout"
 };
 
 /**
