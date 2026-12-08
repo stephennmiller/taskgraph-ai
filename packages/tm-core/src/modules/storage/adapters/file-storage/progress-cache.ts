@@ -19,7 +19,7 @@ export type ProgressMode = 'file' | 'github';
 type Item = Task | Subtask;
 
 /** One task's or subtask's progress fields, as progress.json holds them */
-interface ProgressEntry {
+interface ProgressRecord {
 	status?: Task['status'];
 	updatedAt?: string;
 	assignee?: string;
@@ -29,12 +29,12 @@ interface ProgressEntry {
 }
 
 /** progress.json: tag -> task or subtask ID -> entry */
-type ProgressData = Record<string, Record<string, ProgressEntry>>;
+type ProgressData = Record<string, Record<string, ProgressRecord>>;
 
 const FIELDS = ['status', 'updatedAt', 'assignee'] as const;
 const META_KEYS = ['github', ...CLAIM_KEYS];
 /** What tasks.json gets for a task this mode adds */
-const NEW_TASK: ProgressEntry = { status: 'pending' };
+const NEW_TASK: ProgressRecord = { status: 'pending' };
 
 /** progress.json as read, with maps safe for any tag or ID key */
 function toProgressData(raw: unknown): ProgressData {
@@ -48,8 +48,8 @@ function toProgressData(raw: unknown): ProgressData {
 	return data;
 }
 
-function progressOf(item: Item): ProgressEntry {
-	const entry: ProgressEntry = {};
+function progressOf(item: Item): ProgressRecord {
+	const entry: ProgressRecord = {};
 	for (const field of FIELDS) {
 		if (item[field] !== undefined) (entry as any)[field] = item[field];
 	}
@@ -63,7 +63,7 @@ function progressOf(item: Item): ProgressEntry {
 }
 
 /** `item` with its progress fields replaced by `entry`'s, keeping key order */
-function withProgress<T extends Item>(item: T, entry: ProgressEntry): T {
+function withProgress<T extends Item>(item: T, entry: ProgressRecord): T {
 	const out: any = { ...item };
 	for (const field of FIELDS) {
 		if (entry[field] === undefined) delete out[field];
@@ -92,13 +92,13 @@ function mapItems(
 	});
 }
 
-const entryFor = (entries: Record<string, ProgressEntry>, key: string) =>
+const entryFor = (entries: Record<string, ProgressRecord>, key: string) =>
 	Object.hasOwn(entries, key) ? entries[key] : undefined;
 
 /** The tasks as this clone sees them: tasks.json with the cache laid over */
 function overlayProgress(
 	tasks: Task[],
-	entries: Record<string, ProgressEntry> | undefined
+	entries: Record<string, ProgressRecord> | undefined
 ): Task[] {
 	if (!entries) return tasks;
 	return mapItems(tasks, (item, key) => {
@@ -118,8 +118,8 @@ function splitProgress(
 	stored: Task[],
 	before: Task[],
 	after: Task[],
-	entries: Record<string, ProgressEntry> = Object.create(null)
-): { tasks: Task[] | null; entries: Record<string, ProgressEntry> } {
+	entries: Record<string, ProgressRecord> = Object.create(null)
+): { tasks: Task[] | null; entries: Record<string, ProgressRecord> } {
 	const index = (tasks: Task[]) => {
 		const items = new Map<string, Item>();
 		mapItems(tasks, (item, key) => (items.set(key, item), item));
@@ -274,9 +274,9 @@ export class ProgressStore {
 
 /** A tag's entries for its copy: progress kept, links and claims left out */
 function copyEntries(
-	entries: Record<string, ProgressEntry>
-): Record<string, ProgressEntry> {
-	const out: Record<string, ProgressEntry> = Object.create(null);
+	entries: Record<string, ProgressRecord>
+): Record<string, ProgressRecord> {
+	const out: Record<string, ProgressRecord> = Object.create(null);
 	for (const [key, { metadata: _, ...entry }] of Object.entries(entries)) {
 		out[key] = { ...entry, pending: true };
 	}
