@@ -54,16 +54,16 @@ tests/         integration tests (*.test.ts); unit tests sit next to the source
 
 Run them from the repo root with `-w @tm/core`, for example `npm run test -w @tm/core`.
 
-| Script                             | What it runs                                                   |
-| ---------------------------------- | -------------------------------------------------------------- |
-| `test`                             | All tests (`vitest run`)                                       |
-| `test:unit`                        | Unit tests only (`*.spec.ts`)                                  |
-| `test:integration`                 | Integration tests only (`*.test.ts`)                           |
-| `test:watch`                       | Vitest in watch mode                                           |
-| `test:coverage`                    | Tests with coverage                                            |
-| `typecheck`                        | `tsc --noEmit`                                                 |
-| `lint` / `lint:fix` | Biome check: read only / apply fixes, including unsafe ones |
-| `format` / `format:check`          | Biome format: write / read only                                |
+| Script                    | What it runs                                                |
+| ------------------------- | ----------------------------------------------------------- |
+| `test`                    | All tests (`vitest run`)                                    |
+| `test:unit`               | Unit tests only (`*.spec.ts`)                               |
+| `test:integration`        | Integration tests only (`*.test.ts`)                        |
+| `test:watch`              | Vitest in watch mode                                        |
+| `test:coverage`           | Tests with coverage                                         |
+| `typecheck`               | `tsc --noEmit`                                              |
+| `lint` / `lint:fix`       | Biome check: read only / apply fixes, including unsafe ones |
+| `format` / `format:check` | Biome format: write / read only                             |
 
 The package has no build script: `npm run build` at the root builds the CLI, `@tm/core` included.
 
