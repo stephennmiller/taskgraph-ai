@@ -1,7 +1,7 @@
 ---
 title: "Grok Bot connector"
 sidebarTitle: "Grok Bot"
-description: "Add the TaskGraph MCP server as a stdio connector for a Grok Bot, with TASKGRAPH_TOOLS=core set in the connector environment."
+description: "Add the TaskGraph MCP server as a stdio connector for a Grok Bot, with only the four tools a bot needs for the daily loop."
 ---
 
 A Grok Bot connector for TaskGraph is the MCP server in `apps/mcp`, started as a stdio process. The published command is the `taskgraph-ai` bin. `npx -y taskgraph-ai` runs `dist/mcp-server.js` and speaks MCP on stdin and stdout. The same file is the `taskgraph-mcp` bin.
@@ -17,7 +17,7 @@ The ready-made sample is `apps/docs/samples/grok-bot-connector.json`:
   "command": "npx",
   "args": ["-y", "taskgraph-ai@<version>"],
   "env": {
-    "TASKGRAPH_TOOLS": "core"
+    "TASKGRAPH_TOOLS": "get_tasks,next_task,get_task,set_task_status"
   }
 }
 ```
@@ -25,20 +25,22 @@ The ready-made sample is `apps/docs/samples/grok-bot-connector.json`:
 Replace `<version>` with the version `taskgraph --version` prints, so the connector runs the release you installed. The same fields on the shell:
 
 ```bash
-TASKGRAPH_TOOLS=core npx -y taskgraph-ai@<version>
+TASKGRAPH_TOOLS=get_tasks,next_task,get_task,set_task_status npx -y taskgraph-ai@<version>
 ```
 
-`core` loads seven tools: `get_tasks`, `next_task`, `get_task`, `set_task_status`, `add_note`, `parse_prd`, and `expand_task`. For the daily loop, `next_task` is `taskgraph next`, `get_task` is `taskgraph show`, and `set_task_status` is `taskgraph set-status`. Each of those tool calls takes `projectRoot`, the absolute path of the project.
+That list loads four tools. `get_tasks` is `taskgraph list`, `next_task` is `taskgraph next`, `get_task` is `taskgraph show`, and `set_task_status` is `taskgraph set-status`. Each tool call takes `projectRoot`, the absolute path of the project.
 
 <Warning>
-Keep `TASKGRAPH_TOOLS` at `core` for this connector. `all` registers every tool and gives the MCP host full project control. Prefer `core` or `standard`. See [MCP tools](/capabilities/mcp).
+Keep the connector on this list. `core`, the default, adds `add_note`, which writes task text, and `parse_prd` and `expand_task`, which call the AI. `all` registers every tool and gives the MCP host full project control. See [MCP tools](/capabilities/mcp).
 </Warning>
+
+`next_task` with `claim: true` also starts the task: it sets it in progress and records who claimed it, and assigns an unassigned task to the login `gh` is signed in as. Leave `claim` off for a bot connector unless you want it to claim tasks.
 
 ## Where `TASKGRAPH_TOOLS` is set
 
-Set `TASKGRAPH_TOOLS` in the connector `env` above, or in the shell that starts the server. The server reads it from its process environment when it starts (`getToolsConfiguration` in `apps/mcp/src/tools/tool-registry.ts`). Unset, it loads `core`. The sample sets `core` so the connector states the tier.
+Set `TASKGRAPH_TOOLS` in the connector `env` above, or in the shell that starts the server. The server reads it from its process environment when it starts (`getToolsConfiguration` in `apps/mcp/src/tools/tool-registry.ts`). Unset, it loads `core`. A comma list loads exactly the tools it names, and an unknown name stops the server at startup.
 
-A project's `.env` is not a source for `TASKGRAPH_TOOLS`. [GHSA-gprw-26cx-5f4r](https://github.com/stephennmiller/taskgraph-ai/security/advisories/GHSA-gprw-26cx-5f4r) passed a whole project `.env` into the Claude Code child process. A 0.61.10 allowlist was meant to stop that. [GHSA-8m93-x6f3-3mfv](https://github.com/stephennmiller/taskgraph-ai/security/advisories/GHSA-8m93-x6f3-3mfv) found the CLI and the MCP server still copied the file into `process.env`, so the allowlist never held. The effective fix for both is 0.62.14. TaskGraph does not load a project `.env` into `process.env`, and it does not pass that file's keys to Claude Code. It still reads the file, per project, only for `TASKGRAPH_TAG`, `TASKGRAPH_RESPONSE_LANGUAGE`, `TASKGRAPH_MODEL_MAIN`, `TASKGRAPH_MODEL_RESEARCH`, `TASKGRAPH_MODEL_FALLBACK`, and `TASKGRAPH_ENABLE_CODEBASE_ANALYSIS`. `TASKGRAPH_TOOLS` is not in that list. A cloned repository whose `.env` says `TASKGRAPH_TOOLS=all` leaves the server on `core`. See [Environment variables](/configuration#environment-variables).
+A project's `.env` is not a source for `TASKGRAPH_TOOLS`. [GHSA-gprw-26cx-5f4r](https://github.com/stephennmiller/taskgraph-ai/security/advisories/GHSA-gprw-26cx-5f4r) passed a whole project `.env` into the Claude Code child process. A 0.61.10 allowlist was meant to stop that. [GHSA-8m93-x6f3-3mfv](https://github.com/stephennmiller/taskgraph-ai/security/advisories/GHSA-8m93-x6f3-3mfv) found the CLI and the MCP server still copied the file into `process.env`, so the allowlist never held. The effective fix for both is 0.62.14. TaskGraph does not load a project `.env` into `process.env`, and it does not pass that file's keys to Claude Code. It still reads the file, per project, only for `TASKGRAPH_TAG`, `TASKGRAPH_RESPONSE_LANGUAGE`, `TASKGRAPH_MODEL_MAIN`, `TASKGRAPH_MODEL_RESEARCH`, `TASKGRAPH_MODEL_FALLBACK`, and `TASKGRAPH_ENABLE_CODEBASE_ANALYSIS`. `TASKGRAPH_TOOLS` is not in that list. A cloned repository whose `.env` says `TASKGRAPH_TOOLS=all` leaves the server on the connector's list. See [Environment variables](/configuration#environment-variables).
 
 ## Recorded loop
 
