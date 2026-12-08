@@ -14,4 +14,6 @@ This project tracks work in TaskGraph. Run `taskgraph prime` for the task in pro
 
 Put free text (a prompt, a note) in single quotes and write any `'` in it as `'\''`; in double quotes the shell runs backticks and `$(...)` in it.
 
+To keep a GitHub Projects board, a milestone or an issue type in step with tasks on `taskgraph github push`, set `github.project`, `github.milestones` or `github.issueTypes` in `.taskgraph/config.json`; see https://taskgraph-ai.com/capabilities/github-sync.
+
 Statuses: pending, in-progress, review, done, deferred, cancelled, blocked. Subtask IDs have one dot (`3.2`). Change tasks through the commands, not by editing `.taskgraph/tasks/tasks.json`. JSON output (`--json` or `--format json`) starts with a `schemaVersion` (now 3); a higher number means a key you read may have changed. `taskgraph --help` lists the rest.
