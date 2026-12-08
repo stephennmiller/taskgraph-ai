@@ -117,4 +117,25 @@ describe('formatTasksFile', () => {
 		});
 		expect(fs.existsSync(tasksPath)).toBe(false);
 	});
+
+	it('refuses a key it would replace with an empty tag, and writes nothing', async () => {
+		const content = JSON.stringify(
+			{ ...OLD_LAYOUT, notes: 'keep me' },
+			null,
+			2
+		);
+		fs.writeFileSync(tasksPath, content);
+
+		await expect(formatTasksFile(projectDir)).rejects.toMatchObject({
+			code: ERROR_CODES.VALIDATION_ERROR
+		});
+		expect(read()).toBe(content);
+	});
+
+	it('with check, reports a formatted file checked out with CRLF as unchanged', async () => {
+		await formatTasksFile(projectDir);
+		fs.writeFileSync(tasksPath, read().replace(/\n/g, '\r\n'));
+
+		expect((await formatTasksFile(projectDir, true)).changed).toBe(false);
+	});
 });
