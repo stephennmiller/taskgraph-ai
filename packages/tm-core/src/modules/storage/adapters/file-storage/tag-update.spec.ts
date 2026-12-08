@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { Task } from '../../../../common/types/index.js';
 import { FormatHandler } from './format-handler.js';
-import { applyTagUpdate, buildTagMetadata } from './tag-update.js';
+import {
+	applyTagUpdate,
+	buildTagMetadata,
+	mutateTagsIn
+} from './tag-update.js';
 
 const task = { id: '1', title: 'A', status: 'pending' } as unknown as Task;
 const prdSections = { 'docs/prd.md': { overview: 'abc' } };
@@ -55,6 +59,34 @@ describe('applyTagUpdate', () => {
 			expect(metadata).not.toHaveProperty('completedCount');
 		}
 		expect(saved.master.metadata.created).toBe('2025-01-01');
+	});
+
+	it('drops the summary keys on a mutateTags write too (#1209)', async () => {
+		const existing = {
+			master: {
+				tasks: [task],
+				metadata: {
+					lastModified: '2026-12-06T21:38:22.504Z',
+					taskCount: 9,
+					completedCount: 3,
+					created: '2025-01-01'
+				}
+			}
+		};
+
+		const { data } = await mutateTagsIn(
+			new FormatHandler(),
+			existing,
+			(tags) => {
+				tags.set('master', [{ ...task, title: 'B' }]);
+				return { changed: ['master'], result: undefined };
+			}
+		);
+
+		expect(data.master.metadata).not.toHaveProperty('lastModified');
+		expect(data.master.metadata).not.toHaveProperty('taskCount');
+		expect(data.master.metadata).not.toHaveProperty('completedCount');
+		expect(data.master.metadata.created).toBe('2025-01-01');
 	});
 
 	it('writes task and subtask keys in a fixed order ending with id (#1209)', () => {

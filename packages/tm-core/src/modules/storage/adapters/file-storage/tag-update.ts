@@ -41,10 +41,12 @@ function mergeTagMetadata(
 	metadata: TaskMetadata,
 	existing: TaskMetadata | null | undefined
 ): TaskMetadata & { schemaVersion: number } {
-	const kept: Record<string, unknown> =
-		existing && typeof existing === 'object' ? { ...existing } : {};
-	for (const key of DROPPED_METADATA_KEYS) delete kept[key];
-	return withSchemaVersion({ ...kept, ...metadata }, existing);
+	const kept = existing && typeof existing === 'object' ? existing : {};
+	// After the merge: mutateTagsIn passes the old metadata in `metadata` too
+	const merged = { ...kept, ...metadata };
+	for (const key of DROPPED_METADATA_KEYS)
+		delete (merged as Record<string, unknown>)[key];
+	return withSchemaVersion(merged, existing);
 }
 
 /** Put `tasks` under `resolvedTag` in the parsed file contents */
