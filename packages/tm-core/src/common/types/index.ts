@@ -217,9 +217,6 @@ export interface TaskMetadata {
 	 * version than this build understands still load, with a warning.
 	 */
 	schemaVersion?: number;
-	lastModified: string;
-	taskCount: number;
-	completedCount: number;
 	/**
 	 * Highest task ID the tag has held, removed tasks included, so an ID is
 	 * never handed out twice (#1040). Absent in files written before it existed

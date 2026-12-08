@@ -188,9 +188,6 @@ export function createSubtask(
  * DEFAULTS:
  * - Empty tasks array
  * - version: '1.0.0'
- * - lastModified: Current timestamp
- * - taskCount: Calculated from tasks array
- * - completedCount: Calculated from tasks array
  * - description: 'Test tasks'
  */
 export function createTasksFile(overrides?: {
@@ -198,15 +195,8 @@ export function createTasksFile(overrides?: {
 	metadata?: Partial<TaskMetadata>;
 }): TasksFile {
 	const tasks = overrides?.tasks ?? [];
-	const completedTasks = tasks.filter(
-		(t) => t.status === 'done' || t.status === 'cancelled'
-	);
-
 	const defaultMetadata: TaskMetadata = {
 		version: '1.0.0',
-		lastModified: new Date().toISOString(),
-		taskCount: tasks.length,
-		completedCount: completedTasks.length,
 		description: 'Test tasks',
 		...overrides?.metadata
 	};

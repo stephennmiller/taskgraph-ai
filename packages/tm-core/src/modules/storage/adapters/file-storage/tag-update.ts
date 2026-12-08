@@ -23,15 +23,15 @@ import {
 	subtaskShapes
 } from '../../../tasks/utils/parent-status.js';
 
-export function buildTagMetadata(tasks: Task[], tag: string): TaskMetadata {
-	return {
-		version: '1.0.0',
-		lastModified: new Date().toISOString(),
-		taskCount: tasks.length,
-		completedCount: tasks.filter((t) => t.status === 'done').length,
-		tags: [tag]
-	};
+export function buildTagMetadata(tag: string): TaskMetadata {
+	return { version: '1.0.0', tags: [tag] };
 }
+
+/**
+ * Summary keys older builds wrote on every save. Two branches that both
+ * saved conflicted on them in a plain `git merge`, so they're dropped (#1209)
+ */
+const DROPPED_METADATA_KEYS = ['lastModified', 'taskCount', 'completedCount'];
 
 /**
  * The tag's new metadata over what it had, so keys other writers keep there
@@ -41,7 +41,9 @@ function mergeTagMetadata(
 	metadata: TaskMetadata,
 	existing: TaskMetadata | null | undefined
 ): TaskMetadata & { schemaVersion: number } {
-	const kept = existing && typeof existing === 'object' ? existing : {};
+	const kept: Record<string, unknown> =
+		existing && typeof existing === 'object' ? { ...existing } : {};
+	for (const key of DROPPED_METADATA_KEYS) delete kept[key];
 	return withSchemaVersion({ ...kept, ...metadata }, existing);
 }
 
@@ -87,13 +89,13 @@ export function applyTagUpdate(
 	// Convert to legacy format when adding non-master tags
 	const masterTasks = existingData.tasks || [];
 	// Not the new tag's metadata: its prdSections would make master's next append skip sections
-	const masterMetadata =
-		existingData.metadata ?? buildTagMetadata(masterTasks, 'master');
-
 	return {
 		master: {
 			tasks: masterTasks,
-			metadata: withSchemaVersion(masterMetadata, existingData.metadata)
+			metadata: mergeTagMetadata(
+				buildTagMetadata('master'),
+				existingData.metadata
+			)
 		},
 		[resolvedTag]: {
 			tasks: normalizedTasks,
@@ -131,22 +133,67 @@ export function checkWritableTag(
 	}
 }
 
+const LEADING_TASK_KEYS = [
+	'title',
+	'description',
+	'status',
+	'priority',
+	'dependencies',
+	'details',
+	'testStrategy'
+];
+const TRAILING_TASK_KEYS = [
+	'subtasks',
+	'updatedAt',
+	'createdAt',
+	'parentId',
+	'id'
+];
+
 /**
- * Normalize task and subtask IDs to strings
+ * The task's keys in one fixed order: the main fields, the rest by name, and
+ * `id` last. A line that never changes then follows every edit to a task, so
+ * appending a task after it, whose `}` becomes `},`, still merges cleanly in
+ * plain git (#1209)
+ */
+function inKeyOrder<T extends object>(task: T): T {
+	const keys = Object.keys(task);
+	const middle = keys
+		.filter(
+			(key) =>
+				!LEADING_TASK_KEYS.includes(key) && !TRAILING_TASK_KEYS.includes(key)
+		)
+		.sort();
+	const order = [
+		...LEADING_TASK_KEYS.filter((key) => keys.includes(key)),
+		...middle,
+		...TRAILING_TASK_KEYS.filter((key) => keys.includes(key))
+	];
+	return Object.fromEntries(
+		order.map((key) => [key, task[key as keyof T]])
+	) as T;
+}
+
+/**
+ * Normalize task and subtask IDs to strings and put their keys in a fixed order
  * Note: Uses spread operator to preserve all task properties including user-defined metadata
  */
 function normalizeTaskIds(tasks: Task[]): Task[] {
-	return tasks.map((task) => ({
-		...task,
-		id: String(task.id), // Task IDs are strings
-		dependencies: task.dependencies?.map((dep) => String(dep)) || [],
-		subtasks:
-			task.subtasks?.map((subtask) => ({
-				...subtask,
-				id: String(subtask.id), // Subtask IDs are strings since schema version 2
-				parentId: String(subtask.parentId ?? task.id) // Parent ID is string (Task ID); older files omit it
-			})) || []
-	}));
+	return tasks.map((task) =>
+		inKeyOrder({
+			...task,
+			id: String(task.id), // Task IDs are strings
+			dependencies: task.dependencies?.map((dep) => String(dep)) || [],
+			subtasks:
+				task.subtasks?.map((subtask) =>
+					inKeyOrder({
+						...subtask,
+						id: String(subtask.id), // Subtask IDs are strings since schema version 2
+						parentId: String(subtask.parentId ?? task.id) // Parent ID is string (Task ID); older files omit it
+					})
+				) || []
+		})
+	);
 }
 
 /**
@@ -191,7 +238,7 @@ export async function mutateTagsIn<R>(
 		const tasks = tags.get(tag) ?? [];
 		data = applyTagUpdate(formatHandler, data, tag, tasks, {
 			...metadata.get(tag),
-			...buildTagMetadata(tasks, tag)
+			...buildTagMetadata(tag)
 		} as TaskMetadata);
 	}
 	return { data, result };
