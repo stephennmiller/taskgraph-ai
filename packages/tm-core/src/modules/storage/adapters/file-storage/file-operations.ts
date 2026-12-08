@@ -136,6 +136,8 @@ interface ProjectFileOptions {
 	atomic?: boolean;
 	/** 'wx': fail with EEXIST when the file exists */
 	flag?: 'wx';
+	/** File mode for a file this creates, e.g. 0o755 for a Git hook */
+	mode?: number;
 	/**
 	 * Allow the file to be a link that stays inside `root`, as init allows
 	 * CLAUDE.md -> AGENTS.md; a link out of `root` is still refused
@@ -174,7 +176,7 @@ export function writeProjectFile(
 	root: string,
 	file: string,
 	content: string | Buffer,
-	{ atomic, flag, linkInProject }: ProjectFileOptions = {}
+	{ atomic, flag, mode, linkInProject }: ProjectFileOptions = {}
 ): void {
 	const full = refuseLinkedFolders(root, file);
 	if (!atomic && !(linkInProject && resolvesWithin(root, full))) {
@@ -182,7 +184,7 @@ export function writeProjectFile(
 	}
 	fsSync.mkdirSync(path.dirname(full), { recursive: true });
 	if (atomic) writeAtomically(full, content);
-	else fsSync.writeFileSync(full, content, { flag });
+	else fsSync.writeFileSync(full, content, { flag, mode });
 }
 
 /** Append to a file in the project, refusing links as writeProjectFile does */

@@ -91,13 +91,17 @@ export function createInitialTasksFile(
 	}
 }
 
-/** Copy `assets/<templateName>` to `file` in the project, unless it exists */
+/**
+ * Copy `assets/<templateName>` to `file` in the project, unless it exists
+ * @returns true when it wrote the file
+ */
 export function copyTemplateFile(
 	templateName: string,
 	projectRoot: string,
 	file: string,
-	report: InitReport
-): void {
+	report: InitReport,
+	mode?: number
+): boolean {
 	const targetPath = path.join(projectRoot, file);
 	let content: string;
 	try {
@@ -109,19 +113,21 @@ export function copyTemplateFile(
 				? `Source file not found: ${templateName}`
 				: `Couldn't read the ${templateName} template: ${errorText(error)}`
 		);
-		return;
+		return false;
 	}
 	if (fs.existsSync(targetPath)) {
 		getLogger('Init').debug(`${targetPath} already exists, skipping.`);
-		return;
+		return false;
 	}
 	try {
-		writeProjectFile(projectRoot, targetPath, content, { flag: 'wx' });
+		writeProjectFile(projectRoot, targetPath, content, { flag: 'wx', mode });
+		return true;
 	} catch (error) {
 		report(
 			'error',
 			`Couldn't write ${path.basename(targetPath)}: ${errorText(error)}`
 		);
+		return false;
 	}
 }
 

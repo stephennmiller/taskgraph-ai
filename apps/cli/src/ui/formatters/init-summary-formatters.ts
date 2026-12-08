@@ -110,6 +110,8 @@ export interface InitDryRun {
 	aliasFile: string | null;
 	claudeCode: boolean;
 	mcp: boolean;
+	/** `--file-size-hook`: .githooks/ and package.json's prepare script */
+	fileSizeHook?: boolean;
 }
 
 /**
@@ -138,6 +140,11 @@ export function formatInitDryRun(plan: InitDryRun): string {
 	lines.push(
 		plan.storeTasksInGit ? '  keep tasks in Git' : '  keep tasks out of Git'
 	);
+	if (plan.fileSizeHook) {
+		lines.push(
+			'  add a pre-commit hook for files over 5,000 tokens (.githooks/)'
+		);
+	}
 	if (plan.aliasFile) {
 		lines.push(`  add the tm alias to ${terminalSafe(plan.aliasFile)}`);
 	}

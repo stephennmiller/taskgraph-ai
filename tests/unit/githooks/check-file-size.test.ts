@@ -1,6 +1,7 @@
 /**
- * The pre-commit file-size check (.githooks/check-file-size.mjs). Lives in the
- * root Vitest suite so CI runs it (issue #377).
+ * The pre-commit file-size check (.githooks/check-file-size.mjs: the generic
+ * assets/githooks/ copy plus this repo's exceptions). Lives in the root Vitest
+ * suite so CI runs it (issue #377).
  */
 
 import {
@@ -60,13 +61,14 @@ describe('check-file-size', () => {
 		expect(msg).toMatch(/--no-verify/);
 	});
 
-	it.each(['.claude/rules/mcp.md', 'tests/manual/prompts/prompt-test.js'])(
-		'allows the listed legacy file %s',
-		(p) => {
-			expect(isIgnored(p)).toBe(true);
-			expect(run({ [p]: overLimit() })).toEqual([]);
-		}
-	);
+	it.each([
+		'.claude/rules/mcp.md',
+		'tests/manual/prompts/prompt-test.js',
+		'evals/baseline.json'
+	])('allows the listed legacy file %s', (p) => {
+		expect(isIgnored(p)).toBe(true);
+		expect(run({ [p]: overLimit() })).toEqual([]);
+	});
 
 	it.each([
 		'tests/unit/new-thing.test.js',
