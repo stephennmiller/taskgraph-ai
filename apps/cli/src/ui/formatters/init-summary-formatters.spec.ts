@@ -174,7 +174,8 @@ describe('formatInitDryRun', () => {
 			storeTasksInGit: true,
 			aliasFile: '~/.zshrc',
 			claudeCode: true,
-			mcp: true
+			mcp: true,
+			fileSizeHook: true
 		});
 
 		expect(text.split('\n').slice(1)).toEqual([
@@ -184,6 +185,7 @@ describe('formatInitDryRun', () => {
 			'  start a Git repository',
 			'  set up Git to merge tasks.json by task (.gitattributes)',
 			'  keep tasks in Git',
+			'  add a pre-commit hook for files over 5,000 tokens (.githooks/)',
 			'  add the tm alias to ~/.zshrc',
 			'  import TaskGraph’s guide in CLAUDE.md and add the MCP server to .mcp.json'
 		]);

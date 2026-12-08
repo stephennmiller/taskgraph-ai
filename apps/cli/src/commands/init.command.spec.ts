@@ -44,6 +44,7 @@ describe('init --help', () => {
 		expect(text).toContain('--git-tasks');
 		expect(text).toContain('--no-git-tasks');
 		expect(text).toContain('--merge-driver');
+		expect(text).toContain('--file-size-hook');
 		expect(text).toContain(UPSTREAM_IMPORT_FLAG);
 		expect(text).toContain('--dry-run');
 	});

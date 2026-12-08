@@ -70,6 +70,8 @@ const SKIPPED: Record<string, string> = {
 	'taskgraph init --no-claude':
 		'asks on a terminal whether to store tasks in Git',
 	'taskgraph init --mcp': 'asks on a terminal whether to store tasks in Git',
+	'taskgraph init --file-size-hook':
+		'asks on a terminal whether to store tasks in Git',
 	'taskgraph init --from-taskmaster':
 		'asks on a terminal whether to store tasks in Git',
 	'taskgraph doctor':

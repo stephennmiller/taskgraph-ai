@@ -46,6 +46,7 @@ import {
 } from '../storage/adapters/file-storage/file-operations.js';
 import { readAsset } from './assets.js';
 import { type InitReport, setUpClaudeCode } from './claude-code.js';
+import { installFileSizeHook } from './file-size-hook.js';
 import {
 	ignoresLegacyTaskPaths,
 	manageGitignoreFile,
@@ -89,6 +90,8 @@ export interface InitProjectOptions {
 	responseLanguage?: string;
 	/** Written to config.json's global.projectName (default: TaskGraph) */
 	projectName?: string;
+	/** Install the pre-commit check for files over 5,000 tokens in .githooks/ */
+	fileSizeHook?: boolean;
 	/** Import the upstream project's folder after setting up */
 	importUpstream?: boolean;
 	/**
@@ -337,6 +340,11 @@ export function initializeProject(
 		}
 	}
 
+	// After `git init`, so it can set core.hooksPath
+	const fileSizeHook = options.fileSizeHook
+		? installFileSizeHook(targetDir, report)
+		: undefined;
+
 	if (options.claudeCode) {
 		setUpClaudeCode(targetDir, { mcp: options.mcp === true }, report);
 	}
@@ -383,6 +391,7 @@ export function initializeProject(
 			note: "this machine's settings, moved from config.json"
 		});
 	}
+	if (fileSizeHook) changes.push(...fileSizeHook.changes);
 	// .gitignore doesn't untrack a state.json an earlier init let in
 	const hints = isTrackedInGit(targetDir, TASKGRAPH_STATE_FILE)
 		? [
@@ -392,6 +401,7 @@ export function initializeProject(
 				}
 			]
 		: [];
+	if (fileSizeHook) hints.push(...fileSizeHook.hints);
 	if (unignoresLegacyPaths) {
 		hints.push({
 			path: GITIGNORE_FILE,
