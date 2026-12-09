@@ -187,6 +187,24 @@ describe('TASKGRAPH_TOOLS=all', () => {
 		expect(mode).toBe('core');
 		expect(register(mode).names).toEqual(coreTools);
 	});
+
+	it('the Grok Bot connector sample registers only the four daily-loop tools', () => {
+		const sample = JSON.parse(
+			fs.readFileSync(
+				path.join(repoRoot, 'apps/docs/samples/grok-bot-connector.json'),
+				'utf8'
+			)
+		);
+
+		const { names } = register(sample.env.TASKGRAPH_TOOLS);
+
+		expect(names).toEqual([
+			'get_tasks',
+			'next_task',
+			'get_task',
+			'set_task_status'
+		]);
+	});
 });
 
 describe('getToolsConfiguration', () => {

@@ -139,6 +139,8 @@ export interface ParallelLoopResult {
 	conflictBranch?: string;
 	/** --merge: merged tasks left in review because done was refused (unchecked criteria) */
 	notDoneIds?: string[];
+	/** --merge: merged tasks whose worktree git wouldn't remove, so it is still on disk */
+	worktreeLeftIds?: string[];
 	/**
 	 * --merge: finished tasks not merged because their worktree has
 	 * uncommitted work, or Claude Code failed after setting review or done

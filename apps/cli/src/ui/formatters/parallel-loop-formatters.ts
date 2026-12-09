@@ -256,6 +256,18 @@ export function formatParallelSummary(
 		? `Merged but not done (unchecked criteria): ${result.notDoneIds.join(', ')}. See ${theme.brand(`taskgraph show ${result.notDoneIds[0]}`)}`
 		: null;
 
+	const leftAt = (id: string) => {
+		const worktree = tasks.find((t) => t.id === id)?.worktree;
+		return worktree
+			? `${plain(id)} (${rel(projectRoot, worktree)})`
+			: plain(id);
+	};
+	const worktreeLeft = result.worktreeLeftIds?.length
+		? theme.muted(
+				`Merged, but git kept the worktree of ${result.worktreeLeftIds.map(leftAt).join(', ')}`
+			)
+		: null;
+
 	const unmergedIds = result.unmergedIds ?? [];
 	const why = (id: string) => {
 		const t = tasks.find((t) => t.id === id);
@@ -277,6 +289,7 @@ export function formatParallelSummary(
 		...(result.errorMessage ? [chalk.red(result.errorMessage)] : []),
 		...(held ? [held] : []),
 		...(notDone ? [notDone] : []),
+		...(worktreeLeft ? [worktreeLeft] : []),
 		...(unmerged ? [unmerged] : []),
 		...(leftInReview ? [leftInReview] : []),
 		...(next ? [next] : []),

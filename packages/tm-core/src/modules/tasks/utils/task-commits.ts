@@ -26,7 +26,8 @@ export const taskCommitTag = (id: string, tag?: string): string =>
 
 /** Instructions that say `[task <id>` with the marker for `tag` instead */
 export const withTagMarker = (text: string, tag?: string): string =>
-	text.replaceAll('[task <id>', `[task ${taskCommitRef('<id>', tag)}`);
+	// A function, so `$&` and other replacement patterns in the tag stay literal
+	text.replaceAll('[task <id>', () => `[task ${taskCommitRef('<id>', tag)}`);
 
 /** Newest first; this many is enough to see what a task changed */
 const MAX_COMMITS = 20;

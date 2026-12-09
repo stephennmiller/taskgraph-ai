@@ -325,6 +325,17 @@ describe('formatParallelSummary', () => {
 		);
 	});
 
+	it('with --merge, names a merged task whose worktree git kept', () => {
+		const out = summary(
+			result([task('1', { finished: true, outcome: 'merged', commits: 1 })], {
+				waves: 1,
+				worktreeLeftIds: ['1']
+			})
+		);
+
+		expect(out).toContain('Merged, but git kept the worktree of 1 (');
+	});
+
 	it('with --merge, says which finished tasks it left unmerged and why (#1012, #1013)', () => {
 		const out = summary(
 			result(

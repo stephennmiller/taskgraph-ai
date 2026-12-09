@@ -2,4 +2,4 @@
 ^\.github/scripts/
 ^\.mcp\.json$
 ^(turbo\.json|tsconfig[^/]*\.json|vitest[^/]*\.ts|\.nvmrc)$
-^(README(-upstream)?\.md|CHANGELOG\.md|LICENSE)$
+^(README\.md|CHANGELOG\.md|LICENSE)$
