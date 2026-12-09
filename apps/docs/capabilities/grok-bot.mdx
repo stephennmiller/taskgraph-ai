@@ -34,7 +34,7 @@ That list loads four tools. `get_tasks` is `taskgraph list`, `next_task` is `tas
 Keep the connector on this list. `core`, the default, adds `add_note`, which writes task text, and `parse_prd` and `expand_task`, which call the AI. `all` registers every tool and gives the MCP host full project control. If the bot needs more than these four, prefer `core` or `standard`. See [MCP tools](/capabilities/mcp).
 </Warning>
 
-`next_task` with `claim: true` also starts the task: it sets it in progress and records who claimed it, and assigns an unassigned task to the login `gh` is signed in as. Leave `claim` off for a bot connector unless you want it to claim tasks.
+`next_task` with `claim: true` also starts the task: it sets it in progress and records who claimed it, and assigns an unassigned task to the login `gh` is signed in as. With [progress on GitHub](/capabilities/github-progress) turned on, the claim, and any `set_task_status` change, is also written to the task's issue and project card. Leave `claim` off for a bot connector unless you want it to claim tasks.
 
 ## Where `TASKGRAPH_TOOLS` is set
 
