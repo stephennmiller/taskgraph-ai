@@ -18,6 +18,7 @@ import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
 import { foldersToTop } from '../../../common/utils/project-root-finder.js';
+import { NO_TASK_DATA_FENCE_ENV } from '../../config/services/project-env.js';
 import { findOnPath } from '../../git/merge-driver/merge-driver-files.js';
 import {
 	BaseAIProvider,
@@ -355,6 +356,8 @@ export class ClaudeCodeProvider extends BaseAIProvider {
 			// ANTHROPIC_API_KEY is withheld so Claude Code uses its own sign-in.
 			// Nothing comes from the project's .env: a cloned repo's is untrusted.
 			const env = { ...process.env };
+			// Claude Code, and any taskgraph it runs, keeps the task-data fences
+			delete env[NO_TASK_DATA_FENCE_ENV];
 			const apiKey = env.CLAUDE_CODE_API_KEY;
 			if (apiKey) {
 				env.ANTHROPIC_API_KEY = apiKey;
