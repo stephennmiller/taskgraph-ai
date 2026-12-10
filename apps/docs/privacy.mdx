@@ -32,7 +32,7 @@ collects nothing about you or your project.
   it can read, run and send anything your Claude Code can.
 - **Updates:** the CLI asks `registry.npmjs.org` whether a newer version
   exists. In a terminal, when one does, it tells you and fetches release notes
-  from `raw.githubusercontent.com`. It installs the update only when you run
+  from `api.github.com`. It installs the update only when you run
   `taskgraph upgrade`, or when you opt in with `TASKGRAPH_AUTO_UPDATE=install`
   or `"autoUpdate": "install"` in `~/.taskgraph/auto-update.json`. Set
   `TASKGRAPH_SKIP_AUTO_UPDATE=1` to skip the check.
@@ -40,7 +40,7 @@ collects nothing about you or your project.
 - **GitHub sync:** `taskgraph github push` writes your tasks to GitHub Issues,
   and `pull` and `import` read issues, through your signed-in `gh` CLI.
   [GitHub's privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement)
-  applies here and to the release notes from `raw.githubusercontent.com`.
+  applies here and to the release notes from `api.github.com`.
 - **Containers:** `loop --parallel --container` installs TaskGraph from npm
   inside the container when its image doesn't have it.
 - **Research:** the `research` skill and command search and fetch web pages
