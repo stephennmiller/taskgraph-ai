@@ -25,11 +25,11 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import {
+	checkPlan,
+	diffEvalRuns,
 	EVAL_RUN_SCHEMA_VERSION,
 	type EvalRun,
 	type EvalSampleResult,
-	checkPlan,
-	diffEvalRuns,
 	measurePrd,
 	sampleSeconds,
 	scoreJudgeVerdict,
@@ -37,7 +37,7 @@ import {
 } from '@tm/core';
 import { biomeFormattedJson } from './lib/baseline.js';
 import { formatDiff, formatRun } from './lib/format.js';
-import { PRD_PATH, type WorkerOutput, fail } from './lib/shared.js';
+import { fail, PRD_PATH, type WorkerOutput } from './lib/shared.js';
 
 interface Sample {
 	id: string;

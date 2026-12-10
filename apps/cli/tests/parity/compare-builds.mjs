@@ -44,8 +44,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { installFakeClaude } from '../fakes/install-fake-claude.mjs';
-import { normalizeSnapshot } from './normalize.mjs';
 import { callMcpTool, isMcpStep, serverFor } from './mcp-step.mjs';
+import { normalizeSnapshot } from './normalize.mjs';
 
 export { deriveServerCommand } from './mcp-step.mjs';
 

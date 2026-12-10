@@ -18,13 +18,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Command } from 'commander';
+import { setupCLI } from '../../apps/cli/src/program.js';
 import {
 	standardTools,
 	toolRegistry
 } from '../../apps/mcp/src/tools/tool-registry.js';
 import { JSON_OUTPUT_SCHEMA_VERSION } from '../../packages/tm-core/src/common/utils/json-output.js';
 import { PRIME_RULES } from '../../packages/tm-core/src/modules/tasks/utils/prime-context.js';
-import { setupCLI } from '../../apps/cli/src/program.js';
 import { codeSpans, stripComment } from './doc-code.js';
 
 const rootDir = path.resolve(

@@ -8,11 +8,11 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
-	VERSION_FILES,
 	applyVersion,
 	bumpVersion,
 	determineBump,
-	parseCommit
+	parseCommit,
+	VERSION_FILES
 } from '../../../.github/scripts/version-bump.mjs';
 
 describe('parseCommit', () => {

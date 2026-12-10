@@ -1431,7 +1431,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
 	main().catch(console.error);
 }
 
-export { runComprehensiveTests, getTestDataForTemplate };
+export { getTestDataForTemplate, runComprehensiveTests };
 
 // HTML report generation
 function generateHTMLReport(testResults, templateResults = []) {

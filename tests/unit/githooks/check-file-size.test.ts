@@ -5,10 +5,10 @@
  */
 
 import {
-	MAX_TOKENS,
 	findOversized,
 	formatError,
-	isIgnored
+	isIgnored,
+	MAX_TOKENS
 } from '../../../.githooks/check-file-size.mjs';
 
 const blobOf = (bytes: number) => Buffer.alloc(bytes, 'a');

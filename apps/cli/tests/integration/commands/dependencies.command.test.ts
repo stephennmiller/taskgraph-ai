@@ -9,6 +9,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { createSubtask, createTask, createTasksFile } from '@tm/core/testing';
 import {
 	afterAll,
 	afterEach,
@@ -18,7 +19,6 @@ import {
 	expect,
 	it
 } from 'vitest';
-import { createSubtask, createTask, createTasksFile } from '@tm/core/testing';
 import {
 	copyProject,
 	getCliBinPath,
