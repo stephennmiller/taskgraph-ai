@@ -6,17 +6,19 @@ import https from 'https';
 import { PACKAGE_NAME, REPO_SLUG } from './constants.js';
 
 /**
- * Fetch CHANGELOG.md from GitHub and extract highlights for a specific version
+ * Fetch the GitHub release for a version and list its pull request titles
  */
 export async function fetchChangelogHighlights(
 	version: string
 ): Promise<string[]> {
+	if (!SEMVER_RE.test(version)) return [];
 	return new Promise((resolve) => {
 		const options = {
-			hostname: 'raw.githubusercontent.com',
-			path: `/${REPO_SLUG}/main/CHANGELOG.md`,
+			hostname: 'api.github.com',
+			path: `/repos/${REPO_SLUG}/releases/tags/v${version}`,
 			method: 'GET',
 			headers: {
+				Accept: 'application/vnd.github+json',
 				'User-Agent': `${PACKAGE_NAME}/${version}`
 			},
 			// One deadline for the whole request, connecting included (#809)
@@ -37,8 +39,8 @@ export async function fetchChangelogHighlights(
 						return;
 					}
 
-					const highlights = parseChangelogHighlights(data, version);
-					resolve(highlights);
+					const { body } = JSON.parse(data);
+					resolve(typeof body === 'string' ? parseReleaseHighlights(body) : []);
 				} catch {
 					resolve([]);
 				}
@@ -57,61 +59,18 @@ export async function fetchChangelogHighlights(
 export const SEMVER_RE = /^\d+\.\d+\.\d+(-[a-zA-Z0-9.-]+)?$/;
 
 /**
- * Parse changelog markdown to extract Minor Changes for a specific version
+ * Read the pull request titles from a release's generated notes, e.g.
+ * `* fix: smaller CLI fixes by @user in https://github.com/o/r/pull/1`,
+ * without their conventional-commit prefix
  * @internal - Exported for testing purposes only
  */
-export function parseChangelogHighlights(
-	changelog: string,
-	version: string
-): string[] {
-	try {
-		if (!SEMVER_RE.test(version)) {
-			return [];
-		}
-
-		// Find the version section
-		const versionRegex = new RegExp(
-			`## ${version.replace(/\./g, '\\.')}\\s*\\n`,
-			'i'
-		);
-		const versionMatch = changelog.match(versionRegex);
-
-		if (!versionMatch) {
-			return [];
-		}
-
-		// Extract content from this version to the next version heading
-		const startIdx = versionMatch.index! + versionMatch[0].length;
-		const nextVersionIdx = changelog.indexOf('\n## ', startIdx);
-		const versionContent =
-			nextVersionIdx > 0
-				? changelog.slice(startIdx, nextVersionIdx)
-				: changelog.slice(startIdx);
-
-		// Find Minor Changes section
-		const minorChangesMatch = versionContent.match(
-			/### Minor Changes\s*\n([\s\S]*?)(?=\n###|\n##|$)/i
-		);
-
-		if (!minorChangesMatch) {
-			return [];
-		}
-
-		const minorChangesContent = minorChangesMatch[1];
-		const highlights: string[] = [];
-
-		// Extract all bullet points (lines starting with -)
-		// Format: - [#PR](...) Thanks [@author]! - Description
-		const bulletRegex = /^-\s+\[#\d+\][^\n]*?!\s+-\s+(.+?)$/gm;
-		let match;
-
-		while ((match = bulletRegex.exec(minorChangesContent)) !== null) {
-			const desc = match[1].trim();
-			highlights.push(desc);
-		}
-
-		return highlights;
-	} catch {
-		return [];
+export function parseReleaseHighlights(notes: string): string[] {
+	const highlights: string[] = [];
+	for (const line of notes.split(/\r?\n/)) {
+		const match = line.match(/^\* (.+) by @\S+ in https:\/\/\S+$/);
+		if (!match) continue;
+		const title = match[1].replace(/^[a-z]+(\([^)]*\))?!?:\s*/i, '').trim();
+		if (title) highlights.push(title);
 	}
+	return highlights;
 }
