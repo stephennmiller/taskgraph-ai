@@ -6,8 +6,8 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { TaskEntity } from './task.entity.js';
 import type { Task } from '../../../common/types/index.js';
+import { TaskEntity } from './task.entity.js';
 
 /**
  * Creates a minimal valid task for testing

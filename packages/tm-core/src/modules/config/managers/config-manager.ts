@@ -12,8 +12,8 @@ import type {
 } from '../../../common/interfaces/configuration.interface.js';
 import { DEFAULT_CONFIG_VALUES as DEFAULTS } from '../../../common/interfaces/configuration.interface.js';
 import { getLogger } from '../../../common/logger/index.js';
-import { normalizeDefinitionOfDone } from '../../tasks/utils/acceptance-criteria.js';
 import type { ProgressMode } from '../../storage/adapters/file-storage/progress-cache.js';
+import { normalizeDefinitionOfDone } from '../../tasks/utils/acceptance-criteria.js';
 import { DEFAULT_ARCHIVE_AFTER_DAYS } from '../../tasks/utils/archive.js';
 import { ConfigLoader } from '../services/config-loader.service.js';
 import {
@@ -22,8 +22,8 @@ import {
 } from '../services/config-merger.service.js';
 import { ConfigPersistence } from '../services/config-persistence.service.js';
 import { EnvironmentConfigProvider } from '../services/environment-config-provider.service.js';
-import { isLanguageName } from '../services/project-settings.js';
 import { readProjectEnv } from '../services/project-env.js';
+import { isLanguageName } from '../services/project-settings.js';
 import { RuntimeStateManager } from '../services/runtime-state-manager.service.js';
 
 /**

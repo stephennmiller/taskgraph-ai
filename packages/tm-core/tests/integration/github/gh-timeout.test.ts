@@ -14,7 +14,7 @@ import { GitHubDomain } from '../../../src/modules/github/github-domain.js';
 import { FileStorage } from '../../../src/modules/storage/adapters/file-storage/file-storage.js';
 import { createTmCore } from '../../../src/tm-core.js';
 import { seedTasks } from '../seed-tasks.js';
-import { REPO, makeTask } from './fake-github.js';
+import { makeTask, REPO } from './fake-github.js';
 
 const isAlive = (pid: number) => {
 	try {

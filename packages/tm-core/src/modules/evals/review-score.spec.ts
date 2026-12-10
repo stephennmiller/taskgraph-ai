@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
 	type KnownBug,
-	type ReviewCaseResult,
 	parseReviewFindings,
+	type ReviewCaseResult,
 	scoreReviewFindings,
 	summarizeReviewRun
 } from './review-score.js';

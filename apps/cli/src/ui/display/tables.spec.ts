@@ -1,12 +1,11 @@
 import type { Task } from '@tm/core';
 import { afterEach, describe, expect, it } from 'vitest';
-import { createTaskTable } from './tables.js';
-
 import {
 	HOSTILE,
 	sgrFree,
 	UNSAFE
 } from '../../../tests/helpers/hostile-text.js';
+import { createTaskTable } from './tables.js';
 
 // eslint-disable-next-line no-control-regex
 const stripAnsi = (text: string) => text.replace(/\x1b\[[0-9;]*m/g, '');

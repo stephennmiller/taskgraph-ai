@@ -7,8 +7,8 @@ import type { ChildProcess } from 'node:child_process';
 import { childAutoUpdateEnv } from '../child-env.js';
 import {
 	KILL_GRACE_MS,
-	STOP_SIGNALS,
 	killProcessGroup,
+	STOP_SIGNALS,
 	spawnInOwnGroup,
 	stopProcessGroup
 } from '../process-group.js';

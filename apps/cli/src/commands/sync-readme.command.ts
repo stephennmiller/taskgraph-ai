@@ -5,10 +5,10 @@
 
 import { createTmCore } from '@tm/core';
 import { Command } from 'commander';
-import { projectOption, tagOption } from '../utils/shared-options.js';
 import { formatReadmeSync } from '../ui/formatters/readme-sync-formatters.js';
 import { displayError } from '../utils/error-handler.js';
 import { getProjectRoot } from '../utils/project-root.js';
+import { projectOption, tagOption } from '../utils/shared-options.js';
 import {
 	legacyFileOption,
 	otherTasksFileError

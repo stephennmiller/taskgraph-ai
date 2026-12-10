@@ -27,19 +27,19 @@
  */
 
 import {
-	type InvalidDependency,
-	TAG_NAME_PATTERN,
-	type TaskStatistics,
 	calculateDependencyStatistics,
 	calculateSubtaskStatistics,
 	calculateTaskStatistics,
 	fullSubtaskId,
+	type InvalidDependency,
 	isTaskComplete,
 	resolveSubtaskDependency,
+	type Subtask,
 	sanitizeForTerminal,
 	stripTerminalControls,
-	type Subtask,
-	type Task
+	TAG_NAME_PATTERN,
+	type Task,
+	type TaskStatistics
 } from '@tm/core';
 import chalk from 'chalk';
 import { terminalWidth, wrapLine } from '../layout/helpers.js';

@@ -20,18 +20,18 @@ import type {
 	SyncTask
 } from '../types.js';
 import {
+	blockedByWarning,
+	linkedIssueNumbers,
+	planBlockedBy
+} from './blocked-by.js';
+import { heldBy, reassignIssue, withAssigneeHint } from './issue-assignee.js';
+import {
 	DEFAULT_LABEL_PREFIX,
 	hashIssue,
 	isTaskgraphLabel,
 	labelSpec,
 	renderIssue
 } from './issue-renderer.js';
-import {
-	blockedByWarning,
-	linkedIssueNumbers,
-	planBlockedBy
-} from './blocked-by.js';
-import { heldBy, reassignIssue, withAssigneeHint } from './issue-assignee.js';
 import { statusFromIssue, statusToPush } from './issue-status.js';
 import { type BoardPlan, syncProjectBoard } from './project-board.js';
 import { getLink } from './sync-planner.js';

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { HELP_GROUPS, formatHelp } from './help-formatters.js';
+import { formatHelp, HELP_GROUPS } from './help-formatters.js';
 
 const stripAnsi = (text: string) => text.replace(/\x1b\[[0-9;]*m/g, '');
 

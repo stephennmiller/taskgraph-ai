@@ -4,21 +4,18 @@
  */
 
 import path from 'node:path';
+import { LOOP_CHILD_ENV } from '../../common/constants/auto-update.js';
 import { getLogger } from '../../common/logger/index.js';
 import { getHeadCommit } from '../../common/utils/git-utils.js';
 import type { ConfigManager } from '../config/managers/config-manager.js';
 import type { TasksDomain } from '../tasks/tasks-domain.js';
+import { smokeCommandFor } from '../tasks/utils/smoke-gate.js';
 import {
-	PRESET_NAMES,
-	isPreset as checkIsPreset,
-	getPreset
-} from './presets/index.js';
-import {
-	LoopError,
-	type LoopTask,
 	assertTaskPreset,
 	defaultIterations,
-	isTaskPreset
+	isTaskPreset,
+	LoopError,
+	type LoopTask
 } from './loop-task.js';
 import { isLoopTrusted, keepLoopTrust, trustLoop } from './loop-trust.js';
 import {
@@ -26,18 +23,21 @@ import {
 	pickModelEffort,
 	resolveLoopBands
 } from './model-bands.js';
-import { LOOP_CHILD_ENV } from '../../common/constants/auto-update.js';
-import { smokeCommandFor } from '../tasks/utils/smoke-gate.js';
 import { preflightContainer } from './parallel/container-workers.js';
-import { ParallelLoopRunner } from './parallel/parallel-runner.js';
-import { TaskWorktrees } from './parallel/task-worktrees.js';
 import { tasksLeftInReview } from './parallel/left-in-review.js';
+import { ParallelLoopRunner } from './parallel/parallel-runner.js';
 import { resolveConflict } from './parallel/resolve-conflict.js';
-import { runMergingWaves } from './parallel/wave-merge.js';
+import { TaskWorktrees } from './parallel/task-worktrees.js';
 import type {
 	ParallelLoopOptions,
 	ParallelLoopResult
 } from './parallel/types.js';
+import { runMergingWaves } from './parallel/wave-merge.js';
+import {
+	isPreset as checkIsPreset,
+	getPreset,
+	PRESET_NAMES
+} from './presets/index.js';
 import { LoopService } from './services/loop.service.js';
 import { resolveResumeLimit } from './session-resume.js';
 import { allComplete, taskStatuses } from './task-progress.js';

@@ -6,21 +6,21 @@
 
 import {
 	type CrossTagConflict,
-	MOVE_ERROR_CODES,
-	createTmCore
+	createTmCore,
+	MOVE_ERROR_CODES
 } from '@tm/core';
 import { Command } from 'commander';
-import { projectOption, tagOption } from '../utils/shared-options.js';
+import { terminalSafe } from '../ui/formatters/markdown-formatters.js';
 import {
 	formatCrossTagConflictHint,
 	formatCrossTagConflicts,
 	formatMoves,
 	formatTagMove
 } from '../ui/formatters/move-formatters.js';
-import { terminalSafe } from '../ui/formatters/markdown-formatters.js';
 import { displayError, printError } from '../utils/error-handler.js';
 import { pickValue } from '../utils/id-argument.js';
 import { getProjectRoot } from '../utils/project-root.js';
+import { projectOption, tagOption } from '../utils/shared-options.js';
 import {
 	legacyFileOption,
 	otherTasksFileError

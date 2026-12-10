@@ -9,16 +9,16 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
+import { statusesWhere } from '../../../common/constants/index.js';
 import { TASKGRAPH_TASKS_FILE } from '../../../common/constants/paths.js';
 import {
 	ERROR_CODES,
 	TaskGraphError
 } from '../../../common/errors/taskgraph-error.js';
-import { statusesWhere } from '../../../common/constants/index.js';
 import type { Task, TaskStatus } from '../../../common/types/index.js';
 import {
-	TASK_DATA_TAG,
-	neutralizeTag
+	neutralizeTag,
+	TASK_DATA_TAG
 } from '../../../common/utils/prompt-tag.js';
 import {
 	AiService,
@@ -33,11 +33,11 @@ import {
 	formatTasksContext
 } from '../../ai/task-context.js';
 import type { ConfigManager } from '../../config/managers/config-manager.js';
+import { untrustLoopIfResearch } from '../../loop/untrust-after-research.js';
 import {
 	complexityReportPath,
 	withoutPlaceholders
 } from '../../reports/managers/complexity-report-manager.js';
-import { untrustLoopIfResearch } from '../../loop/untrust-after-research.js';
 import type { ComplexityReportMetadata } from '../../reports/types.js';
 import {
 	FileOperations,

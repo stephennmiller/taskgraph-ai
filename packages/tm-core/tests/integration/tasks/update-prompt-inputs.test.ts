@@ -12,7 +12,7 @@ import * as path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AiService } from '../../../src/modules/ai/ai-service.js';
 import { getPromptManager } from '../../../src/modules/ai/prompts/prompt-manager.js';
-import { type TmCore, createTmCore } from '../../../src/tm-core.js';
+import { createTmCore, type TmCore } from '../../../src/tm-core.js';
 import legacyInputs from './__snapshots__/update-prompt-inputs.legacy.json' with {
 	type: 'json'
 };

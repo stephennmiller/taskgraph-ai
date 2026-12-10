@@ -11,10 +11,10 @@
  * on it, and log no TodoWrite list either.
  */
 
-import { type TmCore, createTmCore, todoListNote } from '@tm/core';
+import { createTmCore, type TmCore, todoListNote } from '@tm/core';
 import { Command } from 'commander';
-import { projectOption } from '../utils/shared-options.js';
 import { getProjectRoot } from '../utils/project-root.js';
+import { projectOption } from '../utils/shared-options.js';
 import { readNoteSource } from './note.command.js';
 
 export class LogTodosCommand extends Command {

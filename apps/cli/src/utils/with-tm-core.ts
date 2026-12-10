@@ -2,7 +2,7 @@
  * @fileoverview Run a command's work on a TmCore, after the `[tag] X` line
  */
 
-import { type TmCore, createTmCore } from '@tm/core';
+import { createTmCore, type TmCore } from '@tm/core';
 import { displayCommandHeader } from './display-helpers.js';
 import { displayError } from './error-handler.js';
 import { getProjectRoot } from './project-root.js';

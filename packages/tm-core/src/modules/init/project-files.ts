@@ -14,8 +14,8 @@ import {
 import { getLogger } from '../../common/logger/index.js';
 import { SUPPORTED_MODELS } from '../ai/config-ai-host.js';
 import {
-	UNREADABLE_CONFIG,
 	readConfigJson,
+	UNREADABLE_CONFIG,
 	writeSplitConfig
 } from '../config/services/config-file.js';
 import {

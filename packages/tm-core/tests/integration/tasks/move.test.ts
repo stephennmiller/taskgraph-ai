@@ -9,7 +9,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { Task } from '../../../src/common/types/index.js';
-import { type TmCore, createTmCore } from '../../../src/tm-core.js';
+import { createTmCore, type TmCore } from '../../../src/tm-core.js';
 
 describe('add-subtask and move through tasks', () => {
 	let projectDir: string;

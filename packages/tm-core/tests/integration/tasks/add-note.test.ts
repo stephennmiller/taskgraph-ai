@@ -14,7 +14,7 @@ import {
 	createSubtask,
 	createTask
 } from '../../../src/testing/task-fixtures.js';
-import { type TmCore, createTmCore } from '../../../src/tm-core.js';
+import { createTmCore, type TmCore } from '../../../src/tm-core.js';
 import { seedTasks } from '../seed-tasks.js';
 
 describe('tasks.addNote', () => {

@@ -6,13 +6,13 @@
 
 import { createTmCore } from '@tm/core';
 import { Command, Option } from 'commander';
-import { projectOption, tagOption } from '../utils/shared-options.js';
-import { formatSubtaskAdded } from '../ui/formatters/subtask-change-formatters.js';
 import { terminalSafe } from '../ui/formatters/markdown-formatters.js';
+import { formatSubtaskAdded } from '../ui/formatters/subtask-change-formatters.js';
 import { displayError, printError } from '../utils/error-handler.js';
 import { pickValue } from '../utils/id-argument.js';
 import { typedOldShortFlagHint } from '../utils/old-short-flags.js';
 import { getProjectRoot } from '../utils/project-root.js';
+import { projectOption, tagOption } from '../utils/shared-options.js';
 import {
 	legacyFileOption,
 	otherTasksFileError

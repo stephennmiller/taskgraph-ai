@@ -18,14 +18,13 @@ import parsePrdClarifyPrompt from './parse-prd-clarify.json' with {
 	type: 'json'
 };
 import researchPrompt from './research.json' with { type: 'json' };
-import updateSubtaskPrompt from './update-subtask.json' with { type: 'json' };
-import updateTaskPrompt from './update-task.json' with { type: 'json' };
-import updateTasksPrompt from './update-tasks.json' with { type: 'json' };
-
 // Import schema for validation
 import promptTemplateSchema from './schemas/prompt-template.schema.json' with {
 	type: 'json'
 };
+import updateSubtaskPrompt from './update-subtask.json' with { type: 'json' };
+import updateTaskPrompt from './update-task.json' with { type: 'json' };
+import updateTasksPrompt from './update-tasks.json' with { type: 'json' };
 
 const require = createRequire(import.meta.url);
 const logger = getLogger('PromptManager');

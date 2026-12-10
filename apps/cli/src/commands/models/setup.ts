@@ -11,12 +11,12 @@
  * changes nothing.
  */
 
-import { type TmCore, getAvailableModels } from '@tm/core';
+import { getAvailableModels, type TmCore } from '@tm/core';
 import {
+	formatModelChanges,
 	MODEL_ROLE_ORDER,
 	type ModelAssignments,
-	type ModelChange,
-	formatModelChanges
+	type ModelChange
 } from '../../ui/formatters/model-formatters.js';
 import { theme } from '../../ui/theme.js';
 import { printError } from '../../utils/error-handler.js';

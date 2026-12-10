@@ -20,10 +20,10 @@ import {
 	type CrossTagMoveOptions,
 	type CrossTagMoveResult,
 	type DependencyId,
-	type Item,
-	MOVE_ERROR_CODES,
 	fail,
 	findTask,
+	type Item,
+	MOVE_ERROR_CODES,
 	notFound
 } from './task-moves.js';
 

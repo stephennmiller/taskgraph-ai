@@ -7,7 +7,6 @@ import { stripVTControlCharacters } from 'node:util';
 import type { LoopPlan, LoopResult } from '@tm/core';
 import { describe, expect, it } from 'vitest';
 import {
-	type LoopIntro,
 	formatLoopConsent,
 	formatLoopDryRun,
 	formatLoopIntro,
@@ -15,7 +14,8 @@ import {
 	formatLoopIterationStart,
 	formatLoopMessage,
 	formatLoopSummary,
-	formatSandboxAuth
+	formatSandboxAuth,
+	type LoopIntro
 } from './loop-formatters.js';
 
 const intro = (overrides: Partial<LoopIntro> = {}): LoopIntro => ({

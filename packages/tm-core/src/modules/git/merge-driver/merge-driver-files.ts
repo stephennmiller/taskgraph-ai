@@ -17,20 +17,20 @@
  * attributes are safe to commit.
  */
 
-import { runGitSync } from '../../../common/utils/git-utils.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { TASKGRAPH_TASKS_FILE } from '../../../common/constants/paths.js';
+import { runGitSync } from '../../../common/utils/git-utils.js';
 import { writeAtomically } from '../../../common/utils/write-atomically.js';
 import { readDefinitionOfDone } from '../../config/services/config-file.js';
+import { writeProjectFile } from '../../storage/adapters/file-storage/file-operations.js';
 import {
 	ARCHIVE_FILE_NAME,
 	archivePathFor,
 	readArchiveSync
 } from '../../tasks/utils/archive.js';
-import { writeProjectFile } from '../../storage/adapters/file-storage/file-operations.js';
 import { mergeArchiveJson } from './merge-archive-json.js';
-import { type TasksMergeResult, mergeTasksJson } from './merge-tasks-json.js';
+import { mergeTasksJson, type TasksMergeResult } from './merge-tasks-json.js';
 
 /** The driver's name in `.gitattributes` and `merge.<name>.*` */
 export const MERGE_DRIVER_NAME = 'taskgraph';

@@ -9,9 +9,9 @@
 
 import { runDoctor } from '@tm/core';
 import { Command } from 'commander';
-import { projectOption } from '../utils/shared-options.js';
 import { formatDoctorReport } from '../ui/formatters/doctor-formatters.js';
 import { printJson } from '../utils/json-output.js';
+import { projectOption } from '../utils/shared-options.js';
 
 interface DoctorCommandOptions {
 	json?: boolean;

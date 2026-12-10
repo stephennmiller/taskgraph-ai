@@ -5,12 +5,12 @@
 
 import { readFile } from 'node:fs/promises';
 import {
+	neutralizeTag,
 	TASK_DATA_RULE,
-	TASK_DATA_TAG,
-	neutralizeTag
+	TASK_DATA_TAG
 } from '../../../common/utils/prompt-tag.js';
 import { withTagMarker } from '../../tasks/utils/task-commits.js';
-import { PRESETS, isPreset } from '../presets/index.js';
+import { isPreset, PRESETS } from '../presets/index.js';
 import type { LoopConfig } from '../types.js';
 
 /** Appended to every prompt, presets and custom files alike */

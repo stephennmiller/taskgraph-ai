@@ -3,7 +3,7 @@
  */
 
 import { archivedTasksById } from '../../tasks/utils/archive.js';
-import { type TasksMergeResult, mergeTasksJson } from './merge-tasks-json.js';
+import { mergeTasksJson, type TasksMergeResult } from './merge-tasks-json.js';
 
 /**
  * Merge three versions of archive.json: tags and tasks as in tasks.json, but

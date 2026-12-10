@@ -31,8 +31,8 @@ import { mergeNewTaskDependencies } from '../../dependencies/new-task-dependenci
 import { setTaskLink } from '../../dependencies/task-links.js';
 import { untrustLoopIfResearch } from '../../loop/untrust-after-research.js';
 import { normalizeAcceptanceCriteria } from '../utils/acceptance-criteria.js';
-import { normalizeAssignee } from '../utils/assignee.js';
 import { nextTaskId, readArchivedIdsSync } from '../utils/archive.js';
+import { normalizeAssignee } from '../utils/assignee.js';
 import { canonicalTaskId } from '../validation/task-id.js';
 
 /** How many tasks matching the prompt the AI is shown as context */

@@ -6,9 +6,9 @@ import { createSubtask, createTask } from '../../../testing/task-fixtures.js';
 import {
 	type ArchiveData,
 	addToArchive,
+	archivedTaskIds,
 	archivePathFor,
 	archiveTag,
-	archivedTaskIds,
 	copyArchiveTag,
 	dropArchiveTag,
 	isArchivedReference,

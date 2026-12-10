@@ -6,24 +6,23 @@
 
 import path from 'node:path';
 import {
+	createTmCore,
+	exitOnStopSignals,
+	isTaskOrSubtaskId,
 	type ResearchExchange,
 	type ResearchInput,
-	type ResearchResult,
-	createTmCore,
-	isTaskOrSubtaskId,
-	exitOnStopSignals
+	type ResearchResult
 } from '@tm/core';
 import chalk from 'chalk';
 import { Command, Option } from 'commander';
-import { projectOption, tagOption } from '../utils/shared-options.js';
 import type { Ora } from 'ora';
 import { terminalSafe } from '../ui/formatters/markdown-formatters.js';
 import {
-	type ResearchSaveTarget,
 	formatResearchAnswer,
 	formatResearchContext,
+	formatResearchSaved,
 	formatResearchSaveFailed,
-	formatResearchSaved
+	type ResearchSaveTarget
 } from '../ui/formatters/research-formatters.js';
 import { formatUsageLine } from '../ui/formatters/usage-formatters.js';
 import { createSpinner } from '../ui/spinner.js';
@@ -35,6 +34,7 @@ import {
 	printError
 } from '../utils/error-handler.js';
 import { getProjectRoot } from '../utils/project-root.js';
+import { projectOption, tagOption } from '../utils/shared-options.js';
 import { otherTasksFileError } from '../utils/tasks-file-option.js';
 
 export interface ResearchCommandOptions {

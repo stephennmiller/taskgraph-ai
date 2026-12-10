@@ -8,12 +8,12 @@ import {
 	filterReadyTasks,
 	filterTaskList,
 	formatTaskData,
-	neutralizeTaskData,
-	sanitizeForTerminal,
-	satisfyArchivedDependencies,
 	type InvalidDependency,
+	neutralizeTaskData,
 	type OutputFormat,
 	STATUS_ICONS,
+	sanitizeForTerminal,
+	satisfyArchivedDependencies,
 	type TmCore,
 	type WatchSubscription,
 	withBlocks,
@@ -21,7 +21,6 @@ import {
 } from '@tm/core';
 import chalk from 'chalk';
 import { Command } from 'commander';
-import { projectOption, tagOption } from '../utils/shared-options.js';
 import {
 	displaySyncMessage,
 	displayWatchFooter,
@@ -32,18 +31,19 @@ import {
 	formatPlainTaskList,
 	oneLine
 } from '../ui/index.js';
+import { shellOptsOutOfTaskDataFence } from '../ui/layout/helpers.js';
+import { theme } from '../ui/theme.js';
 import { displayCommandHeader } from '../utils/display-helpers.js';
 import { displayError } from '../utils/error-handler.js';
 import { jsonOption, printJson } from '../utils/json-output.js';
 import { getProjectRoot } from '../utils/project-root.js';
-import { shellOptsOutOfTaskDataFence } from '../ui/layout/helpers.js';
-import { theme } from '../ui/theme.js';
+import { projectOption, tagOption } from '../utils/shared-options.js';
 import * as ui from '../utils/ui.js';
 import {
 	type ListCommandOptions,
 	type ListTasksResult,
-	type TaskWithTag,
-	shouldPrintPlainList
+	shouldPrintPlainList,
+	type TaskWithTag
 } from './list.types.js';
 import { validateListOptions } from './list.validate.js';
 

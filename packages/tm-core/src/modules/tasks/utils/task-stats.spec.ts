@@ -3,8 +3,8 @@
  * Bug fix: Cancelled tasks should be treated as complete
  */
 
-import type { Subtask, Task, TaskStatus } from '../../../common/types/index.js';
 import { describe, expect, it } from 'vitest';
+import type { Subtask, Task, TaskStatus } from '../../../common/types/index.js';
 import {
 	calculateDependencyStatistics,
 	calculateSubtaskStatistics,

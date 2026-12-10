@@ -10,7 +10,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { CURRENT_SCHEMA_VERSION } from '../../../src/modules/storage/adapters/file-storage/index.js';
-import { type TmCore, createTmCore } from '../../../src/tm-core.js';
+import { createTmCore, type TmCore } from '../../../src/tm-core.js';
 
 const sub = (id: number, title: string, dependencies: unknown[] = []) => ({
 	id,

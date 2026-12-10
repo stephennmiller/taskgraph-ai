@@ -35,20 +35,20 @@ import {
 	formatTasksContext
 } from '../../ai/task-context.js';
 import type { ConfigManager } from '../../config/managers/config-manager.js';
-import {
-	complexityReportPath,
-	withoutPlaceholders
-} from '../../reports/managers/complexity-report-manager.js';
+import { withoutLoopsThroughParent } from '../../dependencies/dependency-edges.js';
 import {
 	assignMetadata,
 	reconcileDependencySources
 } from '../../dependencies/dependency-provenance.js';
-import { withoutLoopsThroughParent } from '../../dependencies/dependency-edges.js';
 import { orderGeneratedSubtasks } from '../../dependencies/forward-dependencies.js';
 import { removeAllSubtasks } from '../../dependencies/removed-references.js';
 import { cleanGeneratedSubtaskDependencies } from '../../dependencies/subtask-dependency.js';
 import { untrustLoopIfResearch } from '../../loop/untrust-after-research.js';
 import { getPrdSource } from '../../prd/prd-sections.js';
+import {
+	complexityReportPath,
+	withoutPlaceholders
+} from '../../reports/managers/complexity-report-manager.js';
 import { setGeneratedCriteria } from '../utils/acceptance-criteria.js';
 import { TAG_NAME_PATTERN } from '../utils/tag-names.js';
 import { normalizeTaskId } from '../validation/task-id.js';

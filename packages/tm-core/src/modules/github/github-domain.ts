@@ -4,39 +4,39 @@
 
 import {
 	ERROR_CODES,
-	TaskGraphError,
-	errorWithHint
+	errorWithHint,
+	TaskGraphError
 } from '../../common/errors/taskgraph-error.js';
+import type { Task } from '../../common/types/index.js';
 import {
 	getGitHubLogin,
 	getGitHubRepoInfo,
 	isGhCliAvailable
 } from '../../common/utils/git-utils.js';
-import type { Task } from '../../common/types/index.js';
 import { untrustLoop } from '../loop/loop-trust.js';
+import type { ProgressMode } from '../storage/adapters/file-storage/progress-cache.js';
 import type { TasksDomain } from '../tasks/tasks-domain.js';
 import { nextTaskId } from '../tasks/utils/archive.js';
-import type { ProgressMode } from '../storage/adapters/file-storage/progress-cache.js';
+import { GhCliClient } from './adapters/gh-cli-client.js';
 import type { GitHubClient } from './adapters/github-client.interface.js';
 import { GitHubProgress } from './github-progress.js';
-import { GhCliClient } from './adapters/gh-cli-client.js';
 import {
 	blockedByWarning,
 	linkedIssueNumbers,
 	planBlockedBy
 } from './services/blocked-by.js';
-import { DEFAULT_LABEL_PREFIX } from './services/issue-renderer.js';
 import { importedDetails, planImport } from './services/import-planner.js';
+import { DEFAULT_LABEL_PREFIX } from './services/issue-renderer.js';
 import {
 	type BoardPlan,
 	planProjectBoard,
 	readCards
 } from './services/project-board.js';
-import { executePush } from './services/push-executor.js';
 import { planPull } from './services/pull-planner.js';
 import { recordAssignee, recordPull } from './services/pull-recorder.js';
-import { followRenames, saveRenamed } from './services/repo-rename.js';
 import { branchWarning, closingPullRequests } from './services/push-checks.js';
+import { executePush } from './services/push-executor.js';
+import { followRenames, saveRenamed } from './services/repo-rename.js';
 import {
 	assertStillNew,
 	closableIssues,

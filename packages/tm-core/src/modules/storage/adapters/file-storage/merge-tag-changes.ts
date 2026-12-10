@@ -24,22 +24,22 @@
  * - An item someone else removed stays removed.
  */
 
-import { resolveSubtaskDependency } from '../../../dependencies/subtask-dependency.js';
-import type { ArchivedIds } from '../../../tasks/utils/archive.js';
 import {
 	DEPENDENCY_SOURCES_KEY,
 	TASK_LINKS_KEY
 } from '../../../dependencies/dependency-provenance.js';
+import { resolveSubtaskDependency } from '../../../dependencies/subtask-dependency.js';
 import {
 	byKey,
-	type Item,
 	hasItemIds,
+	type Item,
 	isObject,
 	keyOf,
 	own,
 	put,
 	same
 } from '../../../git/merge-driver/merge-json-utils.js';
+import type { ArchivedIds } from '../../../tasks/utils/archive.js';
 
 export interface RenumberedItem {
 	/** The ID the command gave the item, such as `11` or `5.3` */

@@ -4,7 +4,6 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { EnvironmentConfigProvider } from './environment-config-provider.service.js';
-import { RuntimeStateManager } from './runtime-state-manager.service.js';
 import {
 	isTaskDataFenceOptOut,
 	NO_TASK_DATA_FENCE_ENV,
@@ -14,6 +13,7 @@ import {
 	shellEnvBeforeProject,
 	shellRunsUnderClaudeCode
 } from './project-env.js';
+import { RuntimeStateManager } from './runtime-state-manager.service.js';
 
 const projectWith = (envFile?: string): string => {
 	const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tm-env-'));

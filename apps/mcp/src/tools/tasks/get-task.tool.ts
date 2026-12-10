@@ -3,19 +3,19 @@
  * Get detailed information about a specific task by ID
  */
 
-import { z } from 'zod';
-import { handleApiResult, withToolContext } from '../../shared/utils.js';
-import type { ToolContext } from '../../shared/types.js';
 import {
-	Subtask,
-	taskIdsSchema,
-	parseTaskIds,
 	neutralizeTaskData,
+	parseTaskIds,
+	Subtask,
 	TASK_DATA_NOTE,
 	type Task,
+	taskIdsSchema,
 	withFullSubtaskIds
 } from '@tm/core';
 import type { FastMCP } from 'fastmcp';
+import { z } from 'zod';
+import type { ToolContext } from '../../shared/types.js';
+import { handleApiResult, withToolContext } from '../../shared/utils.js';
 
 const GetTaskSchema = z.object({
 	id: taskIdsSchema.describe(

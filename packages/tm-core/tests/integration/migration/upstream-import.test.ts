@@ -9,12 +9,12 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
-	DROPPED_NUM_TASKS_SETTING,
-	UPSTREAM_IMPORT_ERRORS,
-	UpstreamImportError,
 	checkUpstreamImport,
+	DROPPED_NUM_TASKS_SETTING,
 	importUpstreamConfig,
-	importUpstreamProject
+	importUpstreamProject,
+	UPSTREAM_IMPORT_ERRORS,
+	UpstreamImportError
 } from '../../../src/modules/migration/index.js';
 import { CURRENT_SCHEMA_VERSION } from '../../../src/modules/storage/adapters/file-storage/index.js';
 import { FileStorage } from '../../../src/modules/storage/index.js';

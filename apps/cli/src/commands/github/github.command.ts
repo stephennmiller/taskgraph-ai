@@ -5,19 +5,19 @@
 
 import path from 'node:path';
 import {
+	createTmCore,
+	neutralizeTaskData,
 	type PullOptions,
 	type PushOptions,
 	type PushResult,
-	type TmCore,
-	createTmCore,
-	neutralizeTaskData
+	type TmCore
 } from '@tm/core';
 import { Argument, Command, Option } from 'commander';
-import { projectOption, tagOption } from '../../utils/shared-options.js';
 import { confirm } from '../../utils/confirm.js';
 import { displayError } from '../../utils/error-handler.js';
 import { formatJson } from '../../utils/json-output.js';
 import { getProjectRoot } from '../../utils/project-root.js';
+import { projectOption, tagOption } from '../../utils/shared-options.js';
 import {
 	formatFlush,
 	formatImport,

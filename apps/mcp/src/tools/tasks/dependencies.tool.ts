@@ -6,8 +6,8 @@
 
 import type { FastMCP } from 'fastmcp';
 import { z } from 'zod';
-import type { ToolContext } from '../../shared/types.js';
 import { replyId, replyWith } from '../../shared/tool-reply.js';
+import type { ToolContext } from '../../shared/types.js';
 import { withToolContext } from '../../shared/utils.js';
 
 const projectRoot = z

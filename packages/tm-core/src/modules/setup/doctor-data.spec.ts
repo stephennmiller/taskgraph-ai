@@ -8,8 +8,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { checkDataFiles, repairTasks } from './doctor-data.js';
 import { type CommandRunner, runDoctor } from './doctor.js';
+import { checkDataFiles, repairTasks } from './doctor-data.js';
 
 let root: string;
 

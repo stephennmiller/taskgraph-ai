@@ -8,21 +8,21 @@
 
 import path from 'node:path';
 import {
-	RULE_PROFILES,
+	checkUpstreamImport,
+	findInvalidRulesProfiles,
+	findProjectRoot,
 	type InitProblem,
+	initializeProject,
+	isTaskGraphProject,
+	planInit,
+	RULE_PROFILES,
+	resolveStoreTasksInGit,
+	setUpMergeDriver,
 	UPSTREAM_DIR,
 	UPSTREAM_IMPORT_FLAG,
 	UPSTREAM_IMPORT_OPTION,
 	UPSTREAM_NAME,
-	UpstreamImportError,
-	checkUpstreamImport,
-	findInvalidRulesProfiles,
-	findProjectRoot,
-	initializeProject,
-	isTaskGraphProject,
-	planInit,
-	resolveStoreTasksInGit,
-	setUpMergeDriver
+	UpstreamImportError
 } from '@tm/core';
 import chalk from 'chalk';
 import { Command, Option } from 'commander';

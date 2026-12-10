@@ -1,16 +1,15 @@
 import { buildChecklist } from '@tm/core';
 import { describe, expect, it } from 'vitest';
 import {
-	formatChecklist,
-	formatChecklistUpdate,
-	formatUncheckedCriteria
-} from './checklist-formatters.js';
-
-import {
 	HOSTILE,
 	sgrFree,
 	UNSAFE
 } from '../../../tests/helpers/hostile-text.js';
+import {
+	formatChecklist,
+	formatChecklistUpdate,
+	formatUncheckedCriteria
+} from './checklist-formatters.js';
 
 // Strip ANSI codes so assertions read like the terminal does
 const plain = (text: string) => text.replace(/\u001b\[[0-9;]*m/g, '');

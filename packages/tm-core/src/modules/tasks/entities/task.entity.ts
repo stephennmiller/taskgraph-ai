@@ -5,8 +5,8 @@
 import { TASK_STATUSES } from '../../../common/constants/index.js';
 import {
 	ERROR_CODES,
-	TaskGraphError,
-	errorWithHint
+	errorWithHint,
+	TaskGraphError
 } from '../../../common/errors/taskgraph-error.js';
 import type {
 	Subtask,

@@ -23,14 +23,14 @@ import {
 import { type TaskClaim, withoutClaim } from '../tasks/utils/claim.js';
 import type { GitHubDomain, GitHubDomainOptions } from './github-domain.js';
 import {
+	type ProgressSwitchResult,
+	switchProgress
+} from './progress-switch.js';
+import {
 	DEFAULT_LABEL_PREFIX,
 	parseMarker
 } from './services/issue-renderer.js';
 import { sameStatus, statusFromIssue } from './services/issue-status.js';
-import {
-	type ProgressSwitchResult,
-	switchProgress
-} from './progress-switch.js';
 import { sentOf, writeProgress } from './services/progress-writer.js';
 import { getLink } from './services/sync-planner.js';
 import type {

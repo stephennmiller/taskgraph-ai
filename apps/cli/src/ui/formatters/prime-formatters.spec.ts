@@ -1,6 +1,11 @@
 import type { PrimeContext, PrimeInProgressTask } from '@tm/core';
-import { PRIME_RULES, findUnmetCriteria } from '@tm/core';
+import { findUnmetCriteria, PRIME_RULES } from '@tm/core';
 import { describe, expect, it } from 'vitest';
+import {
+	HOSTILE,
+	sgrFree,
+	UNSAFE
+} from '../../../tests/helpers/hostile-text.js';
 import { getSuggestedActions } from '../suggested-actions.js';
 import {
 	formatCliTooOldForPlugin,
@@ -10,12 +15,6 @@ import {
 	formatUnnotedReminder
 } from './prime-formatters.js';
 import { formatEmptyList } from './task-list-formatters.js';
-
-import {
-	HOSTILE,
-	sgrFree,
-	UNSAFE
-} from '../../../tests/helpers/hostile-text.js';
 
 const stripAnsi = (text: string) => text.replace(/\x1b\[[0-9;]*m/g, '');
 

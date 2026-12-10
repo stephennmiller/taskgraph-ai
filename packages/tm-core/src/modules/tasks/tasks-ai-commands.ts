@@ -11,52 +11,52 @@ import {
 } from '../ai/ai-service.js';
 import { AiConfig } from '../ai/config-ai-host.js';
 import type { ConfigManager } from '../config/managers/config-manager.js';
-import type { TaskService } from './services/task-service.js';
+import {
+	type AddTaskHooks,
+	type AddTaskInput,
+	type AddTaskResult,
+	AddTaskService
+} from './services/add-task.service.js';
 
 import {
-	AnalyzeComplexityService,
 	type AnalyzeComplexityHooks,
 	type AnalyzeComplexityInput,
 	type AnalyzeComplexityResult,
+	AnalyzeComplexityService,
 	type ComplexityReportFile,
 	readComplexityReport
 } from './services/analyze-complexity.service.js';
 import {
-	AddTaskService,
-	type AddTaskHooks,
-	type AddTaskInput,
-	type AddTaskResult
-} from './services/add-task.service.js';
-import {
-	ExpandTaskService,
 	type ExpandAllHooks,
 	type ExpandAllResult,
 	type ExpandOptions,
 	type ExpandTaskHooks,
 	type ExpandTaskInput,
-	type ExpandTaskResult
+	type ExpandTaskResult,
+	ExpandTaskService
 } from './services/expand-task.service.js';
 import {
-	ParsePrdService,
 	type ParsePrdHooks,
 	type ParsePrdInput,
 	type ParsePrdResult,
+	ParsePrdService,
 	type PrdGapsResult
 } from './services/parse-prd.service.js';
+import {
+	type ResearchExchange,
+	type ResearchHooks,
+	type ResearchInput,
+	type ResearchResult,
+	type ResearchSaved,
+	ResearchService
+} from './services/research.service.js';
 import {
 	ScopeAdjustmentService,
 	type ScopeTaskHooks,
 	type ScopeTaskInput,
 	type ScopeTaskResult
 } from './services/scope-adjustment.service.js';
-import {
-	ResearchService,
-	type ResearchExchange,
-	type ResearchHooks,
-	type ResearchInput,
-	type ResearchResult,
-	type ResearchSaved
-} from './services/research.service.js';
+import type { TaskService } from './services/task-service.js';
 import {
 	type UpdateSubtaskHooks,
 	type UpdateSubtaskInput,
@@ -64,12 +64,12 @@ import {
 	UpdateSubtaskService
 } from './services/update-subtask.service.js';
 import {
-	UpdateTaskService,
 	type UpdateFromInput,
 	type UpdateFromResult,
 	type UpdateHooks,
 	type UpdateTaskInput,
-	type UpdateTaskResult
+	type UpdateTaskResult,
+	UpdateTaskService
 } from './services/update-task.service.js';
 
 /** The AI commands behind TasksDomain, built per call as before */

@@ -10,7 +10,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { type TmCore, createTmCore } from '../../../src/index.js';
+import { createTmCore, type TmCore } from '../../../src/index.js';
 import { createTask, createTasksFile } from '../../../src/testing/index.js';
 
 /** Marks the first pending task done when FAKE_CLAUDE_FINISH is set, commits when FAKE_CLAUDE_COMMIT is; always exits 0 */

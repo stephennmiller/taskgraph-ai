@@ -6,19 +6,19 @@
  */
 
 import {
-	type PrdDelta,
 	neutralizeTaskData,
 	PRD_FILE,
+	type PrdDelta,
+	parseClarificationAnswers,
 	TASK_DATA_NOTE,
 	TASKGRAPH_DOCS_DIR,
 	TASKGRAPH_TASKS_FILE,
-	parseClarificationAnswers,
 	writeClarifications
 } from '@tm/core';
 import type { FastMCP } from 'fastmcp';
 import { z } from 'zod';
-import type { ToolContext } from '../../shared/types.js';
 import { replyWith } from '../../shared/tool-reply.js';
+import type { ToolContext } from '../../shared/types.js';
 import { withToolContext } from '../../shared/utils.js';
 
 // The schema clients see; kept as the legacy tool had it

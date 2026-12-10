@@ -4,10 +4,11 @@
  * exclusions for `.docker/config.json` and `.config/git/credentials` match
  * the spelling rg is given, so these must be refused (#439).
  */
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
 	createPathGuardHook,
 	getPathViolation

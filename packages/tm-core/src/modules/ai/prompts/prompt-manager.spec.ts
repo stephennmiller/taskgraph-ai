@@ -1,3 +1,6 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import {
 	afterAll,
 	afterEach,
@@ -8,10 +11,6 @@ import {
 	it,
 	vi
 } from 'vitest';
-
-import fs from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
 // Import the actual PromptManager to test with real prompt files
 import { PromptManager } from './prompt-manager.js';
 

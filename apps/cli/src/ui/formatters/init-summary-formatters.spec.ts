@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
-	type InitDryRun,
-	type InitSummary,
 	formatInitDryRun,
-	formatInitSummary
+	formatInitSummary,
+	type InitDryRun,
+	type InitSummary
 } from './init-summary-formatters.js';
 
 // Strip ANSI codes so assertions read like the terminal does

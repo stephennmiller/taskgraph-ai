@@ -21,8 +21,8 @@ import {
 	TaskGraphError
 } from '../../../common/errors/taskgraph-error.js';
 import type { Task } from '../../../common/types/index.js';
-import { stripTerminalControls } from '../../../common/utils/terminal-text.js';
 import { neutralizeTag } from '../../../common/utils/prompt-tag.js';
+import { stripTerminalControls } from '../../../common/utils/terminal-text.js';
 import {
 	AiService,
 	type AiTagInfo,
@@ -36,21 +36,21 @@ import {
 import { getPromptManager } from '../../ai/prompts/prompt-manager.js';
 import { COMMAND_SCHEMAS } from '../../ai/schemas/registry.js';
 import type { ConfigManager } from '../../config/managers/config-manager.js';
+import { untrustLoop } from '../../loop/loop-trust.js';
 import {
 	type ClarifyingQuestion,
 	MAX_CLARIFYING_QUESTIONS,
 	normalizeClarifyingQuestions
 } from '../../prd/clarifications.js';
-import { untrustLoop } from '../../loop/loop-trust.js';
 import { formatExistingTaskList } from '../../prd/generated-tasks.js';
 import {
-	PRD_SNAPSHOT_KEY,
-	type PrdDelta,
-	type PrdSnapshot,
 	buildPrdSnapshot,
 	diffPrdSections,
 	getPrdSnapshot,
 	hasPrdChanges,
+	PRD_SNAPSHOT_KEY,
+	type PrdDelta,
+	type PrdSnapshot,
 	prdDeltaContent,
 	trackedPrdSections,
 	withPrdSnapshot
@@ -64,8 +64,8 @@ import { nextTaskId, readArchivedIdsSync } from '../utils/archive.js';
 import { prepareGeneratedTasks } from '../utils/prd-tasks.js';
 import { assertTagName, isReservedNewTagName } from '../utils/tag-names.js';
 import {
-	type ParsePrdGenerateHooks,
 	generatePrdTasks,
+	type ParsePrdGenerateHooks,
 	parsePrdServiceParams
 } from './parse-prd-generate.js';
 import type { TaskService } from './task-service.js';

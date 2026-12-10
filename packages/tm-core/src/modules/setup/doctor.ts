@@ -27,9 +27,9 @@ import { bundledClaudeBinary } from '../ai/providers/claude-code.js';
 import { missingMergeDrivers } from '../git/merge-driver/merge-driver-files.js';
 import { setUpMergeDriver } from '../init/init.service.js';
 import {
+	checkDataFiles,
 	type DoctorFinding,
 	type DoctorRepair,
-	checkDataFiles,
 	repairTasks
 } from './doctor-data.js';
 import { launchesTaskGraphPackage } from './mcp-server.js';

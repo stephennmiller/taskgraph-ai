@@ -1,10 +1,10 @@
-import { PromptManager } from './prompt-manager.js';
 import { zodSchema } from 'ai';
 import { SubtaskSchema } from '../schemas/base-schemas.js';
 import {
 	ExpandedSubtaskSchema,
 	ExpandTaskResponseSchema
 } from '../schemas/expand-task.js';
+import { PromptManager } from './prompt-manager.js';
 
 describe('expand-task prompt template', () => {
 	let promptManager: PromptManager;

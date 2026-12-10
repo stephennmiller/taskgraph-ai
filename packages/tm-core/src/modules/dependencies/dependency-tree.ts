@@ -25,6 +25,7 @@
  */
 
 import type { Task, TaskStatus } from '../../common/types/index.js';
+import { DEFAULT_BOTTLENECK_LIMIT } from './dependency-analysis.js';
 import {
 	type Bottleneck,
 	bottlenecks,
@@ -32,7 +33,6 @@ import {
 	compareIds,
 	criticalPath
 } from './dependency-graph.js';
-import { DEFAULT_BOTTLENECK_LIMIT } from './dependency-analysis.js';
 import { getDependencySource } from './dependency-provenance.js';
 import { type ParallelWaves, parallelWaves } from './parallel-waves.js';
 

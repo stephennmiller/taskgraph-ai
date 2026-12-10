@@ -4,7 +4,7 @@
  * costs nothing.
  */
 
-import { TASK_PRESETS, isPreset } from './presets/index.js';
+import { isPreset, TASK_PRESETS } from './presets/index.js';
 
 /** A loop error the CLI prints as-is, with the fix underneath */
 export class LoopError extends Error {

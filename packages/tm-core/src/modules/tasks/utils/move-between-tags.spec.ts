@@ -6,8 +6,8 @@
 import { describe, expect, it } from 'vitest';
 import type { Task } from '../../../common/types/index.js';
 import { moveTasksBetweenTags } from './move-between-tags.js';
-import { MOVE_ERROR_CODES } from './task-moves.js';
 import { ids, noArchive, sample } from './task-moves.fixture.js';
+import { MOVE_ERROR_CODES } from './task-moves.js';
 
 describe('moveTasksBetweenTags', () => {
 	const tagsWith = () =>

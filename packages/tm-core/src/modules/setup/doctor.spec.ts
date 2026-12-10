@@ -6,8 +6,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { MERGE_DRIVER_ATTRIBUTES } from '../git/merge-driver/merge-driver-files.js';
 import {
 	type CommandRunner,
-	type DoctorCheck,
 	createCommandRunner,
+	type DoctorCheck,
 	runDoctor
 } from './doctor.js';
 

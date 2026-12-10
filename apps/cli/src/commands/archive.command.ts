@@ -5,9 +5,8 @@
  */
 
 import path from 'node:path';
-import { type TmCore, createTmCore, neutralizeTaskData } from '@tm/core';
+import { createTmCore, neutralizeTaskData, type TmCore } from '@tm/core';
 import { Command } from 'commander';
-import { projectOption, tagOption } from '../utils/shared-options.js';
 import {
 	formatArchiveResult,
 	formatRestoreResult
@@ -16,6 +15,7 @@ import { terminalWidth } from '../ui/layout/helpers.js';
 import { displayError, printError } from '../utils/error-handler.js';
 import { jsonOption, printJson } from '../utils/json-output.js';
 import { getProjectRoot } from '../utils/project-root.js';
+import { projectOption, tagOption } from '../utils/shared-options.js';
 
 export interface ArchiveCommandOptions {
 	olderThan?: string;

@@ -24,11 +24,11 @@ import {
 } from '../../ai/ai-service.js';
 import { AiConfig } from '../../ai/config-ai-host.js';
 import {
-	type FileContextEntry,
-	type ProjectTreeEntry,
 	estimateTokens,
+	type FileContextEntry,
 	gatherFileContext,
 	gatherProjectTree,
+	type ProjectTreeEntry,
 	resolveContextFile
 } from '../../ai/project-context.js';
 import { getPromptManager } from '../../ai/prompts/prompt-manager.js';

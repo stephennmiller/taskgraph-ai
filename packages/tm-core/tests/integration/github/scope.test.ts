@@ -10,9 +10,9 @@ import * as path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { GitHubDomain } from '../../../src/modules/github/github-domain.js';
 import { FileStorage } from '../../../src/modules/storage/adapters/file-storage/file-storage.js';
-import { type TmCore, createTmCore } from '../../../src/tm-core.js';
-import { FakeGitHub, REPO, makeTask } from './fake-github.js';
+import { createTmCore, type TmCore } from '../../../src/tm-core.js';
 import { seedTasks } from '../seed-tasks.js';
+import { FakeGitHub, makeTask, REPO } from './fake-github.js';
 
 describe('GitHub push - tag and id scope', () => {
 	let projectDir: string;

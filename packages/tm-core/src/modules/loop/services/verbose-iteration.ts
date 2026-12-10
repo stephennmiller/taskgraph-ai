@@ -4,6 +4,7 @@
 
 import type { LoopIteration, LoopOutputCallbacks } from '../types.js';
 import { stopSandbox } from './docker-sandbox.js';
+import { loopIterationTimeoutMs, silenceMessage } from './iteration-limits.js';
 import { spawnIteration } from './iteration-process.js';
 import {
 	completeIteration,
@@ -11,7 +12,6 @@ import {
 	formatCommandError,
 	runSpend
 } from './iteration-result.js';
-import { loopIterationTimeoutMs, silenceMessage } from './iteration-limits.js';
 import {
 	type ClaudeRunResult,
 	contextTokens,

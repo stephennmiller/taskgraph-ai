@@ -1,12 +1,12 @@
 import { stripVTControlCharacters } from 'node:util';
 import { describe, expect, it } from 'vitest';
 import {
+	formatFieldsSet,
 	formatNoteAdded,
 	formatNotesAdded,
 	formatNothingToUpdate,
 	formatTasksUpdated,
-	formatTaskUpdated,
-	formatFieldsSet
+	formatTaskUpdated
 } from './task-update-formatters.js';
 
 const plain = (text: string) => stripVTControlCharacters(text);

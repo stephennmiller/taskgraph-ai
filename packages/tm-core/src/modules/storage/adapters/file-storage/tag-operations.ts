@@ -6,10 +6,12 @@ import path from 'node:path';
 import { isTaskComplete } from '../../../../common/constants/index.js';
 import {
 	ERROR_CODES,
-	TaskGraphError,
-	errorWithHint
+	errorWithHint,
+	TaskGraphError
 } from '../../../../common/errors/taskgraph-error.js';
 import type { IStorage } from '../../../../common/interfaces/storage.interface.js';
+import { getOwnKey, setOwnKey } from '../../../../common/utils/own-key.js';
+import { complexityReportPath } from '../../../reports/managers/complexity-report-manager.js';
 import {
 	type ArchiveData,
 	archiveTag,
@@ -20,7 +22,8 @@ import {
 	renameArchiveTag
 } from '../../../tasks/utils/archive.js';
 import { CLAIM_KEYS, withoutClaim } from '../../../tasks/utils/claim.js';
-import { complexityReportPath } from '../../../reports/managers/complexity-report-manager.js';
+import { storedTagOrDefault } from '../../../tasks/utils/tag-names.js';
+import { filterReadyTasks } from '../../../tasks/utils/task-filters.js';
 import {
 	type FileOperations,
 	refuseSymlinkedFolders,
@@ -28,11 +31,8 @@ import {
 	renameProjectFile
 } from './file-operations.js';
 import type { FormatHandler } from './format-handler.js';
-import { getOwnKey, setOwnKey } from '../../../../common/utils/own-key.js';
 import type { PathResolver } from './path-resolver.js';
 import type { ProgressStore } from './progress-cache.js';
-import { storedTagOrDefault } from '../../../tasks/utils/tag-names.js';
-import { filterReadyTasks } from '../../../tasks/utils/task-filters.js';
 import { stampTasksFileSchemaVersion } from './schema-version.js';
 
 /**

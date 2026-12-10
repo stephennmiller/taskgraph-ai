@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import { TRUST_LOST } from '../loop-trust.js';
 import type {
 	ParallelLoopOptions,
 	ParallelLoopResult,
 	ParallelTask
 } from './types.js';
-import { TRUST_LOST } from '../loop-trust.js';
 import { runMergingWaves } from './wave-merge.js';
 
 const task = (

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MCP_SERVER_KEY, launchesTaskGraphPackage } from './mcp-server.js';
+import { launchesTaskGraphPackage, MCP_SERVER_KEY } from './mcp-server.js';
 
 describe('launchesTaskGraphPackage', () => {
 	it('registers under the taskgraph-ai key', () => {

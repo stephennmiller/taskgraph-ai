@@ -3,10 +3,10 @@ import { createSubtask, createTask } from '../../../testing/task-fixtures.js';
 import { rankNextTasks, selectNextTask } from './next-task.js';
 import { appendNote } from './notes.js';
 import {
-	PRIME_RULES,
 	buildPrimeContext,
 	findUnmetCriteria,
-	findUnnotedInProgress
+	findUnnotedInProgress,
+	PRIME_RULES
 } from './prime-context.js';
 
 describe('buildPrimeContext', () => {

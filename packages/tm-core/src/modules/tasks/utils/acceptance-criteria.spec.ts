@@ -5,10 +5,10 @@ import {
 	buildChecklist,
 	checkDoneGate,
 	getUncheckedCriteria,
-	normalizeAcceptanceCriteria,
-	normalizeDefinitionOfDone,
 	MAX_GENERATED_CRITERIA,
 	MAX_GENERATED_CRITERION_LENGTH,
+	normalizeAcceptanceCriteria,
+	normalizeDefinitionOfDone,
 	parseChecklistNumbers,
 	setGeneratedCriteria
 } from './acceptance-criteria.js';

@@ -5,12 +5,12 @@
 
 import { stripVTControlCharacters } from 'node:util';
 import {
-	type Mock,
 	afterEach,
 	beforeEach,
 	describe,
 	expect,
 	it,
+	type Mock,
 	vi
 } from 'vitest';
 
@@ -29,7 +29,7 @@ vi.mock('../utils/project-root.js', () => ({
 	getProjectRoot: vi.fn().mockReturnValue('/test/project')
 }));
 
-import { type LoopResult, createTmCore } from '@tm/core';
+import { createTmCore, type LoopResult } from '@tm/core';
 import { displayError } from '../utils/error-handler.js';
 import { getProjectRoot } from '../utils/project-root.js';
 import { LoopCommand } from './loop.command.js';

@@ -3,13 +3,13 @@
  * Business logic for filtering tasks by actionable status, dependencies, and blocking relationships
  */
 
-import type { Task, TaskStatus } from '../../../common/types/index.js';
 import {
-	TASK_STATUSES,
 	assertTaskStatus,
-	statusesWhere
+	statusesWhere,
+	TASK_STATUSES
 } from '../../../common/constants/index.js';
 import { getLogger } from '../../../common/logger/index.js';
+import type { Task, TaskStatus } from '../../../common/types/index.js';
 import {
 	createDependencyState,
 	createTaskLookup

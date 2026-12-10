@@ -5,14 +5,13 @@
 
 import path from 'node:path';
 import {
-	type DependencyTree,
-	type TmCore,
 	createTmCore,
+	type DependencyTree,
 	formatTaskData,
-	neutralizeTaskData
+	neutralizeTaskData,
+	type TmCore
 } from '@tm/core';
 import { Command } from 'commander';
-import { projectOption, tagOption } from '../utils/shared-options.js';
 import { renderDependencyTree } from '../ui/components/dependency-tree.component.js';
 import { formatNoTasks } from '../ui/formatters/task-list-formatters.js';
 import { fencesTaskData, getContentWidth } from '../ui/layout/helpers.js';
@@ -20,6 +19,7 @@ import { displayCommandHeader } from '../utils/display-helpers.js';
 import { displayError } from '../utils/error-handler.js';
 import { jsonOption, printJson } from '../utils/json-output.js';
 import { getProjectRoot } from '../utils/project-root.js';
+import { projectOption, tagOption } from '../utils/shared-options.js';
 
 export interface GraphCommandOptions {
 	id?: string;

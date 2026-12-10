@@ -27,7 +27,6 @@ import type {
 	TaskMetadata,
 	TaskStatus
 } from '../../../../common/types/index.js';
-import { subtaskInContext } from '../../../tasks/utils/subtask-context.js';
 import { ComplexityReportManager } from '../../../reports/managers/complexity-report-manager.js';
 import {
 	type ArchiveData,
@@ -48,6 +47,7 @@ import {
 	settleChangedParents,
 	subtaskShapes
 } from '../../../tasks/utils/parent-status.js';
+import { subtaskInContext } from '../../../tasks/utils/subtask-context.js';
 import {
 	assertNoNewTaskProblems,
 	knownTaskProblems
@@ -56,22 +56,22 @@ import { FileOperations } from './file-operations.js';
 import { FormatHandler } from './format-handler.js';
 import { PathResolver } from './path-resolver.js';
 import { type ProgressMode, ProgressStore } from './progress-cache.js';
+import { warnIfUnsupportedSchema } from './schema-version.js';
+import { TagOperations } from './tag-operations.js';
 import {
 	applyTagUpdate,
 	buildTagMetadata,
 	checkWritableTag,
 	mutateTagsIn
 } from './tag-update.js';
-import { warnIfUnsupportedSchema } from './schema-version.js';
-import { TagOperations } from './tag-operations.js';
-import { watchTasksFile } from './watch-tasks-file.js';
 import {
 	modifyTaskIn,
-	setTaskStatusIn,
 	setTaskStatusesIn,
+	setTaskStatusIn,
 	taskNotFound,
 	withFreeIds
 } from './task-updates.js';
+import { watchTasksFile } from './watch-tasks-file.js';
 
 /** What a mutateTasks change returns */
 interface MutateOutcome<R> {

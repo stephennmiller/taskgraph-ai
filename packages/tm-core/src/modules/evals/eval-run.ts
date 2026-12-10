@@ -4,9 +4,9 @@
  */
 
 import {
+	checkTaskScaling,
 	type PlanChecks,
-	type TaskScalingCheck,
-	checkTaskScaling
+	type TaskScalingCheck
 } from './plan-checks.js';
 import type { JudgeScore } from './plan-judge.js';
 

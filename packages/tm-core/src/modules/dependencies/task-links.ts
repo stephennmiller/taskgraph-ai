@@ -26,9 +26,9 @@
 import { isDeepStrictEqual } from 'node:util';
 import { fullSubtaskId } from '../tasks/validation/task-id.js';
 import {
-	TASK_LINKS_KEY,
 	assignMetadata,
-	hasDependency
+	hasDependency,
+	TASK_LINKS_KEY
 } from './dependency-provenance.js';
 
 /** How one task relates to another; only `blocks` holds it back */

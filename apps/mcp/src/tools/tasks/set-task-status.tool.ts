@@ -3,19 +3,19 @@
  * Set the status of one or more tasks or subtasks
  */
 
-import { z } from 'zod';
-import { handleApiResult, withToolContext } from '../../shared/utils.js';
-import type { ToolContext } from '../../shared/types.js';
 import {
-	TASK_STATUSES,
-	taskIdsSchema,
-	parseTaskIds,
 	getUncheckedCriteria,
 	neutralizeTaskData,
+	parseTaskIds,
 	TASK_DATA_NOTE,
-	type TaskStatus
+	TASK_STATUSES,
+	type TaskStatus,
+	taskIdsSchema
 } from '@tm/core';
 import type { FastMCP } from 'fastmcp';
+import { z } from 'zod';
+import type { ToolContext } from '../../shared/types.js';
+import { handleApiResult, withToolContext } from '../../shared/utils.js';
 
 const SetTaskStatusSchema = z.object({
 	id: taskIdsSchema.describe(

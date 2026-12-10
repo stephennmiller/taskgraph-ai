@@ -5,12 +5,11 @@
 
 import path from 'node:path';
 import {
+	createTmCore,
 	type GenerateTaskFilesResult,
-	type TmCore,
-	createTmCore
+	type TmCore
 } from '@tm/core';
 import { Command } from 'commander';
-import { projectOption, tagOption } from '../utils/shared-options.js';
 import {
 	formatGenerateError,
 	formatGenerateResult
@@ -19,6 +18,7 @@ import { displayCommandHeader } from '../utils/display-helpers.js';
 import { displayError, printError } from '../utils/error-handler.js';
 import { jsonOption, printJson } from '../utils/json-output.js';
 import { getProjectRoot } from '../utils/project-root.js';
+import { projectOption, tagOption } from '../utils/shared-options.js';
 
 /**
  * Options interface for the generate command

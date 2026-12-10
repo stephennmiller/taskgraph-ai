@@ -4,7 +4,7 @@
  */
 
 import { stripVTControlCharacters } from 'node:util';
-import { type Mock, afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, type Mock, vi } from 'vitest';
 
 vi.mock('@tm/core', async (importOriginal) => {
 	const actual = await importOriginal<typeof import('@tm/core')>();

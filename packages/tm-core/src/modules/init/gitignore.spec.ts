@@ -7,26 +7,26 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import {
-	type Mock,
-	type MockInstance,
 	afterEach,
 	beforeEach,
 	describe,
 	expect,
+	type Mock,
+	type MockInstance,
 	test,
 	vi
 } from 'vitest';
 
 // Import the module under test and its exports
 import {
+	buildTaskFilesSection,
 	type GitignoreLog,
+	isTaskLine,
 	manageGitignoreFile,
 	normalizeLine,
 	readStoreTasksInGit,
-	isTaskLine,
-	buildTaskFilesSection,
-	TASK_FILES_COMMENT,
-	TASK_DIR_PATTERN
+	TASK_DIR_PATTERN,
+	TASK_FILES_COMMENT
 } from './gitignore.js';
 
 describe('init .gitignore unit tests', () => {

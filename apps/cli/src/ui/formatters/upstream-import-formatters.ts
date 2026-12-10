@@ -14,10 +14,10 @@
 
 import {
 	DROPPED_NUM_TASKS_SETTING,
+	sanitizeForTerminal,
 	UPSTREAM_DIR,
 	UPSTREAM_NAME,
-	type UpstreamImportResult,
-	sanitizeForTerminal
+	type UpstreamImportResult
 } from '@tm/core';
 import chalk from 'chalk';
 import { theme } from '../theme.js';

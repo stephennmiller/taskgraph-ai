@@ -8,8 +8,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
-	PRD_SNAPSHOT_KEY,
 	buildPrdSnapshot,
+	PRD_SNAPSHOT_KEY,
 	trackedPrdSections,
 	withPrdSnapshot
 } from '../../prd/prd-deltas.js';

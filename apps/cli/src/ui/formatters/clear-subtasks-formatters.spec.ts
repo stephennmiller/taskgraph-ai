@@ -1,11 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { formatClearedSubtasks } from './clear-subtasks-formatters.js';
-
 import {
 	HOSTILE,
 	sgrFree,
 	UNSAFE
 } from '../../../tests/helpers/hostile-text.js';
+import { formatClearedSubtasks } from './clear-subtasks-formatters.js';
 
 const plain = (text: string) => text.replace(/\x1b\[[0-9;]*m/g, '');
 

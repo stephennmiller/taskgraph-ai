@@ -7,13 +7,13 @@
 import os from 'node:os';
 import { statusesWhere } from '../../../common/constants/index.js';
 import type { Task, TaskStatus } from '../../../common/types/index.js';
+import { createDependencyState } from '../../dependencies/dependency-check.js';
 import {
 	blockedCount,
 	blockedWithinTask,
 	buildDependencyGraph,
 	resolveSubtaskDependency
 } from '../../dependencies/index.js';
-import { createDependencyState } from '../../dependencies/dependency-check.js';
 import { type ParentDoneGuard, withParentStatus } from './parent-status.js';
 import { subtaskInContext } from './subtask-context.js';
 

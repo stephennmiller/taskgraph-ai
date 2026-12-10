@@ -5,11 +5,11 @@ import chalk from 'chalk';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
 	formatEmptyList,
-	formatNoTasks,
 	formatInvalidDependencyWarning,
 	formatListNextStep,
 	formatListSummary,
 	formatNoNextTask,
+	formatNoTasks,
 	formatPlainTaskList
 } from './task-list-formatters.js';
 

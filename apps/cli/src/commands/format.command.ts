@@ -10,8 +10,8 @@
 
 import path from 'node:path';
 import { formatTasksFile } from '@tm/core';
-import { Command } from 'commander';
 import chalk from 'chalk';
+import { Command } from 'commander';
 import { terminalSafe } from '../ui/formatters/markdown-formatters.js';
 import { displayError, printError } from '../utils/error-handler.js';
 import { getProjectRoot } from '../utils/project-root.js';

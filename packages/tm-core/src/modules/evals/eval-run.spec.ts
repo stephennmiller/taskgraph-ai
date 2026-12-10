@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
+	diffEvalRuns,
 	EVAL_RUN_SCHEMA_VERSION,
 	type EvalCall,
 	type EvalRun,
 	type EvalSampleResult,
-	diffEvalRuns,
 	summarizeEvalRun
 } from './eval-run.js';
 

@@ -8,9 +8,9 @@ import { APICallError, streamObject as sdkStreamObject } from 'ai';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AiService } from '../../../src/modules/ai/ai-service.js';
 import {
-	type PrdProject,
 	createPrdProject,
 	generated,
+	type PrdProject,
 	reply
 } from './parse-prd-fixture.js';
 

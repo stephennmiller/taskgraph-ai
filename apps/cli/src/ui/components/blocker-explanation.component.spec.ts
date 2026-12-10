@@ -1,12 +1,11 @@
 import type { BlockerExplanation, BlockerNode } from '@tm/core';
 import { describe, expect, it } from 'vitest';
-import { renderBlockerExplanation } from './blocker-explanation.component.js';
-
 import {
 	HOSTILE,
 	sgrFree,
 	UNSAFE
 } from '../../../tests/helpers/hostile-text.js';
+import { renderBlockerExplanation } from './blocker-explanation.component.js';
 
 const plain = (lines: string[]) =>
 	lines.map((l) => l.replace(/\x1b\[[0-9;]*m/g, ''));

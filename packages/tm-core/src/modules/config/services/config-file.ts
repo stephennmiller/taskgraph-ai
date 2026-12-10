@@ -18,8 +18,8 @@ import {
 	TASKGRAPH_LOCAL_CONFIG_FILE
 } from '../../../common/constants/paths.js';
 import {
-	refuseSymlinkSync,
 	refuseSymlinkedFolders,
+	refuseSymlinkSync,
 	writeProjectFile
 } from '../../storage/adapters/file-storage/file-operations.js';
 import { normalizeDefinitionOfDone } from '../../tasks/utils/acceptance-criteria.js';

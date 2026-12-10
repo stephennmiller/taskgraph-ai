@@ -2,23 +2,23 @@
  * @fileoverview Unit tests for simplified LoopService
  */
 
+import * as childProcess from 'node:child_process';
+import * as fsPromises from 'node:fs/promises';
 import {
 	afterEach,
 	beforeEach,
 	describe,
 	expect,
 	it,
-	vi,
-	type MockInstance
+	type MockInstance,
+	vi
 } from 'vitest';
-import { fakeClaude } from './fake-claude.js';
 import { TASK_DATA_RULE } from '../../../common/utils/prompt-tag.js';
-import { parseCompletion } from './iteration-result.js';
 import { isPreset } from '../presets/index.js';
-import { buildContextHeader } from './loop-prompt.js';
+import { fakeClaude } from './fake-claude.js';
+import { parseCompletion } from './iteration-result.js';
 import { LoopService, type LoopServiceOptions } from './loop.service.js';
-import * as childProcess from 'node:child_process';
-import * as fsPromises from 'node:fs/promises';
+import { buildContextHeader } from './loop-prompt.js';
 
 // Mock child_process and fs/promises
 vi.mock('node:child_process');

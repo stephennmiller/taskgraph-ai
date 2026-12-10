@@ -7,7 +7,6 @@
  * the caller shows the result.
  */
 
-import { runGitSync } from '../../common/utils/git-utils.js';
 import path from 'node:path';
 import {
 	EXAMPLE_PRD_FILE,
@@ -24,11 +23,11 @@ import {
 } from '../../common/constants/paths.js';
 import { TaskGraphError } from '../../common/errors/taskgraph-error.js';
 import { getLogger } from '../../common/logger/index.js';
+import { runGitSync } from '../../common/utils/git-utils.js';
 import {
 	setProjectName,
 	setResponseLanguage
 } from '../config/services/project-settings.js';
-import { resolvesWithin } from '../migration/import-paths.js';
 import {
 	findOnPath,
 	installMergeDriver,
@@ -36,9 +35,10 @@ import {
 	type MergeDriverInstallResult,
 	mergeDriverCommand
 } from '../git/merge-driver/merge-driver-files.js';
+import { resolvesWithin } from '../migration/import-paths.js';
 import {
-	type UpstreamImportResult,
-	importUpstreamProject
+	importUpstreamProject,
+	type UpstreamImportResult
 } from '../migration/upstream-import.js';
 import {
 	makeProjectDir,
@@ -53,9 +53,9 @@ import {
 	readStoreTasksInGit
 } from './gitignore.js';
 import {
+	describeInitChanges,
 	GITATTRIBUTES_FILE,
 	type InitChange,
-	describeInitChanges,
 	isTrackedInGit,
 	snapshotPaths,
 	trackedPaths

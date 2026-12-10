@@ -5,10 +5,10 @@
 
 import { describe, expect, it } from 'vitest';
 import {
-	LoopError,
 	assertTaskPreset,
 	defaultIterations,
-	isTaskPreset
+	isTaskPreset,
+	LoopError
 } from './loop-task.js';
 
 describe('isTaskPreset', () => {

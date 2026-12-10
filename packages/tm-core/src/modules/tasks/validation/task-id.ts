@@ -9,11 +9,11 @@
  */
 
 import { z } from 'zod';
-import { TaskIdSchema } from '../../../common/schemas/task-id.schema.js';
 import {
 	ERROR_CODES,
 	errorWithHint
 } from '../../../common/errors/taskgraph-error.js';
+import { TaskIdSchema } from '../../../common/schemas/task-id.schema.js';
 
 /**
  * Pattern for validating a single task ID

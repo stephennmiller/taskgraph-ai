@@ -9,12 +9,12 @@ import path from 'node:path';
 import { TASKGRAPH_WORKTREES_DIR } from '../../../common/constants/paths.js';
 import type { RelevantFile } from '../../../common/types/index.js';
 import { TASK_DATA_RULE } from '../../../common/utils/prompt-tag.js';
-import { taskCommitTag } from '../../tasks/utils/task-commits.js';
+import { isSafeTaskId } from '../../../common/utils/safe-task-id.js';
 import {
 	STORED_TAG_PATTERN,
 	TAG_NAME_PATTERN
 } from '../../tasks/utils/tag-names.js';
-import { isSafeTaskId } from '../../../common/utils/safe-task-id.js';
+import { taskCommitTag } from '../../tasks/utils/task-commits.js';
 import { LoopError } from '../loop-task.js';
 
 /** Upper bound on `--parallel`: each task is a full Claude Code session */

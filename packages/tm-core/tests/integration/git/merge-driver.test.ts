@@ -10,12 +10,12 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
+	findOnPath,
+	installMergeDriver,
 	MERGE_DRIVER_ATTRIBUTES,
 	MERGE_DRIVER_FALLBACK,
-	NotAGitRepositoryError,
-	installMergeDriver,
-	findOnPath,
 	mergeDriverCommand,
+	NotAGitRepositoryError,
 	runTasksMergeDriver
 } from '../../../src/modules/git/merge-driver/index.js';
 

@@ -7,6 +7,7 @@ import {
 	TaskGraphError
 } from '../../../common/errors/taskgraph-error.js';
 import type { Task } from '../../../common/types/index.js';
+import { assigneeOf } from '../../tasks/utils/assignee.js';
 import { parseTaskIds } from '../../tasks/validation/task-id.js';
 import type {
 	GitHubLink,
@@ -16,7 +17,6 @@ import type {
 	RemoteIssue,
 	SyncTask
 } from '../types.js';
-import { assigneeOf } from '../../tasks/utils/assignee.js';
 import { hashIssue, parseMarker, renderIssue } from './issue-renderer.js';
 import { sameStatus, statusFromIssue, statusToPush } from './issue-status.js';
 

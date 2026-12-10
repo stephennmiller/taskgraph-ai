@@ -1,19 +1,19 @@
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { TASK_DATA_RULE } from '../../../common/utils/prompt-tag.js';
+import { isSafeTaskId } from '../../../common/utils/safe-task-id.js';
 import {
-	MAX_PARALLEL,
-	ParallelLoopError,
 	assertParallelFlags,
 	buildParallelPrompt,
 	freeOfOverlap,
-	plannedFiles,
+	MAX_PARALLEL,
+	ParallelLoopError,
 	parseParallelCount,
+	plannedFiles,
 	taskBranchName,
 	taskLogPath,
 	taskWorktreePath
 } from './parallel-plan.js';
-import { isSafeTaskId } from '../../../common/utils/safe-task-id.js';
 
 describe('parseParallelCount', () => {
 	it('accepts whole numbers from 1 to the maximum', () => {

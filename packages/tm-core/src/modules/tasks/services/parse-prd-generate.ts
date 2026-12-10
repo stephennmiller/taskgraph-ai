@@ -5,12 +5,12 @@
  * generateObject call, which is also what MCP uses.
  */
 
+import { isAbort, isAccountError } from '../../ai/ai-errors.js';
 import type {
 	AiService,
 	AiServiceParams,
 	AiServiceResult
 } from '../../ai/ai-service.js';
-import { isAbort, isAccountError } from '../../ai/ai-errors.js';
 import type { AiConfig, AiRole } from '../../ai/config-ai-host.js';
 import { aiCallTimeoutMs } from '../../ai/providers/base-provider.js';
 import { ParsePrdResponseSchema } from '../../ai/schemas/parse-prd.js';

@@ -8,16 +8,16 @@
  * @integration
  */
 
-import { describe, expect, it, vi, beforeEach } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ConfigManager } from '../../../src/modules/config/managers/config-manager.js';
 import {
-	LoopDomain,
-	PRESET_NAMES,
-	PRESETS,
 	getPreset,
 	isPreset,
-	type LoopPreset
+	LoopDomain,
+	type LoopPreset,
+	PRESET_NAMES,
+	PRESETS
 } from '../../../src/modules/loop/index.js';
-import type { ConfigManager } from '../../../src/modules/config/managers/config-manager.js';
 
 // Mock ConfigManager factory
 function createMockConfigManager(projectRoot = '/test/project'): ConfigManager {

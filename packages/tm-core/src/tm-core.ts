@@ -4,23 +4,22 @@
  */
 
 import path from 'node:path';
+import {
+	ERROR_CODES,
+	TaskGraphError
+} from './common/errors/taskgraph-error.js';
+import {
+	createLogger,
+	type Logger,
+	type LoggerConfig
+} from './common/logger/index.js';
+import { isTaskGraphProject } from './common/utils/project-root-finder.js';
 import { ConfigDomain } from './modules/config/config-domain.js';
 import { ConfigManager } from './modules/config/managers/config-manager.js';
 import { GitHubDomain } from './modules/github/github-domain.js';
 import { labelPrefixFrom } from './modules/github/services/issue-renderer.js';
 import { LoopDomain } from './modules/loop/loop-domain.js';
 import { TasksDomain } from './modules/tasks/tasks-domain.js';
-
-import {
-	ERROR_CODES,
-	TaskGraphError
-} from './common/errors/taskgraph-error.js';
-import { isTaskGraphProject } from './common/utils/project-root-finder.js';
-import {
-	type Logger,
-	type LoggerConfig,
-	createLogger
-} from './common/logger/index.js';
 
 /**
  * Options for creating TmCore instance

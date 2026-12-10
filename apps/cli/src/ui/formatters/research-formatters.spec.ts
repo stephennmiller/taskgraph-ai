@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest';
 import {
 	formatResearchAnswer,
 	formatResearchContext,
-	formatResearchSaveFailed,
 	formatResearchSaved,
+	formatResearchSaveFailed,
 	sortTaskIds
 } from './research-formatters.js';
 

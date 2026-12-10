@@ -9,11 +9,10 @@
 import { type AddTaskResult, createTmCore, exitOnStopSignals } from '@tm/core';
 import chalk from 'chalk';
 import { Command } from 'commander';
-import { projectOption, tagOption } from '../utils/shared-options.js';
 import type { Ora } from 'ora';
+import { terminalSafe } from '../ui/formatters/markdown-formatters.js';
 import { formatResearchContext } from '../ui/formatters/research-formatters.js';
 import { formatTaskCreated } from '../ui/formatters/task-created-formatters.js';
-import { terminalSafe } from '../ui/formatters/markdown-formatters.js';
 import { formatUsageLine } from '../ui/formatters/usage-formatters.js';
 import { createSpinner } from '../ui/spinner.js';
 import { theme } from '../ui/theme.js';
@@ -26,6 +25,7 @@ import {
 import { pickValue } from '../utils/id-argument.js';
 import { typedOldShortFlagHint } from '../utils/old-short-flags.js';
 import { getProjectRoot } from '../utils/project-root.js';
+import { projectOption, tagOption } from '../utils/shared-options.js';
 import {
 	legacyFileOption,
 	otherTasksFileError

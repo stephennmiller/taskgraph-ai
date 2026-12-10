@@ -2,17 +2,17 @@
  * @fileoverview Tests for task ID validation utilities
  */
 
-import { describe, it, expect } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import {
-	TASK_ID_PATTERN,
-	isValidTaskIdFormat,
-	taskIdSchema,
-	taskIdsSchema,
-	parseTaskIds,
+	canonicalTaskId,
 	extractParentId,
 	fullSubtaskId,
 	isSubtaskId,
-	canonicalTaskId
+	isValidTaskIdFormat,
+	parseTaskIds,
+	TASK_ID_PATTERN,
+	taskIdSchema,
+	taskIdsSchema
 } from './task-id.js';
 
 describe('Task ID Validation', () => {
