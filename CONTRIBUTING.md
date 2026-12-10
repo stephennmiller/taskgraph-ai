@@ -48,7 +48,8 @@ CI runs these on every PR. Run the ones your change touches before you push.
 Claude Code agents can run them without a permission prompt:
 `.claude/settings.json` allows these and other read-only dev commands.
 
-- `npm run format-check`: Biome formatting (`npm run format` fixes it).
+- `npm run format-check`: Biome formatting and import order (`npm run format`
+  fixes it).
 - `npm run turbo:typecheck`: types in every workspace.
 - `npm run typecheck:root`: types in `scripts/dev.js` and `evals/`.
 - `npm run knip`: unused files, exports and dependencies. Delete what your
