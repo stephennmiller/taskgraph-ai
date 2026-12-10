@@ -8,10 +8,10 @@ import { describe, expect, it, vi } from 'vitest';
 import { setupCLI } from '../program.js';
 import {
 	OLD_SHORT_FLAGS,
-	VALUELESS_SHORT_FLAGS,
 	oldShortFlagHint,
 	swallowedFlagHint,
-	typedOldShortFlagHint
+	typedOldShortFlagHint,
+	VALUELESS_SHORT_FLAGS
 } from './old-short-flags.js';
 
 const program = setupCLI();

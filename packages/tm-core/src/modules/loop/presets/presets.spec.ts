@@ -2,21 +2,21 @@
  * @fileoverview Tests for preset exports and preset content structure
  */
 
-import { describe, it, expect } from 'vitest';
+import { describe, expect, it } from 'vitest';
+import { TASKGRAPH_PACKAGE } from '../../../common/constants/index.js';
 import {
-	PRESETS,
-	PRESET_NAMES,
-	getPreset,
-	isPreset,
 	DEFAULT_PRESET,
-	TEST_COVERAGE_PRESET,
-	LINTING_PRESET,
 	DUPLICATION_PRESET,
 	ENTROPY_PRESET,
+	getPreset,
+	isPreset,
+	LINTING_PRESET,
+	PRESET_NAMES,
+	PRESETS,
 	TASK_PRESETS,
-	TDD_PRESET
+	TDD_PRESET,
+	TEST_COVERAGE_PRESET
 } from './index.js';
-import { TASKGRAPH_PACKAGE } from '../../../common/constants/index.js';
 
 describe('Preset Exports', () => {
 	it.each([

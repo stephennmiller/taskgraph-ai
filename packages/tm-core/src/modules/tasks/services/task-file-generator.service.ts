@@ -5,11 +5,11 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import type { Task, Subtask, TaskStatus } from '../../../common/types/index.js';
 import type { IStorage } from '../../../common/interfaces/storage.interface.js';
+import type { Subtask, Task, TaskStatus } from '../../../common/types/index.js';
+import { isSafeTaskId } from '../../../common/utils/safe-task-id.js';
 import type { ConfigManager } from '../../config/managers/config-manager.js';
 import { resolveSubtaskDependency } from '../../dependencies/subtask-dependency.js';
-import { isSafeTaskId } from '../../../common/utils/safe-task-id.js';
 import {
 	makeProjectDir,
 	refuseSymlinkedFolders,
@@ -17,7 +17,7 @@ import {
 	renameProjectFile,
 	writeProjectFile
 } from '../../storage/adapters/file-storage/file-operations.js';
-import { TAG_NAME_PATTERN, assertTagName } from '../utils/tag-names.js';
+import { assertTagName, TAG_NAME_PATTERN } from '../utils/tag-names.js';
 
 /**
  * Options for generating task files

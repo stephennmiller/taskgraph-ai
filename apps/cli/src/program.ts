@@ -9,12 +9,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {
-	PROJECT_ROOT_ENV,
-	TASKGRAPH_VERSION,
 	isTaskGraphProject,
+	PROJECT_ROOT_ENV,
 	projectHasTagSync,
 	resolveProjectRoot,
 	stripTerminalControls,
+	TASKGRAPH_VERSION,
 	takeMigrationNotice
 } from '@tm/core';
 import { Command } from 'commander';

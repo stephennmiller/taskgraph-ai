@@ -6,17 +6,11 @@
 
 import {
 	ERROR_CODES,
-	TaskGraphError,
-	errorWithHint
+	errorWithHint,
+	TaskGraphError
 } from '../../../common/errors/taskgraph-error.js';
 import type { Subtask, Task } from '../../../common/types/index.js';
-import {
-	hasItemIds,
-	isObject,
-	same
-} from '../../git/merge-driver/merge-json-utils.js';
 import { withoutNewLoops } from '../../dependencies/dependency-edges.js';
-import { findDanglingLinks } from '../../dependencies/task-links.js';
 import {
 	assignMetadata,
 	reconcileDependencySources
@@ -26,6 +20,12 @@ import {
 	cleanGeneratedSubtaskDependencies,
 	isSiblingReference
 } from '../../dependencies/subtask-dependency.js';
+import { findDanglingLinks } from '../../dependencies/task-links.js';
+import {
+	hasItemIds,
+	isObject,
+	same
+} from '../../git/merge-driver/merge-json-utils.js';
 import { mergeTagChanges } from '../../storage/adapters/file-storage/merge-tag-changes.js';
 import { keepStoredFields } from '../utils/stored-fields.js';
 import { fullSubtaskId } from '../validation/task-id.js';

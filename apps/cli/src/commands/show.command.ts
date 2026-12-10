@@ -3,33 +3,33 @@
  * Extends Commander.Command for better integration with the framework
  */
 
+import type { Subtask } from '@tm/core';
 import {
-	type Task,
-	type TmCore,
 	createTmCore,
 	formatTaskData,
 	neutralizeTaskData,
 	parseTaskIds,
+	type Task,
+	type TmCore,
 	withFullSubtaskIds
 } from '@tm/core';
-import type { Subtask } from '@tm/core';
 import chalk from 'chalk';
 import { Command } from 'commander';
-import { projectOption, tagOption } from '../utils/shared-options.js';
 import {
-	type TaskDetailOptions,
-	formatTaskDetail
+	formatTaskDetail,
+	type TaskDetailOptions
 } from '../ui/formatters/task-detail-formatters.js';
 import { formatPlainTaskList } from '../ui/formatters/task-list-formatters.js';
-import { displayCommandHeader } from '../utils/display-helpers.js';
-import { displayError, printError } from '../utils/error-handler.js';
-import { jsonOption, printJson } from '../utils/json-output.js';
-import { getProjectRoot } from '../utils/project-root.js';
 import {
 	fencesTaskData,
 	shellOptsOutOfTaskDataFence
 } from '../ui/layout/helpers.js';
 import { theme } from '../ui/theme.js';
+import { displayCommandHeader } from '../utils/display-helpers.js';
+import { displayError, printError } from '../utils/error-handler.js';
+import { jsonOption, printJson } from '../utils/json-output.js';
+import { getProjectRoot } from '../utils/project-root.js';
+import { projectOption, tagOption } from '../utils/shared-options.js';
 
 /**
  * Options interface for the show command

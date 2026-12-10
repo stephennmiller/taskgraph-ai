@@ -18,10 +18,10 @@ vi.mock('../utils/index.js', async (importOriginal) => ({
 }));
 
 import {
-	ERROR_CODES,
-	TaskGraphError,
 	createTmCore,
-	getProjectPaths
+	ERROR_CODES,
+	getProjectPaths,
+	TaskGraphError
 } from '@tm/core';
 import { displayError } from '../utils/index.js';
 import { TagsCommand } from './tags.command.js';

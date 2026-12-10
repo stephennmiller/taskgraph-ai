@@ -2,8 +2,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
-	type PlanComplexity,
-	type PlanTask,
 	checkAcceptanceCriteria,
 	checkDependencies,
 	checkHeadingCoverage,
@@ -11,6 +9,8 @@ import {
 	checkSubtaskComplexity,
 	checkTaskScaling,
 	measurePrd,
+	type PlanComplexity,
+	type PlanTask,
 	rankCorrelation
 } from './plan-checks.js';
 

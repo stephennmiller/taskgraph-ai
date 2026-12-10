@@ -4,13 +4,20 @@
  * exposes each one as `tmCore.tasks.<name>`.
  */
 
-import type { ConfigManager } from '../config/managers/config-manager.js';
-import type { TaskService } from './services/task-service.js';
-import type { Subtask, Task, TaskSpend } from '../../common/types/index.js';
 import {
 	ERROR_CODES,
 	TaskGraphError
 } from '../../common/errors/taskgraph-error.js';
+import type { Subtask, Task, TaskSpend } from '../../common/types/index.js';
+import type { ConfigManager } from '../config/managers/config-manager.js';
+import { removeGeneratedTaskFiles } from './services/task-file-generator.service.js';
+import {
+	type AddSubtaskInput,
+	addSubtaskToTag,
+	moveTasksToTag,
+	moveTasksWithinTag
+} from './services/task-restructure.js';
+import type { TaskService } from './services/task-service.js';
 import { normalizeAssignee } from './utils/assignee.js';
 import { recordClaimWorkerIn, type TaskClaim } from './utils/claim.js';
 import {
@@ -19,13 +26,6 @@ import {
 	normalizeNoteText,
 	type TaskNote
 } from './utils/notes.js';
-import {
-	type AddSubtaskInput,
-	addSubtaskToTag,
-	moveTasksToTag,
-	moveTasksWithinTag
-} from './services/task-restructure.js';
-import { removeGeneratedTaskFiles } from './services/task-file-generator.service.js';
 import type {
 	CrossTagMoveOptions,
 	CrossTagMoveResult,

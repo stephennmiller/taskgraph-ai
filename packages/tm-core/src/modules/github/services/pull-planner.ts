@@ -6,6 +6,7 @@
  */
 
 import type { Task } from '../../../common/types/index.js';
+import { assigneeOf } from '../../tasks/utils/assignee.js';
 import type {
 	GitHubLink,
 	PullPlan,
@@ -13,7 +14,6 @@ import type {
 	RemoteIssue,
 	SyncTask
 } from '../types.js';
-import { assigneeOf } from '../../tasks/utils/assignee.js';
 import { sameStatus, statusFromIssue } from './issue-status.js';
 import { type Card, sameName } from './project-board.js';
 import { getLink } from './sync-planner.js';

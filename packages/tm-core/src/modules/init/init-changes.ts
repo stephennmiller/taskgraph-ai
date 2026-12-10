@@ -3,7 +3,6 @@
  * write, turned into the rows of init's summary
  */
 
-import { runGitSync } from '../../common/utils/git-utils.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
@@ -12,6 +11,7 @@ import {
 	TASKGRAPH_DIR,
 	TASKGRAPH_TASKS_FILE
 } from '../../common/constants/paths.js';
+import { runGitSync } from '../../common/utils/git-utils.js';
 import { ALIAS_LINE, shellConfigFiles } from './shell-aliases.js';
 
 /** Committed next to .gitignore; routes tasks.json to the merge driver */

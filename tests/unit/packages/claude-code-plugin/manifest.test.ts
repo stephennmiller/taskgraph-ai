@@ -8,7 +8,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { PRIME_RULES, minimumVersion } from '@tm/core';
+import { minimumVersion, PRIME_RULES } from '@tm/core';
 
 const rootDir = path.resolve(
 	path.dirname(fileURLToPath(import.meta.url)),

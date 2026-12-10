@@ -9,7 +9,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { LoopError, type TmCore, createTmCore } from '../../../src/index.js';
+import { createTmCore, LoopError, type TmCore } from '../../../src/index.js';
 import {
 	createSubtask,
 	createTask,

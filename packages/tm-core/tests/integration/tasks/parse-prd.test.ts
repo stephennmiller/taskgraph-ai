@@ -25,13 +25,13 @@ import legacyInputs from './__snapshots__/parse-prd-prompt-inputs.legacy.json' w
 	type: 'json'
 };
 import {
+	createPrdProject,
 	EXISTING,
+	existing,
+	generated,
 	PRD_V1,
 	PRD_V2,
 	type PrdProject,
-	createPrdProject,
-	existing,
-	generated,
 	reply
 } from './parse-prd-fixture.js';
 

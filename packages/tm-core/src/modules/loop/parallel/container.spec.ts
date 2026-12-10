@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import {
-	type ContainerRun,
-	DEFAULT_CONTAINER_IMAGE,
 	assertContainerFlags,
 	assertMountablePath,
 	buildContainerArgs,
+	type ContainerRun,
 	checkContainerSetup,
 	cloneGitConfig,
 	containerRuntimeDown,
 	containerRuntimeMissing,
+	DEFAULT_CONTAINER_IMAGE,
 	importedStatus
 } from './container.js';
 

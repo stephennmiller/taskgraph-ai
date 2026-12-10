@@ -23,16 +23,32 @@ import path from 'node:path';
 import { getLogger } from '../../../common/logger/index.js';
 import type { TaskStatus } from '../../../common/types/index.js';
 import { PROJECT_ROOT_ENV } from '../../../common/utils/project-root-finder.js';
+import { isSafeTaskId } from '../../../common/utils/safe-task-id.js';
+import type { TasksDomain } from '../../tasks/tasks-domain.js';
+import { resolveClaimant } from '../../tasks/utils/claim.js';
 import { childAutoUpdateEnv } from '../child-env.js';
+import {
+	type LoopBand,
+	type ModelChoice,
+	modelArgs,
+	pickModelEffort
+} from '../model-bands.js';
 import {
 	KILL_GRACE_MS,
 	killProcessGroup,
 	spawnInOwnGroup,
 	stopProcessGroup
 } from '../process-group.js';
-import type { TasksDomain } from '../../tasks/tasks-domain.js';
-import { resolveClaimant } from '../../tasks/utils/claim.js';
+import {
+	capArgs,
+	loopIterationTimeoutMs,
+	timeoutMessage
+} from '../services/iteration-limits.js';
+import { claudeRan } from '../services/iteration-result.js';
+import { STREAM_JSON_ARGS } from '../services/stream-events.js';
+import { isFinishedStatus } from '../task-progress.js';
 import { ContainerWorkers, preflightContainer } from './container-workers.js';
+import { describeSpawnError, settledOutcome } from './outcome.js';
 import {
 	buildParallelPrompt,
 	freeOfOverlap,
@@ -43,24 +59,8 @@ import {
 	taskWorktreePath,
 	worktreesDir
 } from './parallel-plan.js';
-import { isSafeTaskId } from '../../../common/utils/safe-task-id.js';
-import {
-	capArgs,
-	loopIterationTimeoutMs,
-	timeoutMessage
-} from '../services/iteration-limits.js';
-import { STREAM_JSON_ARGS } from '../services/stream-events.js';
-import { claudeRan } from '../services/iteration-result.js';
 import { openLog, readSpend } from './task-log.js';
-import { describeSpawnError, settledOutcome } from './outcome.js';
 import { TaskWorktrees } from './task-worktrees.js';
-import {
-	type LoopBand,
-	type ModelChoice,
-	modelArgs,
-	pickModelEffort
-} from '../model-bands.js';
-import { isFinishedStatus } from '../task-progress.js';
 import type {
 	ParallelLoopOptions,
 	ParallelLoopResult,

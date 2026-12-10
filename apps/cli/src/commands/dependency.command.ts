@@ -8,7 +8,6 @@
 import { sanitizeForTerminal } from '@tm/core';
 import chalk from 'chalk';
 import { Command } from 'commander';
-import { projectOption, tagOption } from '../utils/shared-options.js';
 import {
 	formatDependencyCheck,
 	formatDependencyFixes
@@ -17,6 +16,7 @@ import { formatPrdCoverage } from '../ui/formatters/prd-coverage-formatters.js';
 import { theme } from '../ui/theme.js';
 import { noticeOldAlias } from '../utils/alias-notice.js';
 import { printError } from '../utils/error-handler.js';
+import { projectOption, tagOption } from '../utils/shared-options.js';
 import { withTmCore } from '../utils/with-tm-core.js';
 
 interface DependencyOptions {

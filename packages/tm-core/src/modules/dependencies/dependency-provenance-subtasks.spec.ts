@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-	DEPENDENCY_SOURCES_KEY,
 	assignMetadata,
+	DEPENDENCY_SOURCES_KEY,
 	getDependencySource,
 	hasDependency,
 	pruneDependencySources,

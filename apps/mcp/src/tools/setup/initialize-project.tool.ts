@@ -7,7 +7,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { RULE_PROFILES, initializeProject } from '@tm/core';
+import { initializeProject, RULE_PROFILES } from '@tm/core';
 import type { FastMCP } from 'fastmcp';
 import { z } from 'zod';
 import { replyWith } from '../../shared/tool-reply.js';

@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
 import type { CrossTagConflict } from '@tm/core';
+import { describe, expect, it } from 'vitest';
 import {
 	formatCrossTagConflictHint,
 	formatCrossTagConflicts,

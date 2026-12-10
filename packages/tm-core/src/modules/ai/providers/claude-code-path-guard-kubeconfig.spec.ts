@@ -3,10 +3,11 @@
  * #438). Read, Glob and Grep refuse them, and a directory-wide Grep skips
  * them, while files that only contain the word stay readable.
  */
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
 	excludeSecretsFromGrep,
 	getPathViolation

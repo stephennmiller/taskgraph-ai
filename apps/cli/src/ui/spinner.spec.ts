@@ -1,6 +1,6 @@
 import { Writable } from 'node:stream';
-import { Chalk } from 'chalk';
 import { stripVTControlCharacters as stripAnsi } from 'node:util';
+import { Chalk } from 'chalk';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { brandSpinner, createSpinner } from './spinner.js';
 

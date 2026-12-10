@@ -8,11 +8,11 @@
  * left on `5.2` would silently name a different subtask.
  */
 
+import { fullSubtaskId, normalizeTaskId } from '../tasks/validation/task-id.js';
 import {
 	assignMetadata,
 	pruneDependencySources
 } from './dependency-provenance.js';
-import { fullSubtaskId, normalizeTaskId } from '../tasks/validation/task-id.js';
 import { resolveSubtaskDependency } from './subtask-dependency.js';
 import { pruneTaskLinks } from './task-links.js';
 

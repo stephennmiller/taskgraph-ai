@@ -5,27 +5,26 @@
 import path from 'node:path';
 import { stripVTControlCharacters } from 'node:util';
 import {
+	assertContainerFlags,
+	assertParallelFlags,
+	createTmCore,
+	DEFAULT_CONTAINER_IMAGE,
 	type LoopConfig,
 	type LoopIteration,
 	type LoopOutputCallbacks,
 	type LoopTask,
-	DEFAULT_CONTAINER_IMAGE,
 	MAX_PARALLEL,
-	PRESET_NAMES,
 	ParallelLoopError,
 	type ParallelTask,
-	STOP_SIGNALS,
-	type TmCore,
-	assertContainerFlags,
-	assertParallelFlags,
-	createTmCore,
+	PRESET_NAMES,
 	parseLoopCaps,
 	parseLoopModel,
-	parseParallelCount
+	parseParallelCount,
+	STOP_SIGNALS,
+	type TmCore
 } from '@tm/core';
 import chalk from 'chalk';
 import { Command } from 'commander';
-import { projectOption, tagOption } from '../utils/shared-options.js';
 import {
 	formatLoopConsent,
 	formatLoopDryRun,
@@ -36,17 +35,18 @@ import {
 	formatLoopSummary,
 	formatSandboxAuth
 } from '../ui/formatters/loop-formatters.js';
-import { confirm } from '../utils/confirm.js';
-import { displayCommandHeader } from '../utils/display-helpers.js';
-import { displayError, printError } from '../utils/error-handler.js';
+import { terminalSafe } from '../ui/formatters/markdown-formatters.js';
 import {
 	formatParallelHeader,
 	formatParallelSummary,
 	formatParallelTaskLines
 } from '../ui/formatters/parallel-loop-formatters.js';
 import { terminalWidth } from '../ui/layout/helpers.js';
-import { terminalSafe } from '../ui/formatters/markdown-formatters.js';
+import { confirm } from '../utils/confirm.js';
+import { displayCommandHeader } from '../utils/display-helpers.js';
+import { displayError, printError } from '../utils/error-handler.js';
 import { getProjectRoot } from '../utils/project-root.js';
+import { projectOption, tagOption } from '../utils/shared-options.js';
 
 export interface LoopCommandOptions {
 	iterations?: string;

@@ -33,11 +33,11 @@ import {
 } from '../dependencies/dependency-check.js';
 import { FileStorage } from '../storage/adapters/file-storage/file-storage.js';
 import { FormatHandler } from '../storage/adapters/file-storage/format-handler.js';
-import { archivePathFor, archivedTaskIds } from '../tasks/utils/archive.js';
+import { archivedTaskIds, archivePathFor } from '../tasks/utils/archive.js';
 import {
+	findStoredTaskProblems,
 	STORED_TASK_FIXES,
-	type StoredTaskProblemKind,
-	findStoredTaskProblems
+	type StoredTaskProblemKind
 } from '../tasks/validation/stored-tasks.js';
 
 /** One thing wrong in a data file */

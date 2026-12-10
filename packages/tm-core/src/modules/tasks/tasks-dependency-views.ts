@@ -4,21 +4,21 @@
  * TasksDomain exposes each one as `tmCore.tasks.<name>`.
  */
 
+import type { Task } from '../../common/types/index.js';
 import type { ConfigManager } from '../config/managers/config-manager.js';
-import type { TaskService } from './services/task-service.js';
 import {
 	analyzeDependencies,
-	buildDependencyTree,
-	explainBlockers,
-	type DependencyAnalysis,
 	type BlockerExplanation,
-	type DependencyTree
+	buildDependencyTree,
+	type DependencyAnalysis,
+	type DependencyTree,
+	explainBlockers
 } from '../dependencies/index.js';
-import { buildPrimeContext, type PrimeContext } from './utils/prime-context.js';
+import type { TaskService } from './services/task-service.js';
+import { resolveClaimant } from './utils/claim.js';
 import { nextTaskSequence } from './utils/next-task.js';
 import { parentDoneGate } from './utils/parent-status.js';
-import { resolveClaimant } from './utils/claim.js';
-import type { Task } from '../../common/types/index.js';
+import { buildPrimeContext, type PrimeContext } from './utils/prime-context.js';
 import { normalizeTaskId } from './validation/task-id.js';
 
 /** Read-only dependency views behind TasksDomain */

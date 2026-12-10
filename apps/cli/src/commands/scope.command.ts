@@ -9,15 +9,14 @@
 import { createTmCore, exitOnStopSignals } from '@tm/core';
 import chalk from 'chalk';
 import { Argument, Command } from 'commander';
-import { projectOption, tagOption } from '../utils/shared-options.js';
 import type { Ora } from 'ora';
 import { terminalSafe } from '../ui/formatters/markdown-formatters.js';
 import { formatScopeResult } from '../ui/formatters/scope-formatters.js';
 import { formatUsageLine } from '../ui/formatters/usage-formatters.js';
 import { createSpinner } from '../ui/spinner.js';
 import { theme } from '../ui/theme.js';
-import { displayCommandHeader } from '../utils/display-helpers.js';
 import { noticeOldAlias } from '../utils/alias-notice.js';
+import { displayCommandHeader } from '../utils/display-helpers.js';
 import {
 	aiErrorHint,
 	displayError,
@@ -25,6 +24,7 @@ import {
 } from '../utils/error-handler.js';
 import { rejectDifferentId } from '../utils/id-argument.js';
 import { getProjectRoot } from '../utils/project-root.js';
+import { projectOption, tagOption } from '../utils/shared-options.js';
 import {
 	legacyFileOption,
 	otherTasksFileError

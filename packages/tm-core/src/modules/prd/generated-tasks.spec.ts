@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
-	type GeneratedTaskText,
 	addFileDependencies,
 	formatExistingTaskList,
+	type GeneratedTaskText,
 	numberGeneratedTasks
 } from './generated-tasks.js';
 

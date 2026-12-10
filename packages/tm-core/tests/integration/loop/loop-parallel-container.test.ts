@@ -32,7 +32,7 @@ vi.mock('../../../src/common/logger/index.js', () => {
 	};
 });
 
-import { type TmCore, createTmCore } from '../../../src/index.js';
+import { createTmCore, type TmCore } from '../../../src/index.js';
 
 const FAKE_DOCKER = `#!/usr/bin/env node
 const fs = require('node:fs');

@@ -11,17 +11,16 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {
 	type Clarification,
-	type ParsePrdHooks,
-	type TmCore,
 	createTmCore,
 	exitOnStopSignals,
 	neutralizeTaskData,
+	type ParsePrdHooks,
 	parseClarificationAnswers,
+	type TmCore,
 	writeClarifications
 } from '@tm/core';
 import chalk from 'chalk';
 import { Command, Option } from 'commander';
-import { projectOption, tagOption } from '../utils/shared-options.js';
 import type { Ora } from 'ora';
 import { ParsePrdProgress } from '../ui/components/parse-prd-progress.component.js';
 import {
@@ -37,15 +36,16 @@ import { createSpinner } from '../ui/spinner.js';
 import { theme } from '../ui/theme.js';
 import { confirm } from '../utils/confirm.js';
 import { displayCommandHeader } from '../utils/display-helpers.js';
-import { isGoStep } from '../utils/go-step.js';
 import {
 	aiErrorHint,
 	describeError,
 	displayError,
 	printError
 } from '../utils/error-handler.js';
+import { isGoStep } from '../utils/go-step.js';
 import { printJson } from '../utils/json-output.js';
 import { getProjectRoot } from '../utils/project-root.js';
+import { projectOption, tagOption } from '../utils/shared-options.js';
 import { otherTasksFileError } from '../utils/tasks-file-option.js';
 import { collectClarifications } from './parse-prd/clarify-prompts.js';
 

@@ -8,7 +8,6 @@
 import { createTmCore, exitOnStopSignals } from '@tm/core';
 import chalk from 'chalk';
 import { Command } from 'commander';
-import { projectOption, tagOption } from '../utils/shared-options.js';
 import type { Ora } from 'ora';
 import { fit, terminalSafe } from '../ui/formatters/markdown-formatters.js';
 import { formatNotesAdded } from '../ui/formatters/task-update-formatters.js';
@@ -23,6 +22,7 @@ import {
 } from '../utils/error-handler.js';
 import { pickId } from '../utils/id-argument.js';
 import { getProjectRoot } from '../utils/project-root.js';
+import { projectOption, tagOption } from '../utils/shared-options.js';
 import {
 	legacyFileOption,
 	otherTasksFileError

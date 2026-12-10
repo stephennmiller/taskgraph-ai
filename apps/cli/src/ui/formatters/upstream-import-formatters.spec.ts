@@ -1,8 +1,8 @@
 import { UPSTREAM_DIR, UPSTREAM_NAME } from '@tm/core';
 import { describe, expect, it } from 'vitest';
 import {
-	type UpstreamImportSummary,
-	formatUpstreamImport
+	formatUpstreamImport,
+	type UpstreamImportSummary
 } from './upstream-import-formatters.js';
 
 // Strip ANSI codes so assertions read like the terminal does

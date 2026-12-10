@@ -4,20 +4,19 @@
  */
 
 import {
-	type ProgressSyncResult,
-	type ReadyTask,
-	type TaskChecklist,
-	type TaskStatus,
-	type TmCore,
-	TASK_STATUSES,
 	createTmCore,
 	getUncheckedCriteria,
 	neutralizeTaskData,
+	type ProgressSyncResult,
 	parseChecklistNumbers,
-	parseTaskIds
+	parseTaskIds,
+	type ReadyTask,
+	TASK_STATUSES,
+	type TaskChecklist,
+	type TaskStatus,
+	type TmCore
 } from '@tm/core';
 import { Command } from 'commander';
-import { projectOption, tagOption } from '../utils/shared-options.js';
 import {
 	formatChecklistUpdate,
 	formatUncheckedCriteria
@@ -30,6 +29,7 @@ import {
 import { displayError, printError } from '../utils/error-handler.js';
 import { jsonOption, printJson } from '../utils/json-output.js';
 import { getProjectRoot } from '../utils/project-root.js';
+import { projectOption, tagOption } from '../utils/shared-options.js';
 
 /**
  * Options interface for the set-status command

@@ -1,15 +1,14 @@
 import { stripVTControlCharacters as plain } from 'node:util';
 import { describe, expect, it } from 'vitest';
 import {
-	formatDependencyCheck,
-	formatDependencyFixes
-} from './dependency-check-formatters.js';
-
-import {
 	HOSTILE,
 	sgrFree,
 	UNSAFE
 } from '../../../tests/helpers/hostile-text.js';
+import {
+	formatDependencyCheck,
+	formatDependencyFixes
+} from './dependency-check-formatters.js';
 
 const counts = { taskCount: 4, subtaskCount: 0, dependencyCount: 1 };
 const lines = (text: string) => plain(text).split('\n');

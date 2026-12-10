@@ -2,9 +2,9 @@
  * @fileoverview Unit tests for GithubCommand (tm-core is mocked)
  */
 
+import { stripVTControlCharacters } from 'node:util';
 import type { ImportResult, PullPlan, PullResult, PushPlan } from '@tm/core';
 import { JSON_OUTPUT_SCHEMA_VERSION } from '@tm/core';
-import { stripVTControlCharacters } from 'node:util';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { shapeOf } from '../../../tests/helpers/json-shape.js';
 
@@ -20,8 +20,8 @@ vi.mock('../../utils/project-root.js', () => ({
 vi.mock('../../utils/confirm.js', () => ({ confirm: vi.fn() }));
 
 import { confirm as askConfirm } from '../../utils/confirm.js';
-import { GithubCommand } from './github.command.js';
 import { PLAN, RESULT } from './github.command.fixtures.js';
+import { GithubCommand } from './github.command.js';
 
 const PULL_PLAN: PullPlan = {
 	repo: 'acme/app',

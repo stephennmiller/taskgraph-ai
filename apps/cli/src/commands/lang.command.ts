@@ -6,11 +6,11 @@
 import { createTmCore, isConfigFilePresent } from '@tm/core';
 import chalk from 'chalk';
 import { Command } from 'commander';
-import { projectOption } from '../utils/shared-options.js';
 import { terminalSafe } from '../ui/formatters/markdown-formatters.js';
 import { theme } from '../ui/theme.js';
 import { printError } from '../utils/error-handler.js';
 import { getProjectRoot } from '../utils/project-root.js';
+import { projectOption } from '../utils/shared-options.js';
 
 interface LangCommandOptions {
 	response?: string;

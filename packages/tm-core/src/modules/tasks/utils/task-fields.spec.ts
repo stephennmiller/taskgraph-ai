@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
+import { TaskGraphError } from '../../../common/errors/taskgraph-error.js';
 import type { Task } from '../../../common/types/index.js';
 import { createSubtask, createTask } from '../../../testing/task-fixtures.js';
-import { TaskGraphError } from '../../../common/errors/taskgraph-error.js';
 import {
 	DEFAULT_TASK_FIELDS,
-	TASK_FIELDS,
-	type TaskField,
 	parseTaskFields,
-	selectTaskFields
+	selectTaskFields,
+	TASK_FIELDS,
+	type TaskField
 } from './task-fields.js';
 
 describe('parseTaskFields', () => {

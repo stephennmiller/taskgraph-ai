@@ -8,13 +8,11 @@ import path from 'node:path';
 import { createTmCore, exitOnStopSignals } from '@tm/core';
 import chalk from 'chalk';
 import { Command, Option } from 'commander';
-import { projectOption, tagOption } from '../utils/shared-options.js';
 import type { Ora } from 'ora';
 import { formatComplexityRun } from '../ui/formatters/complexity-report-formatters.js';
 import { terminalSafe } from '../ui/formatters/markdown-formatters.js';
 import { formatUsageLine } from '../ui/formatters/usage-formatters.js';
 import { createSpinner } from '../ui/spinner.js';
-import { showComplexityReport } from './complexity-report.command.js';
 import { theme } from '../ui/theme.js';
 import { displayCommandHeader } from '../utils/display-helpers.js';
 import {
@@ -23,10 +21,12 @@ import {
 	printError
 } from '../utils/error-handler.js';
 import { getProjectRoot } from '../utils/project-root.js';
+import { projectOption, tagOption } from '../utils/shared-options.js';
 import {
 	legacyFileOption,
 	otherTasksFileError
 } from '../utils/tasks-file-option.js';
+import { showComplexityReport } from './complexity-report.command.js';
 
 export interface AnalyzeComplexityCommandOptions {
 	output?: string;

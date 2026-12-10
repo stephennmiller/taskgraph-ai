@@ -11,8 +11,8 @@ import type { ConfigManager } from '../config/managers/config-manager.js';
 import type { TasksDomain } from '../tasks/tasks-domain.js';
 import { LoopDomain } from './loop-domain.js';
 import {
-	TRUST_LOST,
 	isLoopTrusted,
+	TRUST_LOST,
 	trustLoop,
 	untrustLoop
 } from './loop-trust.js';

@@ -1,12 +1,11 @@
 import type { Bottleneck, DependencyTree, DependencyTreeNode } from '@tm/core';
 import { describe, expect, it } from 'vitest';
-import { renderDependencyTree } from './dependency-tree.component.js';
-
 import {
 	HOSTILE,
 	sgrFree,
 	UNSAFE
 } from '../../../tests/helpers/hostile-text.js';
+import { renderDependencyTree } from './dependency-tree.component.js';
 
 const node = (
 	id: string,

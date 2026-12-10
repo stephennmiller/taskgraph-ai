@@ -23,15 +23,15 @@ import { promisify } from 'node:util';
 import { TASKGRAPH_PACKAGE } from '../../../common/constants/index.js';
 import type { TaskStatus } from '../../../common/types/index.js';
 import {
-	CONTAINER_RUNTIME,
-	MAX_IMPORTED_TASKS_BYTES,
 	assertMountablePath,
 	buildContainerArgs,
+	CONTAINER_RUNTIME,
 	checkContainerSetup,
 	cloneGitConfig,
 	containerRuntimeDown,
 	containerRuntimeMissing,
-	importedStatus
+	importedStatus,
+	MAX_IMPORTED_TASKS_BYTES
 } from './container.js';
 import { ParallelLoopError, worktreesDir } from './parallel-plan.js';
 import type { TaskWorktrees } from './task-worktrees.js';

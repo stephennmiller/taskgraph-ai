@@ -2,21 +2,20 @@
  * @fileoverview Tests for loop module type definitions
  */
 
-import { describe, it, expect } from 'vitest';
-import type {
-	LoopPreset,
-	LoopConfig,
-	LoopIteration,
-	LoopResult
-} from './types.js';
-
+import { describe, expect, it } from 'vitest';
 // Also verify types are exported from the barrel
 import type {
-	LoopPreset as BarrelLoopPreset,
 	LoopConfig as BarrelLoopConfig,
 	LoopIteration as BarrelLoopIteration,
+	LoopPreset as BarrelLoopPreset,
 	LoopResult as BarrelLoopResult
 } from './index.js';
+import type {
+	LoopConfig,
+	LoopIteration,
+	LoopPreset,
+	LoopResult
+} from './types.js';
 
 describe('Loop Types', () => {
 	describe('LoopPreset', () => {

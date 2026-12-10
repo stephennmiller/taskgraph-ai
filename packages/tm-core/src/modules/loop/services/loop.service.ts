@@ -5,7 +5,7 @@
 import { getLogger } from '../../../common/logger/index.js';
 import type { TaskStatus } from '../../../common/types/index.js';
 import { isTaskPreset } from '../loop-task.js';
-import { TRUST_LOST, isLoopTrusted, keepLoopTrust } from '../loop-trust.js';
+import { isLoopTrusted, keepLoopTrust, TRUST_LOST } from '../loop-trust.js';
 import {
 	type ModelChoice,
 	modelArgs,
@@ -16,27 +16,39 @@ import {
 	resumableSession
 } from '../session-resume.js';
 import { allComplete, statusProgress } from '../task-progress.js';
-import type { LoopServiceOptions } from './loop-service-options.js';
+import type {
+	LoopConfig,
+	LoopIteration,
+	LoopOutputCallbacks,
+	LoopResult
+} from '../types.js';
 import {
 	checkSandboxAuth,
 	runInteractiveAuth,
 	stopSandbox
 } from './docker-sandbox.js';
-import { buildCommandArgs, spawnIteration } from './iteration-process.js';
 import { interruptedTask } from './interrupted-task.js';
-import { buildPrompt } from './loop-prompt.js';
-import { StuckTasks, stalledMessage } from './stuck-tasks.js';
-import { executeVerboseIteration } from './verbose-iteration.js';
 import {
+	budgetSpent,
+	capArgs,
+	loopIterationTimeoutMs,
+	MAX_CONSECUTIVE_ERRORS,
+	MAX_STALLED_ITERATIONS,
+	silenceMessage
+} from './iteration-limits.js';
+import { buildCommandArgs, spawnIteration } from './iteration-process.js';
+import {
+	claudeRan,
 	completeIteration,
 	createErrorIteration,
 	formatCommandError,
 	loopResult,
 	type RunSpend,
-	claudeRan,
 	runSpend,
 	withoutMarker
 } from './iteration-result.js';
+import { buildPrompt } from './loop-prompt.js';
+import type { LoopServiceOptions } from './loop-service-options.js';
 import {
 	appendFinalSummary,
 	appendIterationLine,
@@ -47,20 +59,8 @@ import {
 	hasStreamEvent,
 	withoutEvents
 } from './stream-events.js';
-import {
-	budgetSpent,
-	capArgs,
-	MAX_CONSECUTIVE_ERRORS,
-	MAX_STALLED_ITERATIONS,
-	loopIterationTimeoutMs,
-	silenceMessage
-} from './iteration-limits.js';
-import type {
-	LoopConfig,
-	LoopIteration,
-	LoopOutputCallbacks,
-	LoopResult
-} from '../types.js';
+import { StuckTasks, stalledMessage } from './stuck-tasks.js';
+import { executeVerboseIteration } from './verbose-iteration.js';
 
 export type { LoopServiceOptions } from './loop-service-options.js';
 

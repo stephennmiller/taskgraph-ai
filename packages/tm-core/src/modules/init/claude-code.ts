@@ -11,8 +11,8 @@ import { pruneLegacySlashCommands } from '@tm/profiles';
 import { TASKGRAPH_PACKAGE } from '../../common/constants/index.js';
 import { getLogger } from '../../common/logger/index.js';
 import {
-	MCP_SERVER_KEY,
-	launchesTaskGraphPackage
+	launchesTaskGraphPackage,
+	MCP_SERVER_KEY
 } from '../setup/mcp-server.js';
 import { writeProjectFile } from '../storage/adapters/file-storage/file-operations.js';
 import { readAsset } from './assets.js';

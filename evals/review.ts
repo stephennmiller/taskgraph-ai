@@ -26,9 +26,9 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import {
 	type KnownBug,
+	parseReviewFindings,
 	type ReviewCaseResult,
 	type ReviewRunSummary,
-	parseReviewFindings,
 	scoreReviewFindings,
 	summarizeReviewRun
 } from '@tm/core';

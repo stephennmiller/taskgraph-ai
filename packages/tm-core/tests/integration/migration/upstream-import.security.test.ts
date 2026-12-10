@@ -10,11 +10,11 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
+	importUpstreamConfig,
+	importUpstreamProject,
 	UPSTREAM_DIR,
 	UPSTREAM_IMPORT_ERRORS,
-	UpstreamImportError,
-	importUpstreamConfig,
-	importUpstreamProject
+	UpstreamImportError
 } from '../../../src/modules/migration/index.js';
 
 const fixture = path.resolve(

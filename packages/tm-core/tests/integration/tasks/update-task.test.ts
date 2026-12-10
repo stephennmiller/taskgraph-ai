@@ -12,7 +12,7 @@ import * as path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AiService } from '../../../src/modules/ai/ai-service.js';
 import { resolveSubtaskDependency } from '../../../src/modules/dependencies/subtask-dependency.js';
-import { type TmCore, createTmCore } from '../../../src/tm-core.js';
+import { createTmCore, type TmCore } from '../../../src/tm-core.js';
 import { fromAi, reply, stored, sub } from './update-task.fixture.js';
 
 describe('tasks.updateWithPrompt', () => {

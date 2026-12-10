@@ -8,8 +8,8 @@ import path from 'node:path';
 import { TASKGRAPH_STATE_FILE } from '../../../common/constants/paths.js';
 import {
 	ERROR_CODES,
-	TaskGraphError,
-	errorWithHint
+	errorWithHint,
+	TaskGraphError
 } from '../../../common/errors/taskgraph-error.js';
 import { getLogger } from '../../../common/logger/index.js';
 import {

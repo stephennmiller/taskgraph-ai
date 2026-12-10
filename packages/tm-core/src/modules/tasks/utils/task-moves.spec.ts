@@ -8,8 +8,8 @@ import {
 	settleChangedParents,
 	subtaskShapes
 } from './parent-status.js';
-import { addSubtaskIn } from './task-moves.js';
 import { ids, noArchive, sample } from './task-moves.fixture.js';
+import { addSubtaskIn } from './task-moves.js';
 
 describe('addSubtaskIn', () => {
 	it('adds a new subtask with the next ID and its parsed dependencies', () => {

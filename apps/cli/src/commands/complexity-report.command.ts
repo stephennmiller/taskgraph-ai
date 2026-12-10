@@ -11,12 +11,12 @@ import {
 	createTmCore
 } from '@tm/core';
 import { Command } from 'commander';
-import { projectOption, tagOption } from '../utils/shared-options.js';
 import { formatComplexityReport } from '../ui/formatters/complexity-report-formatters.js';
-import { displayCommandHeader } from '../utils/display-helpers.js';
 import { noticeOldAlias } from '../utils/alias-notice.js';
+import { displayCommandHeader } from '../utils/display-helpers.js';
 import { displayError, printError } from '../utils/error-handler.js';
 import { getProjectRoot } from '../utils/project-root.js';
+import { projectOption, tagOption } from '../utils/shared-options.js';
 
 export interface ComplexityReportCommandOptions {
 	file?: string;

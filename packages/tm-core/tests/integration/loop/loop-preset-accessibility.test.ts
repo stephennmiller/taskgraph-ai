@@ -15,11 +15,11 @@
 
 import { describe, expect, it } from 'vitest';
 import {
-	PRESETS,
-	PRESET_NAMES,
 	getPreset,
 	isPreset,
-	type LoopPreset
+	type LoopPreset,
+	PRESET_NAMES,
+	PRESETS
 } from '../../../src/modules/loop/index.js';
 
 describe('Preset Accessibility Integration', () => {

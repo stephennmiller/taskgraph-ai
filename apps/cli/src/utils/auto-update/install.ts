@@ -7,20 +7,17 @@
  * reclaimed once it is stale.
  */
 
-import { spawn } from 'child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-
 import { stripTerminalControls } from '@tm/core';
 import chalk from 'chalk';
-
-import { SEMVER_RE } from './changelog.js';
-import { PACKAGE_NAME } from './constants.js';
-import { autoUpdateSkipReason, type AutoUpdateContext } from './policy.js';
-
+import { spawn } from 'child_process';
 import { createSpinner } from '../../ui/spinner.js';
 import { theme } from '../../ui/theme.js';
+import { SEMVER_RE } from './changelog.js';
+import { PACKAGE_NAME } from './constants.js';
+import { type AutoUpdateContext, autoUpdateSkipReason } from './policy.js';
 
 /** An install that never finished is stale after this long */
 const UPDATE_LOCK_STALE_MS = 30 * 60 * 1000;

@@ -35,11 +35,11 @@ import {
 } from './analyze-complexity.service.js';
 import {
 	RegeneratedSubtasksSchema,
+	regenerateSubtasksPrompt,
 	SCOPE_STRENGTHS,
 	type ScopeDirection,
-	type ScopeStrength,
 	ScopedTaskSchema,
-	regenerateSubtasksPrompt,
+	type ScopeStrength,
 	scopeTaskPrompt,
 	targetSubtaskCount
 } from './scope-adjustment-prompts.js';

@@ -21,9 +21,9 @@
 import { createHash } from 'node:crypto';
 import { isClarificationsHeading } from './clarifications.js';
 import {
-	type PrdSection,
 	formatPrdSource,
 	getPrdSource,
+	type PrdSection,
 	parsePrdSections,
 	parsePrdSource,
 	resolvePrdSection

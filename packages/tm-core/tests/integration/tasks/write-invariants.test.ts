@@ -13,10 +13,10 @@ import { AiService } from '../../../src/modules/ai/ai-service.js';
 import type { TmCore } from '../../../src/tm-core.js';
 import { aiSubtask, answer } from './expand-fixtures.js';
 import {
-	type PrdProject,
 	createPrdProject,
 	existing,
 	generated,
+	type PrdProject,
 	reply
 } from './parse-prd-fixture.js';
 

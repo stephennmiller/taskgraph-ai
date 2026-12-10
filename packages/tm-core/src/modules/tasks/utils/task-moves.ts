@@ -10,15 +10,15 @@
  * files as numbers.
  */
 
+import { assertTaskStatus } from '../../../common/constants/index.js';
 import {
 	ERROR_CODES,
 	TaskGraphError
 } from '../../../common/errors/taskgraph-error.js';
-import { assertTaskStatus } from '../../../common/constants/index.js';
 import type { Subtask, Task } from '../../../common/types/index.js';
+import { wouldSubtaskCloseLoop } from '../../dependencies/dependency-edges.js';
 import { assertDependencyExists } from '../../dependencies/dependency-edit.js';
 import { assignMetadata } from '../../dependencies/dependency-provenance.js';
-import { wouldSubtaskCloseLoop } from '../../dependencies/dependency-edges.js';
 import { resolveSubtaskDependency } from '../../dependencies/subtask-dependency.js';
 import {
 	dependenciesForConvertedTask,

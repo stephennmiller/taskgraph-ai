@@ -15,8 +15,8 @@ import {
 } from '@tm/core';
 import type { FastMCP } from 'fastmcp';
 import { z } from 'zod';
-import type { ToolContext } from '../../shared/types.js';
 import { replyId, replyWith } from '../../shared/tool-reply.js';
+import type { ToolContext } from '../../shared/types.js';
 import {
 	createErrorResponse,
 	validateMcpMetadata,

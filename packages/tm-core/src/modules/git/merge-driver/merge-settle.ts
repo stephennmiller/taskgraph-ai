@@ -29,9 +29,9 @@ import {
 	normalizeTaskId
 } from '../../tasks/validation/task-id.js';
 import {
-	type Json,
 	isItemList,
 	isObject,
+	type Json,
 	own,
 	put
 } from './merge-json-utils.js';

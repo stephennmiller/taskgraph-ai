@@ -4,24 +4,24 @@
 
 import {
 	ERROR_CODES,
-	TaskGraphError,
-	errorWithHint
+	errorWithHint,
+	TaskGraphError
 } from '../../../../common/errors/taskgraph-error.js';
 import type { MutateTags } from '../../../../common/interfaces/storage.interface.js';
 import type { Task, TaskMetadata } from '../../../../common/types/index.js';
-import type { FormatHandler } from './format-handler.js';
 import { getOwnKey, setOwnKey } from '../../../../common/utils/own-key.js';
-import { withSchemaVersion } from './schema-version.js';
-import {
-	assertNoNewTaskProblems,
-	knownTaskProblems
-} from '../../../tasks/validation/stored-tasks.js';
 import { highestTaskId } from '../../../tasks/utils/archive.js';
 import {
 	type ParentDoneGuard,
 	settleChangedParents,
 	subtaskShapes
 } from '../../../tasks/utils/parent-status.js';
+import {
+	assertNoNewTaskProblems,
+	knownTaskProblems
+} from '../../../tasks/validation/stored-tasks.js';
+import type { FormatHandler } from './format-handler.js';
+import { withSchemaVersion } from './schema-version.js';
 
 /** See ProgressStore.writeTags */
 export interface TagsProgress {

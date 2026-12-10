@@ -6,8 +6,8 @@
 import { stripVTControlCharacters } from 'node:util';
 import {
 	isTaskComplete,
-	sanitizeForTerminal,
 	type Subtask,
+	sanitizeForTerminal,
 	type Task,
 	type TaskPriority
 } from '@tm/core';

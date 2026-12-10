@@ -7,10 +7,9 @@
  * tasks.json lock without dropping changes made while the AI was writing.
  */
 
-import { type UpdateHooks, createTmCore, exitOnStopSignals } from '@tm/core';
+import { createTmCore, exitOnStopSignals, type UpdateHooks } from '@tm/core';
 import chalk from 'chalk';
 import { Command } from 'commander';
-import { projectOption, tagOption } from '../utils/shared-options.js';
 import type { Ora } from 'ora';
 import { fit, terminalSafe } from '../ui/formatters/markdown-formatters.js';
 import {
@@ -23,8 +22,8 @@ import {
 import { formatUsageLine } from '../ui/formatters/usage-formatters.js';
 import { createSpinner } from '../ui/spinner.js';
 import { theme } from '../ui/theme.js';
-import { displayCommandHeader } from '../utils/display-helpers.js';
 import { noticeOldAlias } from '../utils/alias-notice.js';
+import { displayCommandHeader } from '../utils/display-helpers.js';
 import {
 	aiErrorHint,
 	displayError,
@@ -32,6 +31,7 @@ import {
 } from '../utils/error-handler.js';
 import { isTaskIdToken, rejectDifferentId } from '../utils/id-argument.js';
 import { getProjectRoot } from '../utils/project-root.js';
+import { projectOption, tagOption } from '../utils/shared-options.js';
 import {
 	legacyFileOption,
 	otherTasksFileError

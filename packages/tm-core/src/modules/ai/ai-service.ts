@@ -16,8 +16,8 @@ import {
 } from './ai-errors.js';
 import type { ProviderLog } from './providers/base-provider.js';
 import {
-	ClaudeCodeProvider,
-	type ClaudeCodeConfigSettings
+	type ClaudeCodeConfigSettings,
+	ClaudeCodeProvider
 } from './providers/claude-code.js';
 
 export type AiServiceType =

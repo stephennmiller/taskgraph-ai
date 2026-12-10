@@ -16,10 +16,10 @@ import { highestTaskId } from '../utils/archive.js';
 import { moveTasksBetweenTags } from '../utils/move-between-tags.js';
 import { moveTasksIn } from '../utils/move-within-tag.js';
 import {
+	addSubtaskIn,
 	type CrossTagMoveOptions,
 	type CrossTagMoveResult,
-	type WithinTagMoveResult,
-	addSubtaskIn
+	type WithinTagMoveResult
 } from '../utils/task-moves.js';
 
 /** What `addSubtask` makes: a subtask from `fromTaskId`, else a new one */

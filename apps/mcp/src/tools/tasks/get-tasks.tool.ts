@@ -3,19 +3,19 @@
  * Get all tasks from TaskGraph with optional filtering
  */
 
-import { z } from 'zod';
-import { handleApiResult, withToolContext } from '../../shared/utils.js';
-import type { ToolContext } from '../../shared/types.js';
 import {
 	DEFAULT_TASK_FIELDS,
 	neutralizeTaskData,
 	parseStatusFilter,
-	TASK_DATA_NOTE,
 	parseTaskFields,
 	selectTaskFields,
+	TASK_DATA_NOTE,
 	withFullSubtaskIds
 } from '@tm/core';
 import type { FastMCP } from 'fastmcp';
+import { z } from 'zod';
+import type { ToolContext } from '../../shared/types.js';
+import { handleApiResult, withToolContext } from '../../shared/utils.js';
 
 const GetTasksSchema = z.object({
 	projectRoot: z

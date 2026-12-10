@@ -63,7 +63,6 @@
 	"overrides": [
 		{
 			"includes": [
-				"CHANGELOG.md",
 				".claude/rules/commands.md",
 				".claude/rules/ui.md",
 				".taskgraph/archive/2025-upstream/docs/autonomous-tdd-git-workflow.md",
@@ -73,6 +72,12 @@
 				"packages/tm-core/tests/fixtures/prd/bookmarks-renamed.md"
 			],
 			"formatter": {
+				"enabled": false
+			}
+		},
+		{
+			"includes": ["**/src/**/index.ts"],
+			"assist": {
 				"enabled": false
 			}
 		}

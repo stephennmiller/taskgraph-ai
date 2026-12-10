@@ -15,8 +15,8 @@ import fs from 'node:fs';
 import { resolveContextFile } from '../ai/project-context.js';
 import { isClarificationsHeading } from './clarifications.js';
 import {
-	type PrdSection,
 	getPrdSource,
+	type PrdSection,
 	parsePrdSections,
 	parsePrdSource
 } from './prd-sections.js';

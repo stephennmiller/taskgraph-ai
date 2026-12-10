@@ -3,14 +3,14 @@
  * Generates individual task files from tasks.json
  */
 
+import type { FastMCP } from 'fastmcp';
 import { z } from 'zod';
+import type { ToolContext } from '../../shared/types.js';
 import {
 	handleApiResult,
 	resolveInsideRoot,
 	withToolContext
 } from '../../shared/utils.js';
-import type { ToolContext } from '../../shared/types.js';
-import type { FastMCP } from 'fastmcp';
 
 const GenerateSchema = z.object({
 	output: z

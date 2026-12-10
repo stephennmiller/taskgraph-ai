@@ -28,13 +28,13 @@
  * tags so text from the repo reads as data, not as part of the prompt.
  */
 
-import { runGitSync } from '../../common/utils/git-utils.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
 	TASKGRAPH_CACHE_DIR,
 	TASKGRAPH_DIR
 } from '../../common/constants/paths.js';
+import { runGitSync } from '../../common/utils/git-utils.js';
 import { neutralizeTag } from '../../common/utils/prompt-tag.js';
 import { writeProjectFile } from '../storage/adapters/file-storage/file-operations.js';
 

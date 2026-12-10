@@ -4,13 +4,13 @@
  */
 
 import fs from 'node:fs';
-import path from 'node:path';
 import os from 'node:os';
+import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { TaskFileGeneratorService } from './task-file-generator.service.js';
 import type { IStorage } from '../../../common/interfaces/storage.interface.js';
 import type { Task } from '../../../common/types/index.js';
 import type { ConfigManager } from '../../config/managers/config-manager.js';
+import { TaskFileGeneratorService } from './task-file-generator.service.js';
 
 // Mock storage implementation for testing
 function createMockStorage(tasks: Task[] = []): IStorage {

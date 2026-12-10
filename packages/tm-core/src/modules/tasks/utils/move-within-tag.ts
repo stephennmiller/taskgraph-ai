@@ -27,14 +27,14 @@ import {
 import { promotedSubtaskDescription } from './promoted-subtask.js';
 import {
 	type DependencyId,
-	type Item,
-	type MoveResult,
-	type WithinTagMoveResult,
 	fail,
 	findTask,
+	type Item,
+	type MoveResult,
 	notFound,
 	refuseNesting,
-	taken
+	taken,
+	type WithinTagMoveResult
 } from './task-moves.js';
 
 /**

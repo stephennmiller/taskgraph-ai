@@ -14,15 +14,15 @@
 
 import type { Task } from '../../common/types/index.js';
 import {
-	type BlockerExplanation,
-	explainBlockers
-} from './explain-blockers.js';
-import {
 	type Bottleneck,
 	bottlenecks,
 	criticalPath,
 	findCycles
 } from './dependency-graph.js';
+import {
+	type BlockerExplanation,
+	explainBlockers
+} from './explain-blockers.js';
 
 /** How many bottlenecks are reported unless a limit says otherwise */
 export const DEFAULT_BOTTLENECK_LIMIT = 5;

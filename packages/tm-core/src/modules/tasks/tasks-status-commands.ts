@@ -5,8 +5,8 @@
  * `tmCore.tasks.<name>`.
  */
 
-import type { TaskStatus } from '../../common/types/index.js';
 import type { UpdateStatusOptions } from '../../common/interfaces/storage.interface.js';
+import type { TaskStatus } from '../../common/types/index.js';
 import type { ConfigManager } from '../config/managers/config-manager.js';
 import type { TaskService } from './services/task-service.js';
 import { checkDoneGate } from './utils/acceptance-criteria.js';

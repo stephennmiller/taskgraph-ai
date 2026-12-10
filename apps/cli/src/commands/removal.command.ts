@@ -7,7 +7,6 @@
 
 import { splitIds, type TmCore } from '@tm/core';
 import { Command, Option } from 'commander';
-import { projectOption, tagOption } from '../utils/shared-options.js';
 import { formatClearedSubtasks } from '../ui/formatters/clear-subtasks-formatters.js';
 import { terminalSafe } from '../ui/formatters/markdown-formatters.js';
 import {
@@ -23,6 +22,7 @@ import {
 	displayError,
 	printError
 } from '../utils/error-handler.js';
+import { projectOption, tagOption } from '../utils/shared-options.js';
 import {
 	legacyFileOption,
 	otherTasksFileError

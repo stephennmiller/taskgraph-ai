@@ -40,25 +40,25 @@
  */
 
 import {
-	type Subtask,
-	type Task,
-	type TaskChecklist,
-	type TaskStatus,
 	buildChecklist,
 	formatTaskData,
 	fullSubtaskId,
 	getPrdSource,
 	getTaskLinks,
 	resolveSubtaskDependency,
+	type Subtask,
 	sanitizeForTerminal,
-	splitNotes
+	splitNotes,
+	type Task,
+	type TaskChecklist,
+	type TaskStatus
 } from '@tm/core';
 import chalk from 'chalk';
+import { terminalWidth, wrapLine } from '../layout/helpers.js';
 import {
 	getSuggestedActions,
 	type SuggestedAction
 } from '../suggested-actions.js';
-import { terminalWidth, wrapLine } from '../layout/helpers.js';
 import { theme } from '../theme.js';
 import { formatChecklist } from './checklist-formatters.js';
 import { complexityLevel } from './complexity-formatters.js';

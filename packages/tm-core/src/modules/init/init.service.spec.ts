@@ -3,13 +3,13 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { UPSTREAM_DIR } from '../migration/upstream-import.js';
 import { CURRENT_SCHEMA_VERSION } from '../storage/adapters/file-storage/schema-version.js';
 import {
 	initializeProject,
 	planInit,
 	setUpMergeDriver
 } from './init.service.js';
-import { UPSTREAM_DIR } from '../migration/upstream-import.js';
 import { ALIAS_LINE } from './shell-aliases.js';
 
 const git = (cwd: string, ...args: string[]) =>

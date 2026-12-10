@@ -3,11 +3,11 @@
  */
 
 import { createHash } from 'node:crypto';
-import type { Task } from '../../../common/types/index.js';
 import {
 	ERROR_CODES,
 	errorWithHint
 } from '../../../common/errors/taskgraph-error.js';
+import type { Task } from '../../../common/types/index.js';
 import { normalizeAcceptanceCriteria } from '../../tasks/utils/acceptance-criteria.js';
 import type { LabelSpec, RenderedIssue } from '../types.js';
 

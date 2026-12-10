@@ -5,16 +5,15 @@
 
 import path from 'node:path';
 import {
+	createTmCore,
+	neutralizeTaskData,
 	type ProgressSyncResult,
 	type Task,
 	type TaskChecklist,
 	type TmCore,
-	createTmCore,
-	neutralizeTaskData,
 	withFullSubtaskIds
 } from '@tm/core';
 import { Command } from 'commander';
-import { projectOption, tagOption } from '../utils/shared-options.js';
 import { formatClaim } from '../ui/formatters/claim-formatters.js';
 import { formatGitHubQueued } from '../ui/formatters/status-change-formatters.js';
 import { formatTaskDetail } from '../ui/formatters/task-detail-formatters.js';
@@ -24,6 +23,7 @@ import { displayCommandHeader } from '../utils/display-helpers.js';
 import { displayError } from '../utils/error-handler.js';
 import { jsonOption, printJson } from '../utils/json-output.js';
 import { getProjectRoot } from '../utils/project-root.js';
+import { projectOption, tagOption } from '../utils/shared-options.js';
 
 /**
  * Options interface for the next command

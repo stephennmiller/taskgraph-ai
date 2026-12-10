@@ -5,13 +5,13 @@
  * REST push stands.
  */
 
+import type { TaskStatus } from '../../../common/types/index.js';
 import { createDependencyState } from '../../dependencies/dependency-check.js';
 import type {
 	BoardField,
 	GitHubClient,
 	ProjectIssue
 } from '../adapters/github-client.interface.js';
-import type { TaskStatus } from '../../../common/types/index.js';
 import type { GitHubLink, PlanStep, PushPlan, SyncTask } from '../types.js';
 import { getLink } from './sync-planner.js';
 

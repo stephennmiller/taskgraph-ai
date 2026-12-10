@@ -12,9 +12,9 @@ import {
 	vi
 } from 'vitest';
 import {
+	bundledClaudeBinary,
 	ClaudeCodeProvider,
 	claudeFromPath,
-	bundledClaudeBinary,
 	isTrustedClaudeExecutable
 } from './claude-code.js';
 

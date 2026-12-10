@@ -6,20 +6,20 @@
 import path from 'node:path';
 import {
 	type BlockerExplanation,
-	type TmCore,
-	TaskIdSchema,
 	createTmCore,
 	formatTaskData,
-	neutralizeTaskData
+	neutralizeTaskData,
+	TaskIdSchema,
+	type TmCore
 } from '@tm/core';
 import { Command } from 'commander';
-import { projectOption, tagOption } from '../utils/shared-options.js';
 import { renderBlockerExplanation } from '../ui/components/blocker-explanation.component.js';
 import { fencesTaskData, getContentWidth } from '../ui/layout/helpers.js';
 import { displayCommandHeader } from '../utils/display-helpers.js';
 import { displayError, printError } from '../utils/error-handler.js';
 import { jsonOption, printJson } from '../utils/json-output.js';
 import { getProjectRoot } from '../utils/project-root.js';
+import { projectOption, tagOption } from '../utils/shared-options.js';
 
 export interface WhyCommandOptions {
 	id?: string;

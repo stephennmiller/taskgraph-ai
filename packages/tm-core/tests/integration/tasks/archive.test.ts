@@ -13,7 +13,7 @@ import {
 	createSubtask,
 	createTask
 } from '../../../src/testing/task-fixtures.js';
-import { type TmCore, createTmCore } from '../../../src/tm-core.js';
+import { createTmCore, type TmCore } from '../../../src/tm-core.js';
 import { seedTasks } from '../seed-tasks.js';
 
 const OLD = '2020-01-01T00:00:00.000Z';

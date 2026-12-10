@@ -4,17 +4,17 @@
  * each one as `tmCore.tasks.<name>`.
  */
 
-import type { TaskService } from './services/task-service.js';
 import {
-	TagService,
+	type CopyTagOptions,
 	type CreateTagOptions,
 	type DeleteTagOptions,
-	type CopyTagOptions
+	TagService
 } from './services/tag.service.js';
+import type { TaskService } from './services/task-service.js';
 import {
-	createTagFromBranch,
 	type CreateBranchTag,
-	type CreateTagFromBranchResult
+	type CreateTagFromBranchResult,
+	createTagFromBranch
 } from './utils/branch-tag.js';
 
 /**

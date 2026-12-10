@@ -3,7 +3,7 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { type LogCallback, LogLevel, Logger } from './logger.js';
+import { type LogCallback, Logger, LogLevel } from './logger.js';
 
 describe('Logger - MCP Integration', () => {
 	// Store original environment

@@ -13,7 +13,7 @@ import {
 	isLoopTrusted,
 	trustLoop
 } from '../../../src/modules/loop/loop-trust.js';
-import { type TmCore, createTmCore } from '../../../src/tm-core.js';
+import { createTmCore, type TmCore } from '../../../src/tm-core.js';
 
 const task = (id: string | number, title: string, extra = {}) => ({
 	id,

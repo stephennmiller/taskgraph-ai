@@ -16,7 +16,7 @@ import type {
 import { GitHubDomain } from '../../../src/modules/github/github-domain.js';
 import type { RemoteIssue } from '../../../src/modules/github/types.js';
 import { FileStorage } from '../../../src/modules/storage/adapters/file-storage/file-storage.js';
-import { type TmCore, createTmCore } from '../../../src/tm-core.js';
+import { createTmCore, type TmCore } from '../../../src/tm-core.js';
 import { seedTasks } from '../seed-tasks.js';
 
 const REPO = 'acme/app';

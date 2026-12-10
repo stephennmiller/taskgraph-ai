@@ -12,10 +12,10 @@ import type { Task } from '../../../src/common/types/index.js';
 import { FileStorage } from '../../../src/modules/storage/adapters/file-storage/file-storage.js';
 import { getUncheckedCriteria } from '../../../src/modules/tasks/utils/acceptance-criteria.js';
 import {
-	createTask,
-	createSubtask
+	createSubtask,
+	createTask
 } from '../../../src/testing/task-fixtures.js';
-import { type TmCore, createTmCore } from '../../../src/tm-core.js';
+import { createTmCore, type TmCore } from '../../../src/tm-core.js';
 import { seedTasks } from '../seed-tasks.js';
 
 describe('done gate', () => {

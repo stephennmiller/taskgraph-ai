@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { TASK_STATUSES, statusesWhere } from './index.js';
+import { statusesWhere, TASK_STATUSES } from './index.js';
 
 // Pins what each status meant before the table (#1032); a change here is a behavior change
 describe('TASK_STATUS_MEANINGS', () => {

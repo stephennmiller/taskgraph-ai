@@ -6,7 +6,6 @@
  * either since (another branch, a pull, a hand edit) needs a new one.
  */
 
-import { runGitSync } from '../../common/utils/git-utils.js';
 import { createHash, randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -19,6 +18,7 @@ import {
 	TASKGRAPH_LOCAL_CONFIG_FILE,
 	TASKGRAPH_TASKS_FILE
 } from '../../common/constants/paths.js';
+import { runGitSync } from '../../common/utils/git-utils.js';
 import {
 	foldersToTop,
 	isWithin

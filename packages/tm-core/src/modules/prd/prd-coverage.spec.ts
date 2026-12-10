@@ -2,15 +2,15 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import { applyClarifications } from './clarifications.js';
 import {
-	MAX_PRD_BYTES,
-	type PrdCoverageTask,
 	checkPrdCoverage,
 	computePrdCoverage,
 	hasPrdCoverageGaps,
+	MAX_PRD_BYTES,
+	type PrdCoverageTask,
 	readPrdSection
 } from './prd-coverage.js';
-import { applyClarifications } from './clarifications.js';
 import { parsePrdSections } from './prd-sections.js';
 
 const FIXTURES = path.join(__dirname, '../../../tests/fixtures/prd');

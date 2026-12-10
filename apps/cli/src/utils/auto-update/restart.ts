@@ -2,11 +2,10 @@
  * @fileoverview CLI restart functionality after update
  */
 
-import { spawn } from 'child_process';
-import process from 'process';
-
 import { SKIP_AUTO_UPDATE_ENV } from '@tm/core';
 import chalk from 'chalk';
+import { spawn } from 'child_process';
+import process from 'process';
 
 /**
  * Restart the CLI with the newly installed version

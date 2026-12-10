@@ -52,12 +52,12 @@ import {
 	parentDoneGate
 } from '../../tasks/utils/parent-status.js';
 import {
-	type Item,
-	type Json,
 	byKey,
+	type Item,
 	isItemList,
 	isObject,
 	isPrimitiveList,
+	type Json,
 	keyOf,
 	own,
 	put,

@@ -3,14 +3,14 @@
  * Handles tag creation, deletion, switching, renaming, copying and listing
  */
 
-import type {
-	IStorage,
-	TagInfo
-} from '../../../common/interfaces/storage.interface.js';
 import {
 	ERROR_CODES,
 	TaskGraphError
 } from '../../../common/errors/taskgraph-error.js';
+import type {
+	IStorage,
+	TagInfo
+} from '../../../common/interfaces/storage.interface.js';
 import { assertStateWritable, recordCurrentTag } from '../utils/branch-tag.js';
 import { assertTagName, isReservedNewTagName } from '../utils/tag-names.js';
 import {

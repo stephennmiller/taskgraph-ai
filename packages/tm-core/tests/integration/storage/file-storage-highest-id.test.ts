@@ -8,9 +8,9 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { Task } from '../../../src/common/types/index.js';
-import { FileStorage } from '../../../src/modules/storage/adapters/file-storage/file-storage.js';
 import { renderIssue } from '../../../src/modules/github/services/issue-renderer.js';
 import { planSync } from '../../../src/modules/github/services/sync-planner.js';
+import { FileStorage } from '../../../src/modules/storage/adapters/file-storage/file-storage.js';
 import { createTask } from '../../../src/testing/task-fixtures.js';
 
 describe('FileStorage high-water mark', () => {

@@ -7,15 +7,14 @@
 
 import path from 'node:path';
 import {
+	createTmCore,
 	type ExpandOptions,
 	type ExpandTaskHooks,
-	type TmCore,
-	createTmCore,
-	exitOnStopSignals
+	exitOnStopSignals,
+	type TmCore
 } from '@tm/core';
 import chalk from 'chalk';
 import { Command, Option } from 'commander';
-import { projectOption, tagOption } from '../utils/shared-options.js';
 import type { Ora } from 'ora';
 import {
 	formatExpandAll,
@@ -34,6 +33,7 @@ import {
 } from '../utils/error-handler.js';
 import { pickId } from '../utils/id-argument.js';
 import { getProjectRoot } from '../utils/project-root.js';
+import { projectOption, tagOption } from '../utils/shared-options.js';
 import { otherTasksFileError } from '../utils/tasks-file-option.js';
 
 export interface ExpandCommandOptions {

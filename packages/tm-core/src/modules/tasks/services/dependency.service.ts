@@ -13,18 +13,18 @@ import {
 	errorWithHint
 } from '../../../common/errors/taskgraph-error.js';
 import {
-	addDependencyIn,
-	type AddDependencyResult,
-	removeDependencyIn,
-	type RemoveDependencyResult
-} from '../../dependencies/dependency-edit.js';
-import {
 	countTasksAndDependencies,
 	type DependencyCheckResult,
 	type DependencyFixResult,
 	fixTaskDependencies,
 	validateTaskDependencies
 } from '../../dependencies/dependency-check.js';
+import {
+	type AddDependencyResult,
+	addDependencyIn,
+	type RemoveDependencyResult,
+	removeDependencyIn
+} from '../../dependencies/dependency-edit.js';
 import { checkPrdCoverage } from '../../prd/prd-coverage.js';
 import { splitIds } from '../utils/task-removal.js';
 import { normalizeTaskId } from '../validation/task-id.js';

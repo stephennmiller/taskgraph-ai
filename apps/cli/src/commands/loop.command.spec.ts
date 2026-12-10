@@ -4,12 +4,12 @@
 
 import { Command } from 'commander';
 import {
-	type Mock,
 	afterEach,
 	beforeEach,
 	describe,
 	expect,
 	it,
+	type Mock,
 	vi
 } from 'vitest';
 import { LoopCommand } from './loop.command.js';

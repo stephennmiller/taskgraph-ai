@@ -1,18 +1,18 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { applyClarifications } from './clarifications.js';
 import {
-	type PrdDeltaTask,
 	buildPrdSnapshot,
 	diffPrdSections,
 	getPrdSnapshot,
-	hasPrdChanges,
 	hashPrdSection,
+	hasPrdChanges,
+	type PrdDeltaTask,
 	prdDeltaContent,
 	prdSourceMetadata,
 	withPrdSnapshot
 } from './prd-deltas.js';
-import { applyClarifications } from './clarifications.js';
 import { type PrdSection, parsePrdSections } from './prd-sections.js';
 
 const FIXTURES = path.join(__dirname, '../../../tests/fixtures/prd');

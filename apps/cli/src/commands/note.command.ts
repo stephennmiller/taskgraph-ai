@@ -6,12 +6,12 @@
  */
 
 import fs from 'node:fs';
-import { MAX_NOTE_BYTES, type TmCore, createTmCore } from '@tm/core';
+import { createTmCore, MAX_NOTE_BYTES, type TmCore } from '@tm/core';
 import { Command } from 'commander';
-import { projectOption, tagOption } from '../utils/shared-options.js';
 import { formatNoteAdded } from '../ui/formatters/task-update-formatters.js';
 import { displayError, printError } from '../utils/error-handler.js';
 import { getProjectRoot } from '../utils/project-root.js';
+import { projectOption, tagOption } from '../utils/shared-options.js';
 
 export interface NoteCommandOptions {
 	file?: string;

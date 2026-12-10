@@ -23,9 +23,9 @@ import type { Task, TaskStatus } from '../../common/types/index.js';
 import { canonicalTaskId } from '../tasks/validation/task-id.js';
 import { createDependencyState } from './dependency-check.js';
 import {
-	type DependencyGraphNode,
 	buildDependencyGraph,
 	compareIds,
+	type DependencyGraphNode,
 	findCycles
 } from './dependency-graph.js';
 

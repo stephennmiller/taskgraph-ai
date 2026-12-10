@@ -5,8 +5,8 @@
 
 import type {
 	IssueState,
-	LabelSpec,
 	IssueStateReason,
+	LabelSpec,
 	RemoteIssue,
 	RepoInfo
 } from '../types.js';

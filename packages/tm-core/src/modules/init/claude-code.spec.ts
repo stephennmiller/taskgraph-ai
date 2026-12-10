@@ -8,8 +8,8 @@ import {
 } from '../../common/constants/index.js';
 import { getAssetsDir } from './assets.js';
 import {
-	RULE_PROFILES,
 	findInvalidRulesProfiles,
+	RULE_PROFILES,
 	setUpClaudeCode,
 	transformToClaudeFormat
 } from './claude-code.js';

@@ -8,14 +8,13 @@
 
 import path from 'node:path';
 import {
-	type TmCore,
 	checkCliForPlugin,
 	createTmCore,
 	findUnmetCriteria,
-	neutralizeTaskData
+	neutralizeTaskData,
+	type TmCore
 } from '@tm/core';
 import { Command, Option } from 'commander';
-import { projectOption, tagOption } from '../utils/shared-options.js';
 import {
 	formatCliTooOldForPlugin,
 	formatCurrentTask,
@@ -26,6 +25,7 @@ import {
 import { displayError } from '../utils/error-handler.js';
 import { printJson } from '../utils/json-output.js';
 import { getProjectRoot } from '../utils/project-root.js';
+import { projectOption, tagOption } from '../utils/shared-options.js';
 
 export interface PrimeCommandOptions {
 	tag?: string;

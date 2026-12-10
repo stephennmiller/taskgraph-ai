@@ -3,10 +3,10 @@
  */
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { LoopDomain } from './loop-domain.js';
 import type { ConfigManager } from '../config/managers/config-manager.js';
-import type { LoopConfig } from './types.js';
 import type { TasksDomain } from '../tasks/tasks-domain.js';
+import { LoopDomain } from './loop-domain.js';
+import type { LoopConfig } from './types.js';
 
 // Mock ConfigManager
 function createMockConfigManager(projectRoot = '/test/project'): ConfigManager {

@@ -14,8 +14,8 @@ vi.mock('@tm/core', async (importOriginal) => {
 vi.mock('../../utils/confirm.js', () => ({ confirm: vi.fn() }));
 
 import { confirm as askConfirm } from '../../utils/confirm.js';
-import { GithubCommand } from './github.command.js';
 import { PLAN, RESULT } from './github.command.fixtures.js';
+import { GithubCommand } from './github.command.js';
 
 describe('GithubCommand push', () => {
 	let logSpy: any;

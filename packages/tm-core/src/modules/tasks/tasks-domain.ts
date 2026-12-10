@@ -3,66 +3,65 @@
  * Public API for task-related operations
  */
 
-import type { ConfigManager } from '../config/managers/config-manager.js';
-import { TaskService } from './services/task-service.js';
-import { DependencyService } from './services/dependency.service.js';
-import { TaskRemovalService } from './services/task-removal.service.js';
-import { TaskAiCommands } from './tasks-ai-commands.js';
-import { TaskEditCommands } from './tasks-edit-commands.js';
-import { TaskStatusCommands } from './tasks-status-commands.js';
-import { TaskDependencyViews } from './tasks-dependency-views.js';
-import { TaskDetailReads } from './tasks-detail-reads.js';
-import { TaskTagCommands } from './tasks-tag-commands.js';
-import {
-	TaskFileGeneratorService,
-	type GenerateTaskFilesOptions,
-	type GenerateTaskFilesResult
-} from './services/task-file-generator.service.js';
-import type {
-	UpdateHooks,
-	UpdateTaskInput,
-	UpdateTaskResult
-} from './services/update-task.service.js';
-
 import fs from 'node:fs';
 import path from 'node:path';
-import { TASKGRAPH_TASKS_FILE } from '../../common/constants/paths.js';
-import type {
-	Subtask,
-	Task,
-	TaskPriority,
-	TaskStatus
-} from '../../common/types/index.js';
 import {
 	statusesWhere,
 	TASK_PRIORITIES
 } from '../../common/constants/index.js';
-import {
-	type ReadmeExportOptions,
-	writeReadmeExport
-} from './utils/readme-export.js';
-import { parseStatusFilter } from './utils/task-filters.js';
+import { TASKGRAPH_TASKS_FILE } from '../../common/constants/paths.js';
 import {
 	ERROR_CODES,
 	errorWithHint,
 	TaskGraphError
 } from '../../common/errors/taskgraph-error.js';
-import { normalizeAssignee } from './utils/assignee.js';
-import { parseNoteSince } from './utils/notes.js';
-import {
-	findUnnotedInProgress,
-	type PrimeTask
-} from './utils/prime-context.js';
-import type {
-	TaskListResult,
-	GetTaskListOptions
-} from './services/task-service.js';
 import type {
 	TaskFieldUpdates,
 	WatchEvent,
 	WatchOptions,
 	WatchSubscription
 } from '../../common/interfaces/storage.interface.js';
+import type {
+	Subtask,
+	Task,
+	TaskPriority,
+	TaskStatus
+} from '../../common/types/index.js';
+import type { ConfigManager } from '../config/managers/config-manager.js';
+import { DependencyService } from './services/dependency.service.js';
+import {
+	type GenerateTaskFilesOptions,
+	type GenerateTaskFilesResult,
+	TaskFileGeneratorService
+} from './services/task-file-generator.service.js';
+import { TaskRemovalService } from './services/task-removal.service.js';
+import type {
+	GetTaskListOptions,
+	TaskListResult
+} from './services/task-service.js';
+import { TaskService } from './services/task-service.js';
+import type {
+	UpdateHooks,
+	UpdateTaskInput,
+	UpdateTaskResult
+} from './services/update-task.service.js';
+import { TaskAiCommands } from './tasks-ai-commands.js';
+import { TaskDependencyViews } from './tasks-dependency-views.js';
+import { TaskDetailReads } from './tasks-detail-reads.js';
+import { TaskEditCommands } from './tasks-edit-commands.js';
+import { TaskStatusCommands } from './tasks-status-commands.js';
+import { TaskTagCommands } from './tasks-tag-commands.js';
+import { normalizeAssignee } from './utils/assignee.js';
+import { parseNoteSince } from './utils/notes.js';
+import {
+	findUnnotedInProgress,
+	type PrimeTask
+} from './utils/prime-context.js';
+import {
+	type ReadmeExportOptions,
+	writeReadmeExport
+} from './utils/readme-export.js';
+import { parseStatusFilter } from './utils/task-filters.js';
 
 const PICKABLE_STATUSES = statusesWhere('pickable');
 

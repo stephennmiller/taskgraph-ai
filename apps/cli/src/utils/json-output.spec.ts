@@ -1,9 +1,9 @@
 import {
-	JSON_OUTPUT_SCHEMA_VERSION,
-	type Task,
 	buildDependencyTree,
 	explainBlockers,
-	neutralizeTaskData
+	JSON_OUTPUT_SCHEMA_VERSION,
+	neutralizeTaskData,
+	type Task
 } from '@tm/core';
 import { Command } from 'commander';
 import { afterEach, describe, expect, it, vi } from 'vitest';

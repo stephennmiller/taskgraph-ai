@@ -13,9 +13,9 @@ import type { Task } from '../../../src/common/types/index.js';
 import { GitHubDomain } from '../../../src/modules/github/github-domain.js';
 import type { GitHubLink } from '../../../src/modules/github/types.js';
 import { FileStorage } from '../../../src/modules/storage/adapters/file-storage/file-storage.js';
-import { type TmCore, createTmCore } from '../../../src/tm-core.js';
-import { FakeGitHub, REPO, makeTask } from './fake-github.js';
+import { createTmCore, type TmCore } from '../../../src/tm-core.js';
 import { seedTasks } from '../seed-tasks.js';
+import { FakeGitHub, makeTask, REPO } from './fake-github.js';
 
 describe('GitHub pull', () => {
 	let projectDir: string;

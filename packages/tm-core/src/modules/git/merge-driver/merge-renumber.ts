@@ -17,11 +17,11 @@ import {
 	highestTaskId
 } from '../../tasks/utils/archive.js';
 import {
-	type Item,
-	type Json,
 	byKey,
+	type Item,
 	isItemList,
 	isObject,
+	type Json,
 	keyOf,
 	own,
 	put,

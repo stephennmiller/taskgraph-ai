@@ -5,13 +5,13 @@
 
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { TASKGRAPH_LOCAL_CONFIG_FILE } from '../../../common/constants/paths.js';
 import {
 	ERROR_CODES,
 	TaskGraphError
 } from '../../../common/errors/taskgraph-error.js';
 import type { PartialConfiguration } from '../../../common/interfaces/configuration.interface.js';
 import { DEFAULT_CONFIG_VALUES } from '../../../common/interfaces/configuration.interface.js';
-import { TASKGRAPH_LOCAL_CONFIG_FILE } from '../../../common/constants/paths.js';
 import { getLogger } from '../../../common/logger/index.js';
 import { mergeMachineConfig } from './machine-config.js';
 import { omitShellOnlyConfig } from './project-env.js';

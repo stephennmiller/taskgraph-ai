@@ -1,6 +1,11 @@
 import { stripVTControlCharacters as plain } from 'node:util';
 import { describe, expect, it } from 'vitest';
 import {
+	HOSTILE,
+	sgrFree,
+	UNSAFE
+} from '../../../tests/helpers/hostile-text.js';
+import {
 	formatTagCopied,
 	formatTagCreated,
 	formatTagDeleted,
@@ -10,12 +15,6 @@ import {
 	formatTagSwitched,
 	type TagSummary
 } from './tag-formatters.js';
-
-import {
-	HOSTILE,
-	sgrFree,
-	UNSAFE
-} from '../../../tests/helpers/hostile-text.js';
 
 const lines = (text: string) => plain(text).split('\n');
 

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
-	MAX_SIBLING_REFERENCE,
 	cleanGeneratedSubtaskDependencies,
 	isSiblingReference,
+	MAX_SIBLING_REFERENCE,
 	parseSubtaskDependencyInput,
 	resolveSubtaskDependency,
 	toTaskDependency

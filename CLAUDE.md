@@ -13,7 +13,7 @@ This repo's tasks mirror its open GitHub issues (titles end in `(#<n>)`), and th
 npm run build                     # tsdown production build
 npm run turbo:typecheck           # run before pushing
 npm run typecheck:root            # root tsc: scripts/dev.js and evals/, which no workspace covers; CI runs it
-npm run format-check              # Biome; `npm run format` to fix
+npm run format-check              # Biome format and import order; `npm run format` to fix
 npm run knip                      # unused files, exports and dependencies; CI runs it
 npm run test -w @tm/core          # one package (also @tm/cli, @tm/mcp); coverage off
 npm run test:coverage -w @tm/core # coverage and the 80% thresholds; CI runs this; Vitest
@@ -26,7 +26,7 @@ Changing a parse-prd, expand or analyze-complexity prompt, or the default model:
 
 Agents: use `bin/agent-cli` first for worktrees (`wt`, `wt-prune`), merge readiness (`ready <pr>`), rebasing after a merge (`conflicts`, `rebase`) and attribution checks (`attribution <pr>`). `bin/agent-cli --help` lists them; each takes `--json`.
 
-`npm install` points git at `.githooks/`. The pre-push hook runs `biome format` on files changed since `origin/main`. Fix with `npm run format`; `git push --no-verify` skips it once.
+`npm install` points git at `.githooks/`. The pre-push hook runs `biome check` (format and import order) on files changed since `origin/main`. Fix with `npm run format`; `git push --no-verify` skips it once.
 
 ## Test Guidelines
 

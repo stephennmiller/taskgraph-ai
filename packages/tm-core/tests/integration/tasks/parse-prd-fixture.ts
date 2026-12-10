@@ -9,7 +9,7 @@ import * as path from 'node:path';
 import { vi } from 'vitest';
 import { AiService } from '../../../src/modules/ai/ai-service.js';
 import { archivePathFor } from '../../../src/modules/tasks/utils/archive.js';
-import { type TmCore, createTmCore } from '../../../src/tm-core.js';
+import { createTmCore, type TmCore } from '../../../src/tm-core.js';
 
 /** The PRD the legacy prompt inputs were captured from, and its next version */
 export const PRD_V1 =

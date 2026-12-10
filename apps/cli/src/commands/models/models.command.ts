@@ -7,13 +7,13 @@
 import { createTmCore, isConfigFilePresent } from '@tm/core';
 import chalk from 'chalk';
 import { Command, Option } from 'commander';
+import { terminalSafe } from '../../ui/formatters/markdown-formatters.js';
 import {
-	type ModelChange,
 	formatModelChanges,
 	formatModelChoices,
-	formatModelConfiguration
+	formatModelConfiguration,
+	type ModelChange
 } from '../../ui/formatters/model-formatters.js';
-import { terminalSafe } from '../../ui/formatters/markdown-formatters.js';
 import { displayError, printError } from '../../utils/error-handler.js';
 import { getProjectRoot } from '../../utils/project-root.js';
 import { projectOption } from '../../utils/shared-options.js';

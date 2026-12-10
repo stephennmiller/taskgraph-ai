@@ -19,7 +19,6 @@ const SKIPPED_DIRS = new Set([
 ]);
 
 const ALLOWED_FILES = new Set([
-	'CHANGELOG.md',
 	'package-lock.json',
 	// Archived 2025 upstream state and research notes
 	'.taskgraph/archive/2025-upstream/state.json',

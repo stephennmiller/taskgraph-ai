@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import type { TaskStatus } from '../../../../common/types/index.js';
 import { createSubtask, createTask } from '../../../../testing/index.js';
 import {
-	setTaskStatusIn,
 	setTaskStatusesIn,
+	setTaskStatusIn,
 	withFreeIds
 } from './task-updates.js';
 

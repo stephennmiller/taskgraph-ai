@@ -4,8 +4,9 @@
  * `additionalProperties: false`, so an extra key is refused or fails Zod
  * validation (issue #309: expand-task offered a "metadata" object).
  */
-import { zodSchema } from 'ai';
+
 import { COMMAND_SCHEMAS, PromptManager } from '@tm/core';
+import { zodSchema } from 'ai';
 
 const task = { id: 1, title: 'Login', description: 'Log in', details: 'Form' };
 

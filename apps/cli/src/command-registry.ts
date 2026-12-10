@@ -8,21 +8,9 @@ import type { Command } from 'commander';
 import { AddSubtaskCommand } from './commands/add-subtask.command.js';
 import { AddTaskCommand } from './commands/add-task.command.js';
 import { AnalyzeComplexityCommand } from './commands/analyze-complexity.command.js';
-import { ResearchCommand } from './commands/research.command.js';
-import { UpdateSubtaskCommand } from './commands/update-subtask.command.js';
 import { ArchiveCommand } from './commands/archive.command.js';
 import { CompletionCommand } from './commands/completion.command.js';
 import { ComplexityReportCommand } from './commands/complexity-report.command.js';
-import { LangCommand } from './commands/lang.command.js';
-import { ModelsCommand } from './commands/models/models.command.js';
-import { SyncReadmeCommand } from './commands/sync-readme.command.js';
-import { ExpandCommand } from './commands/expand.command.js';
-import {
-	ScopeCommand,
-	ScopeDownCommand,
-	ScopeUpCommand
-} from './commands/scope.command.js';
-import { ParsePrdCommand } from './commands/parse-prd.command.js';
 import {
 	AddDependencyCommand,
 	DependCommand,
@@ -31,34 +19,46 @@ import {
 	ValidateDependenciesCommand
 } from './commands/dependency.command.js';
 import { DoctorCommand } from './commands/doctor.command.js';
-import { UpgradeCommand } from './commands/upgrade.command.js';
+import { ExpandCommand } from './commands/expand.command.js';
+import { FormatCommand } from './commands/format.command.js';
+import { GenerateCommand } from './commands/generate.command.js';
+import { GithubCommand } from './commands/github/github.command.js';
+import { GoCommand } from './commands/go.command.js';
+import { GraphCommand } from './commands/graph.command.js';
+import { InitCommand } from './commands/init.command.js';
+import { LangCommand } from './commands/lang.command.js';
+// Import all commands
+import { ListTasksCommand } from './commands/list.command.js';
+import { LogTodosCommand } from './commands/log-todos.command.js';
+import { LoopCommand } from './commands/loop.command.js';
+import { MergeDriverCommand } from './commands/merge-driver.command.js';
+import { ModelsCommand } from './commands/models/models.command.js';
+import { MoveCommand } from './commands/move.command.js';
+import { NextCommand } from './commands/next.command.js';
+import { NoteCommand } from './commands/note.command.js';
+import { ParsePrdCommand } from './commands/parse-prd.command.js';
+import { PrimeCommand } from './commands/prime.command.js';
 import {
 	ClearSubtasksCommand,
 	RemoveSubtaskCommand,
 	RemoveTaskCommand
 } from './commands/removal.command.js';
-import { GenerateCommand } from './commands/generate.command.js';
-import { GraphCommand } from './commands/graph.command.js';
-import { InitCommand } from './commands/init.command.js';
-// Import all commands
-import { ListTasksCommand } from './commands/list.command.js';
-import { GoCommand } from './commands/go.command.js';
-import { GithubCommand } from './commands/github/github.command.js';
-import { LoopCommand } from './commands/loop.command.js';
-import { FormatCommand } from './commands/format.command.js';
-import { MergeDriverCommand } from './commands/merge-driver.command.js';
-import { MoveCommand } from './commands/move.command.js';
-import { NextCommand } from './commands/next.command.js';
-import { LogTodosCommand } from './commands/log-todos.command.js';
-import { NoteCommand } from './commands/note.command.js';
-import { PrimeCommand } from './commands/prime.command.js';
+import { ResearchCommand } from './commands/research.command.js';
+import {
+	ScopeCommand,
+	ScopeDownCommand,
+	ScopeUpCommand
+} from './commands/scope.command.js';
 import { SetStatusCommand } from './commands/set-status.command.js';
 import { ShowCommand } from './commands/show.command.js';
+import { SyncReadmeCommand } from './commands/sync-readme.command.js';
 import { TagsCommand } from './commands/tags.command.js';
+import { UpdateSubtaskCommand } from './commands/update-subtask.command.js';
 import {
 	UpdateCommand,
 	UpdateTaskCommand
 } from './commands/update-task.command.js';
+import { UpgradeCommand } from './commands/upgrade.command.js';
 import { WhyCommand } from './commands/why.command.js';
 
 /**

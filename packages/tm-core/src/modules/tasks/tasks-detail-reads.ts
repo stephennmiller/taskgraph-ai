@@ -17,7 +17,7 @@ import {
 	type TaskChecklist
 } from './utils/acceptance-criteria.js';
 import { subtaskInContext } from './utils/subtask-context.js';
-import { type TaskCommit, findTaskCommits } from './utils/task-commits.js';
+import { findTaskCommits, type TaskCommit } from './utils/task-commits.js';
 import { filterSubtasks, parseStatusFilter } from './utils/task-filters.js';
 import { normalizeTaskId } from './validation/task-id.js';
 

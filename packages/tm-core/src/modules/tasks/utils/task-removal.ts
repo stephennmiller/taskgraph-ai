@@ -5,11 +5,11 @@
  * changes, so a list with a bad ID changes nothing.
  */
 
-import type { Subtask, Task } from '../../../common/types/index.js';
 import {
 	ERROR_CODES,
 	errorWithHint
 } from '../../../common/errors/taskgraph-error.js';
+import type { Subtask, Task } from '../../../common/types/index.js';
 import { validateTaskDependencies } from '../../dependencies/dependency-check.js';
 import { assignMetadata } from '../../dependencies/dependency-provenance.js';
 import {

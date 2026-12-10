@@ -18,7 +18,7 @@ vi.mock('inquirer', () => {
 	return { default: { createPromptModule: () => ask, ask } };
 });
 
-import { TASKGRAPH_TASKS_FILE, createTmCore } from '@tm/core';
+import { createTmCore, TASKGRAPH_TASKS_FILE } from '@tm/core';
 import inquirer from 'inquirer';
 import {
 	ClearSubtasksCommand,

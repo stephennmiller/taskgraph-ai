@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { ERROR_CODES } from '../../../common/errors/taskgraph-error.js';
 import {
-	MAX_NOTE_BYTES,
 	appendNote,
 	formatNoteBlock,
 	hasNoteSince,
 	lastNote,
+	MAX_NOTE_BYTES,
 	normalizeNoteText,
 	noteTimes,
 	parseNoteSince,

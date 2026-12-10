@@ -18,12 +18,12 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {
-	SKIP_AUTO_UPDATE_ENV,
-	STOP_SIGNALS,
 	createTmCore,
 	isGoTrusted,
 	isTaskGraphProject,
 	resolveProjectRoot,
+	SKIP_AUTO_UPDATE_ENV,
+	STOP_SIGNALS,
 	trustLoop
 } from '@tm/core';
 import { Command } from 'commander';

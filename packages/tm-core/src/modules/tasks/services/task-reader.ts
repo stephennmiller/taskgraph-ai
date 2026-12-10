@@ -4,14 +4,22 @@
  * queries. TaskService extends it with the writes.
  */
 
+import { TASK_STATUSES } from '../../../common/constants/index.js';
+import {
+	ERROR_CODES,
+	MISSING_TAG_HINT,
+	TaskGraphError
+} from '../../../common/errors/taskgraph-error.js';
+import type { IStorage } from '../../../common/interfaces/storage.interface.js';
+import { getLogger } from '../../../common/logger/factory.js';
 import type {
 	Task,
 	TaskFilter,
 	TaskStatus
 } from '../../../common/types/index.js';
-import type { IStorage } from '../../../common/interfaces/storage.interface.js';
 import { ConfigManager } from '../../config/managers/config-manager.js';
 import { FileStorage } from '../../storage/adapters/file-storage/index.js';
+import { TaskEntity } from '../entities/task.entity.js';
 import {
 	satisfyArchivedDependencies,
 	withStoredDependencies
@@ -19,17 +27,9 @@ import {
 import { missingActiveTagHint } from '../utils/branch-tag.js';
 import { resolveClaimant } from '../utils/claim.js';
 import { selectNextTask } from '../utils/next-task.js';
-import { filterBySearch } from '../utils/task-filters.js';
-import { TaskEntity } from '../entities/task.entity.js';
-import { normalizeTaskIds } from '../utils/task-ids.js';
 import { promotedSubtaskDescription } from '../utils/promoted-subtask.js';
-import {
-	ERROR_CODES,
-	MISSING_TAG_HINT,
-	TaskGraphError
-} from '../../../common/errors/taskgraph-error.js';
-import { getLogger } from '../../../common/logger/factory.js';
-import { TASK_STATUSES } from '../../../common/constants/index.js';
+import { filterBySearch } from '../utils/task-filters.js';
+import { normalizeTaskIds } from '../utils/task-ids.js';
 
 /**
  * Result returned by getTaskList

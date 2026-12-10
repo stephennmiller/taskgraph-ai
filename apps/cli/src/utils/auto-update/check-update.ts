@@ -7,13 +7,11 @@
  */
 
 import fs from 'node:fs';
-import https from 'https';
 import path from 'node:path';
-
 import { compareVersions } from '@tm/core';
+import https from 'https';
+import { fetchChangelogHighlights, SEMVER_RE } from './changelog.js';
 import { PACKAGE_NAME } from './constants.js';
-
-import { SEMVER_RE, fetchChangelogHighlights } from './changelog.js';
 import { resolveHome } from './policy.js';
 import type { UpdateInfo } from './types.js';
 import { getCurrentVersion } from './version.js';
