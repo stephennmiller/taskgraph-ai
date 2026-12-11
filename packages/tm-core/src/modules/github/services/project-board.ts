@@ -299,8 +299,9 @@ export async function planProjectBoard(
 				}
 				if (item?.[kind] !== option.id) {
 					// Unchanged here since the last sync: the card's value is
-					// someone else's change, and stays (#1228)
-					if (item && sameName(base[kind], name)) continue;
+					// someone else's change, and stays (#1228). An empty field is
+					// nobody's change, as on pull, so it gets set (#1253)
+					if (item?.[kind] && sameName(base[kind], name)) continue;
 					change.fields.push({ fieldId: field.id, optionId: option.id });
 					plan.counts[kind]++;
 				}

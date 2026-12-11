@@ -65,6 +65,16 @@ describe('GitHub sync against the last sync', () => {
 		) as Task;
 	const linkOf = async (id: string) =>
 		(await readTask(id)).metadata?.github as GitHubLink;
+	/** Removes the link's board record, as a push before the base saved it */
+	const dropBase = (id: string) =>
+		tmCore.tasks.modifyTask(
+			id,
+			(current) => {
+				const { board: _, ...github } = current.metadata?.github as GitHubLink;
+				return { metadata: { ...current.metadata, github } };
+			},
+			'master'
+		);
 	const setStatus = (id: string, status: Task['status']) =>
 		tmCore.tasks.updateStatus(id, status, 'master', { force: true });
 
@@ -173,14 +183,7 @@ describe('GitHub sync against the last sync', () => {
 
 	it('takes the base of a link saved before it from the last pushed status, so a moved card is pulled, not reverted', async () => {
 		await setup();
-		await tmCore.tasks.modifyTask(
-			'1',
-			(current) => {
-				const { board: _, ...github } = current.metadata?.github as GitHubLink;
-				return { metadata: { ...current.metadata, github } };
-			},
-			'master'
-		);
+		await dropBase('1');
 		// The board is in step: nothing to write
 		expect((await domain.planPush({ repo: REPO })).project).toEqual({
 			add: 0,
@@ -206,6 +209,44 @@ describe('GitHub sync against the last sync', () => {
 		await push();
 
 		expect(card(1)).toBe('O_In progress');
+	});
+
+	describe('a card with an empty field (#1253)', () => {
+		const clearCard = (n: number) => {
+			const item = github.items.get(n);
+			delete item?.status;
+			delete item?.priority;
+		};
+
+		it('sets it on a link with a base', async () => {
+			await setup();
+			clearCard(1);
+
+			await push();
+
+			expect(github.items.get(1)).toMatchObject({
+				status: 'O_Ready',
+				priority: 'O_Medium'
+			});
+			expect((await linkOf('1')).board).toEqual({
+				status: 'Ready',
+				priority: 'Medium'
+			});
+		});
+
+		it('sets it on a link saved before the base', async () => {
+			await setup();
+			await dropBase('1');
+			clearCard(1);
+
+			await push();
+			await push();
+
+			expect(github.items.get(1)).toMatchObject({
+				status: 'O_Ready',
+				priority: 'O_Medium'
+			});
+		});
 	});
 
 	it('does not read a blocked card on a link saved before the base as a move', async () => {
@@ -235,14 +276,7 @@ describe('GitHub sync against the last sync', () => {
 		await tmCore.tasks.addDependency('2', '1', { tag: 'master' });
 		await push();
 		expect(card(2)).toBe('O_Blocked');
-		await tmCore.tasks.modifyTask(
-			'2',
-			(current) => {
-				const { board: _, ...github } = current.metadata?.github as GitHubLink;
-				return { metadata: { ...current.metadata, github } };
-			},
-			'master'
-		);
+		await dropBase('2');
 		await setStatus('1', 'done');
 
 		const { plan } = await pull();
@@ -260,14 +294,7 @@ describe('GitHub sync against the last sync', () => {
 		await setup();
 		await tmCore.tasks.addDependency('2', '1', { tag: 'master' });
 		await push();
-		await tmCore.tasks.modifyTask(
-			'2',
-			(current) => {
-				const { board: _, ...github } = current.metadata?.github as GitHubLink;
-				return { metadata: { ...current.metadata, github } };
-			},
-			'master'
-		);
+		await dropBase('2');
 		await tmCore.tasks.removeDependency('2', '1', { tag: 'master' });
 
 		const { plan } = await pull();
