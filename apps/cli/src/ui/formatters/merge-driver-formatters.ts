@@ -4,6 +4,10 @@
  *
  *   ✓ Merged tasks.json; renumbered incoming 3 → 5, 1.2 → 1.4 · feature: 2 → 3
  *
+ * or, when this branch's new task took an ID the incoming branch removed:
+ *
+ *   ✓ Merged tasks.json; renumbered ours 2 → 3
+ *
  * or, when one branch added a dependency on a task the other removed:
  *
  *   ✓ Merged tasks.json; dropped dependencies on removed tasks: 5 → 2
@@ -38,6 +42,8 @@ export interface MergeRenumberedRow {
 	tag: string;
 	from: string;
 	to: string;
+	/** Set when the task was this branch's; absent for an incoming one */
+	side?: 'ours';
 }
 
 export interface MergeConflictRow {
@@ -95,9 +101,22 @@ function describeRenumbered(rows: MergeRenumberedRow[], width: number): string {
 	return text;
 }
 
+/** `incoming 3 → 5; ours 2 → 4`, each side's moves cut to what's left */
+function describeSides(rows: MergeRenumberedRow[], width: number): string {
+	const parts: string[] = [];
+	for (const side of ['incoming', 'ours'] as const) {
+		const moves = rows.filter((row) => (row.side ?? 'incoming') === side);
+		if (moves.length === 0) continue;
+		const used = parts.join('; ').length + (parts.length ? 2 : 0);
+		const lead = `${side} `;
+		parts.push(lead + describeRenumbered(moves, width - used - lead.length));
+	}
+	return parts.join('; ');
+}
+
 /**
- * The one line for a merge that renumbered incoming tasks. Empty when nothing
- * was renumbered: a clean merge is a non-event and prints nothing.
+ * The one line for a merge that renumbered tasks. Empty when nothing was
+ * renumbered: a clean merge is a non-event and prints nothing.
  *
  * @param clean - false when the merge also conflicted; the line is then a
  *   muted note under the conflict report rather than a ✓ result
@@ -110,11 +129,11 @@ export function formatMergeRenumbered(
 	rows = sanitizeForTerminal(rows);
 	if (rows.length === 0) return '';
 	if (!clean) {
-		const lead = 'Renumbered incoming ';
-		return theme.muted(lead + describeRenumbered(rows, width - lead.length));
+		const lead = 'Renumbered ';
+		return theme.muted(lead + describeSides(rows, width - lead.length));
 	}
-	const lead = '✓ Merged tasks.json; renumbered incoming ';
-	return `${chalk.green('✓')}${lead.slice(1)}${describeRenumbered(rows, width - lead.length)}`;
+	const lead = '✓ Merged tasks.json; renumbered ';
+	return `${chalk.green('✓')}${lead.slice(1)}${describeSides(rows, width - lead.length)}`;
 }
 
 /**

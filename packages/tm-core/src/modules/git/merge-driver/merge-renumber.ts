@@ -1,7 +1,8 @@
 /**
  * @fileoverview The renumbering step of the tasks.json merge: incoming items
- * whose IDs this branch also used get the next free ID, and every incoming
- * reference follows (see merge-tasks-json.ts for the rules).
+ * whose IDs this branch also used, and this branch's new tasks under an ID
+ * the incoming branch used and removed, get the next free ID, and every
+ * reference on that side follows (see merge-tasks-json.ts for the rules).
  */
 
 import {
@@ -29,13 +30,15 @@ import {
 	withIdType
 } from './merge-json-utils.js';
 
-/** An incoming task or subtask that was given a new ID */
+/** A task or subtask that was given a new ID */
 export interface MergeRenumbered {
 	tag: string;
-	/** The ID on the incoming branch, such as `11` or `5.3` */
+	/** The ID on its branch, such as `11` or `5.3` */
 	from: string;
 	/** The ID in the merged file */
 	to: string;
+	/** Set when the task was this branch's; absent for an incoming one */
+	side?: 'ours';
 }
 
 interface RenumberContext {
@@ -46,35 +49,48 @@ interface RenumberContext {
 
 /**
  * Give incoming items whose IDs ours also used for a different new item the
- * next free ID, and point every incoming reference at the new IDs.
+ * next free ID, and this branch's new tasks under an ID the incoming branch
+ * used and removed (#1254); every reference on the moved side follows.
  */
-export function renumberIncoming(
+export function renumberNewTasks(
 	base: Json,
 	ours: Json,
 	theirs: Json,
 	ctx: RenumberContext
-): Json {
+): { ours: Json; theirs: Json } {
 	const baseTasks = own(base, 'tasks');
 	const ourTasks = own(ours, 'tasks');
 	const theirTasks = own(theirs, 'tasks');
-	if (!isItemList(ourTasks) || !isItemList(theirTasks)) return theirs;
+	if (!isItemList(ourTasks) || !isItemList(theirTasks)) return { ours, theirs };
 	const baseList = isItemList(baseTasks) ? baseTasks : [];
 
 	const baseById = byKey(baseList);
 	const oursById = byKey(ourTasks);
+	const theirsById = byKey(theirTasks);
 	const moves = new Map<string, string>();
+	const ourMoves = new Map<string, string>();
 
 	// New tasks on both sides under one ID, or incoming under an archived ID
 	// or one this branch used and removed since the base (#1040)
 	const baseHighest = highestTaskId(base);
 	const ourHighest = highestTaskId(ours);
+	const theirHighest = highestTaskId(theirs);
 	let nextTask =
 		Math.max(
 			maxId([baseList, ourTasks, theirTasks]),
 			ctx.archived.highestId,
 			ourHighest,
-			highestTaskId(theirs)
+			theirHighest
 		) + 1;
+	// The mirror: ours' new task under an ID the incoming branch used and
+	// removed. Both sides adding one ID is the incoming side's move, below.
+	for (const task of ourTasks) {
+		const key = keyOf(task);
+		if (baseById.has(key) || theirsById.has(key)) continue;
+		if (Number(key) > baseHighest && Number(key) <= theirHighest) {
+			ourMoves.set(key, String(nextTask++));
+		}
+	}
 	for (const task of theirTasks) {
 		const key = keyOf(task);
 		if (baseById.has(key)) continue;
@@ -113,10 +129,24 @@ export function renumberIncoming(
 		}
 	}
 
-	if (moves.size === 0) return theirs;
+	for (const [from, to] of ourMoves) {
+		ctx.renumbered.push({ tag: ctx.tag, from, to, side: 'ours' });
+	}
 	for (const [from, to] of moves) {
 		ctx.renumbered.push({ tag: ctx.tag, from, to });
 	}
+	return {
+		ours: applyMoves(ours, ourTasks, ourMoves),
+		theirs: applyMoves(theirs, theirTasks, moves)
+	};
+}
+
+/**
+ * One side's tag with its moved tasks and subtasks under their new IDs and
+ * every reference on that side pointing at them.
+ */
+function applyMoves(tag: Json, list: Item[], moves: Map<string, string>): Json {
+	if (moves.size === 0) return tag;
 
 	// A full ID ("11", "11.2", "5.3") as it reads after the moves
 	const remap = (fullId: string): string => {
@@ -127,7 +157,7 @@ export function renumberIncoming(
 		return parent === undefined ? fullId : [parent, ...rest].join('.');
 	};
 
-	const tasks = theirTasks.map((task) => {
+	const tasks = list.map((task) => {
 		const oldKey = keyOf(task);
 		const newKey = remap(oldKey);
 		const moved: Item = { ...task };
@@ -159,7 +189,7 @@ export function renumberIncoming(
 		return moved;
 	});
 
-	const result: Json = { ...theirs };
+	const result: Json = { ...tag };
 	put(result, 'tasks', tasks);
 	return result;
 }
