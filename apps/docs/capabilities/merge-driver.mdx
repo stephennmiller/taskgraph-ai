@@ -14,7 +14,7 @@ TaskGraph ships a Git merge driver for `tasks.json`. Git runs it during `git mer
 
 - **New tasks on both branches are all kept.** When both branches used the same ID, the incoming branch's task gets the next free ID. The same goes for new subtasks of an existing task.
 - **References follow the renumbered task.** On the incoming side, task and subtask `dependencies`, `metadata.dependencySources` keys, `related` / `discovered-from` links (`metadata.taskLinks`) and a subtask's `parentId` are rewritten to the new ID.
-- **Only IDs that collide move.** An incoming task whose ID is still free keeps it. An ID this branch used for a task it has since removed isn't free: the incoming task moves, so the other branch's edits to the removed task show up as a conflict on it instead of landing on a new task under its old ID.
+- **Only IDs that collide move.** An incoming task whose ID is still free keeps it. An ID this branch used for a task it has since removed isn't free: the incoming task moves, so the other branch's edits to the removed task show up as a conflict on it instead of landing on a new task under its old ID. The same goes the other way: a new task on this branch under an ID the incoming branch used and removed moves to a free one, with this branch's references to it, and the line says `renumbered ours 2 → 3`.
 - **Changes to different fields merge cleanly.** One branch sets task 3 to `done` while the other edits its description: both changes land.
 - **A restored task keeps its ID.** A task the incoming branch brought back with `taskgraph archive restore` and then changed is still that task: the driver matches it to the archived one by creation time and title. A different task under an archived ID moves to a free one.
 - **A parent follows its merged subtasks.** When the merge combines one branch's subtasks with the other's, or with the other's status for the task, the task takes the status the merged list gives it, as after any command: one branch finished the last subtask while the other added one, and the task is back in progress; each finished a different one, and it is done (unless its acceptance criteria or the Definition of Done are still unchecked).
@@ -42,7 +42,7 @@ The driver also merges `.taskgraph/tasks/archive.json`, so two branches that bot
 
 - **Archived tasks from both branches are all kept**, tag by tag. `highestId` takes the higher value, so no archived ID is handed out again.
 - **IDs never move.** Tasks may depend on an archived ID, so the same ID on both branches is one task, merged field by field (`archivedAt` takes the earlier time). Two different tasks archived under one ID are reported as a clash on their fields.
-- **An ID the incoming branch archived and this branch reused** is a clash. Say the incoming branch added task 9 and archived it while this branch added its own task 9. Both are kept, and the driver marks `archive.json` as conflicted:
+- **An ID the incoming branch archived and this branch reused** moves this branch's task: say the incoming branch added task 9 and archived it while this branch added its own task 9. The `tasks.json` merge moves this branch's task 9 to a free ID, as for a removed one, and says `renumbered ours 9 → 10`. Only when the two tasks can't be told apart by creation time (tasks from older versions have none) and their titles differ is it a clash, and the driver marks `archive.json` as conflicted:
 
 ```
 ✗ 1 change to archive.json clashes; kept this branch's value
@@ -52,7 +52,7 @@ Run taskgraph move --from=9 --to=<free ID>, then git add both files
 
 Moving this branch's task frees the ID for the archived one. `move` also moves dependencies on task 9 to the new ID, so check any that meant the archived task.
 
-The driver tells the tasks apart by title, and it can only check when Git runs it, which is when both branches changed the file. If only the incoming branch touched `archive.json`, Git takes its version without a merge and the reused ID isn't reported; `taskgraph archive restore 9` then says the ID is already in `tasks.json`.
+The driver can only check when Git runs it, which is when both branches changed the file. If only the incoming branch touched `archive.json`, Git takes its version without a merge and the reused ID isn't reported; `taskgraph archive restore 9` then says the ID is already in `tasks.json`.
 
 `archive.json` has a driver name of its own, `taskgraph-archive`, so a teammate whose clone was set up by an older TaskGraph (which only knows `taskgraph`) gets Git's normal text merge for it, as before, until they upgrade and run `taskgraph init --merge-driver`.
 

@@ -58,4 +58,42 @@ describe('mergeTasksJson with a removed task', () => {
 		expect(result.renumbered).toEqual([{ tag: 'master', from: '2', to: '3' }]);
 		expect(byId(result.merged, 3)?.title).toBe('Theirs');
 	});
+
+	// #1254: the mirror of the case above, merged from the other side
+	it('moves a new task of this branch off an ID the incoming branch used and removed', () => {
+		const base = file([task(1)]);
+		const ours = file([
+			task(1, { dependencies: ['2'] }),
+			task(2, {
+				title: 'New work',
+				subtasks: [{ id: 1, parentId: 2, title: 'Sub', dependencies: [] }]
+			})
+		]);
+		// Added task 2, then removed it
+		const theirs = file([task(1)], 2);
+
+		const result = mergeTasksJson(base, ours, theirs);
+
+		expect(result.renumbered).toEqual([
+			{ tag: 'master', from: '2', to: '3', side: 'ours' }
+		]);
+		expect(byId(result.merged, 2)).toBeUndefined();
+		expect(byId(result.merged, 3)).toMatchObject({
+			title: 'New work',
+			subtasks: [{ parentId: 3 }]
+		});
+		expect(byId(result.merged, 1).dependencies).toEqual(['3']);
+	});
+
+	it('leaves a new task alone when both branches added one under its ID', () => {
+		const base = file([task(1)]);
+		const ours = file([task(1), task(2, { title: 'Ours' })]);
+		const theirs = file([task(1), task(2, { title: 'Theirs' })]);
+
+		const result = mergeTasksJson(base, ours, theirs);
+
+		expect(result.renumbered).toEqual([{ tag: 'master', from: '2', to: '3' }]);
+		expect(byId(result.merged, 2)?.title).toBe('Ours');
+		expect(byId(result.merged, 3)?.title).toBe('Theirs');
+	});
 });
