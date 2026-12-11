@@ -18,7 +18,9 @@
  *   one the current branch used and removed since the base (its tag's
  *   `metadata.highestId`), gets the next ID above every ID either used. A
  *   task the incoming branch restored from the archive (same `createdAt`
- *   and title) keeps its ID.
+ *   and title) keeps its ID. The mirror case, a new task of the current
+ *   branch under an ID the incoming branch used and removed, moves the
+ *   current branch's task the same way, reported with `side: 'ours'` (#1254).
  * - A parent whose subtasks both branches changed takes the status the
  *   merged subtasks give it, and a dependency one branch added on a task the
  *   other removed is dropped and reported in `droppedDependencies`
@@ -63,7 +65,7 @@ import {
 	put,
 	same
 } from './merge-json-utils.js';
-import { type MergeRenumbered, renumberIncoming } from './merge-renumber.js';
+import { type MergeRenumbered, renumberNewTasks } from './merge-renumber.js';
 import {
 	type MergeDroppedDependency,
 	settleMergedTag
@@ -249,16 +251,16 @@ function mergeTag(
 		return mergeField(baseTag, ours, theirs, '', undefined, ctx);
 	}
 
-	const incoming = ctx.renumber
-		? renumberIncoming(baseTag, ours, theirs, ctx)
-		: theirs;
-	const merged = mergeObject(baseTag, ours, incoming, '', undefined, ctx);
+	const { ours: current, theirs: incoming } = ctx.renumber
+		? renumberNewTasks(baseTag, ours, theirs, ctx)
+		: { ours, theirs };
+	const merged = mergeObject(baseTag, current, incoming, '', undefined, ctx);
 	// archive.json holds finished tasks: nothing to settle
 	if (ctx.renumber) {
 		ctx.droppedDependencies.push(
 			...settleMergedTag(
 				merged,
-				ours,
+				current,
 				incoming,
 				ctx.tag,
 				new Set(ctx.archived.tasks.keys()),

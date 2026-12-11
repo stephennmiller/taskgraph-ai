@@ -50,6 +50,23 @@ describe('formatMergeRenumbered', () => {
 		expect(output).toMatch(/, \+\d+ more$/);
 	});
 
+	it("names this branch's moved tasks apart from incoming ones", () => {
+		const output = plain(
+			formatMergeRenumbered(
+				[
+					{ tag: 'master', from: '2', to: '4', side: 'ours' },
+					{ tag: 'master', from: '3', to: '5' }
+				],
+				true,
+				80
+			)
+		);
+
+		expect(output).toBe(
+			'✓ Merged tasks.json; renumbered incoming 3 → 5; ours 2 → 4'
+		);
+	});
+
 	it('is a plain note when the merge also conflicted', () => {
 		const output = plain(
 			formatMergeRenumbered([{ tag: 'master', from: '6', to: '7' }], false, 80)

@@ -12,7 +12,8 @@ import { mergeTasksJson, type TasksMergeResult } from './merge-tasks-json.js';
  * @param options.tasks - This branch's tasks.json. A task the incoming branch
  *   archived under an ID this branch gave a different task (another title) is
  *   reported as an `archived-theirs` conflict: moving this branch's task
- *   means rewriting tasks.json, which this merge can't do.
+ *   means rewriting tasks.json, which this merge can't do. A task with
+ *   another `createdAt` isn't: the tasks.json merge moves it (#1254).
  */
 export function mergeArchiveJson(
 	base: unknown,
@@ -29,6 +30,15 @@ export function mergeArchiveJson(
 		for (const [id, archived] of archivedTasksById(theirs, tag).tasks) {
 			const here = live.get(id);
 			if (before.has(id) || !here || here.title === archived.title) continue;
+			// Created apart from the archived task, it's new on this branch, and
+			// the tasks.json merge already moves it off the ID (#1254)
+			if (
+				typeof here.createdAt === 'string' &&
+				typeof archived.createdAt === 'string' &&
+				here.createdAt !== archived.createdAt
+			) {
+				continue;
+			}
 			result.conflicts.push({
 				tag,
 				id,
