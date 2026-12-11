@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { mergeArchiveJson } from './merge-archive-json.js';
+import { mergeTasksJson } from './merge-tasks-json.js';
 
 type Json = Record<string, any>;
 
@@ -114,6 +115,35 @@ describe('mergeArchiveJson', () => {
 		expect((result.merged as Json).master.tasks.map((t: Json) => t.id)).toEqual(
 			[1, 2, 9]
 		);
+	});
+
+	// #1254: tasks.json moves this branch's task, so the ID is no clash
+	it('leaves a task created apart from the archived one to the tasks.json merge', () => {
+		const base = archive([], 0);
+		const theirs = archive(
+			[archived(2, feb, { title: 'Theirs', createdAt: jan })],
+			2
+		);
+		const oursLive = task(2, { title: 'Ours', createdAt: feb });
+		const tasksBase = {
+			master: { tasks: [task(1)], metadata: { highestId: 1 } }
+		};
+		const tasksOurs = {
+			master: { tasks: [task(1), oursLive], metadata: { highestId: 2 } }
+		};
+		// Archiving keeps the high-water mark in tasks.json
+		const tasksTheirs = {
+			master: { tasks: [task(1)], metadata: { highestId: 2 } }
+		};
+
+		const result = mergeArchiveJson(base, base, theirs, { tasks: tasksOurs });
+		const tasks = mergeTasksJson(tasksBase, tasksOurs, tasksTheirs);
+
+		expect(result.conflicts).toEqual([]);
+		expect(tasks.conflicts).toEqual([]);
+		expect(tasks.renumbered).toEqual([
+			{ tag: 'master', from: '2', to: '3', side: 'ours' }
+		]);
 	});
 
 	it('accepts the incoming branch archiving a task this branch still has', () => {
