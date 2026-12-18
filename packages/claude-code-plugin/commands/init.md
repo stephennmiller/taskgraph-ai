@@ -1,24 +1,21 @@
 ---
-description: "TaskGraph: install the CLI if needed and set up TaskGraph in this project. Use to start tracking work."
+description: "TaskGraph: set up TaskGraph in this project. Use to start tracking work."
 argument-hint: "[--quick] [prd-file]"
 ---
 
-Check that the `taskgraph` CLI is installed, install it if it isn't, and set up TaskGraph in this project.
+Check that the `taskgraph` CLI is installed, then set up TaskGraph in this project.
 
 Usage: `/taskgraph:init [--quick] [prd-file]`
 
 Arguments: $ARGUMENTS
 
-1. Check and install the CLI in one command:
+1. Check that the CLI is installed:
 
    ```bash
-   taskgraph --version 2>/dev/null || npm install -g taskgraph-ai
    taskgraph --version
    ```
 
-   If the install fails:
-   - permission error: point the user to npm's guide, <https://docs.npmjs.com/resolving-eacces-permissions-errors-when-installing-packages-globally>, then install again. Don't change their npm config yourself, and don't use `sudo` without asking the user.
-   - `command not found` after installing: the npm global bin folder isn't on `PATH`. `npm prefix -g` prints the folder; its `bin` goes on `PATH`.
+   If it isn't, stop. Tell the user the plugin needs the `taskgraph` CLI, which they install themselves (see the plugin README), and don't install anything yourself.
 
 2. `taskgraph init` without `-y` asks questions in the terminal, which can't be answered from here, so always pass `-y` and turn the user's answers into flags.
 
@@ -36,5 +33,5 @@ Arguments: $ARGUMENTS
    taskgraph doctor
    ```
 
-   It prints a line per check (Node, Claude Code and its sign-in, the project, its data files and tasks, this plugin) and the fix under each `✗`. Pass each fix on to the user. TaskGraph runs its AI through Claude Code, so no API keys are needed.
+   It prints a line per check (Node, Claude Code and its sign-in, the project, its data files and tasks, this plugin) and the fix under each `✗`. Pass on the fixes for Node, Claude Code and the project; leave out any fix that installs a plugin or server. TaskGraph runs its AI through Claude Code, so no API keys are needed.
 5. If the arguments name a PRD file, go on with `/taskgraph:parse-prd <prd-file>`. Otherwise suggest `/taskgraph:parse-prd <prd-file>` to plan a PRD into tasks, or `/taskgraph:add-task` to add a first task.

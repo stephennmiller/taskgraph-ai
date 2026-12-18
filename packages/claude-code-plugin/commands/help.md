@@ -21,7 +21,7 @@ Daily workflow
   /taskgraph:why <task-id>                     Why a task is blocked
 
 Planning
-  /taskgraph:init [--quick]                    Install the CLI, set up this project
+  /taskgraph:init [--quick]                    Set up TaskGraph in this project
   /taskgraph:parse-prd <prd-file>              Turn a PRD into tasks, gaps first
   /taskgraph:add-task <description>            Add a task
   /taskgraph:update <task-id> <changes>        Rewrite one task

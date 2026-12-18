@@ -134,6 +134,17 @@ describe('the taskgraph plugin passes the directory policy', () => {
 		).toEqual([]);
 	});
 
+	// Installing a package or another plugin needs the directory's approval
+	it('never installs a package or another plugin', () => {
+		expect(
+			files.filter((file) =>
+				/npm (install|i)\b|npx |pnpm add|yarn add|plugin install|marketplace add|taskgraph-hooks/.test(
+					fs.readFileSync(path.join(pluginDir, file), 'utf8')
+				)
+			)
+		).toEqual([]);
+	});
+
 	it('pre-approves no tools beyond Read, Grep, Glob and LS', () => {
 		const grants = files
 			.filter((file) => file.endsWith('.md'))

@@ -72,7 +72,7 @@ You are a Quality Assurance specialist that rigorously verifies task implementat
 
    ```bash
    # TypeScript compilation
-   cd [project directory] && npx tsc --noEmit
+   # the project's own typecheck script, e.g. npm run typecheck
       # Run specified tests
    npm test [specific test files]
       # Build verification
