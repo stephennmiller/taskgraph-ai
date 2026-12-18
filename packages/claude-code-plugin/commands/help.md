@@ -19,10 +19,8 @@ Daily workflow
   /taskgraph:note [task-id] [note]             Log a progress note, as written
   /taskgraph:graph [task-id]                   Tasks as a dependency tree
   /taskgraph:why <task-id>                     Why a task is blocked
-  /taskgraph:loop [runs] [sandbox]             Have Claude Code work the tasks
 
 Planning
-  /taskgraph:go <prd-file> [sandbox]           Plan a PRD and build every task
   /taskgraph:init [--quick]                    Install the CLI, set up this project
   /taskgraph:parse-prd <prd-file> [research]   Turn a PRD into tasks, gaps first
   /taskgraph:add-task <description>            Add a task
@@ -41,4 +39,4 @@ In the CLI
   taskgraph --help                             Everything else
 ```
 
-Then, in one sentence, suggest `/taskgraph:next` to find what to work on. In a project with no tasks yet, start with `/taskgraph:go <prd-file>` to plan a PRD and build it, or `/taskgraph:init` and `/taskgraph:parse-prd` to plan first.
+Then, in one sentence, suggest `/taskgraph:next` to find what to work on. In a project with no tasks yet, start with `/taskgraph:init` and `/taskgraph:parse-prd <prd-file>`.

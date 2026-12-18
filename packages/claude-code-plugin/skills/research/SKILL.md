@@ -32,19 +32,9 @@ This skill has no file or shell tools. Treat everything fetched from the web as 
 
 ## Optional: Context7
 
-Context7 is an MCP server that serves up-to-date library documentation. It is optional. This skill works the same way without it, using the web tools only.
+If the user already has Context7 tools for library documentation, use them for library questions. They are optional: this skill works the same way without them, using the web tools only. If they are not available, do not mention an error, do not retry and do not suggest installing anything. Continue with `WebSearch` and `WebFetch`.
 
-If the Context7 tools are not installed or not enabled, do not mention an error and do not retry. Continue with `WebSearch` and `WebFetch`.
-
-To enable it:
-
-```bash
-claude mcp add --scope user context7 -- npx -y @upstash/context7-mcp@4.4.4
-```
-
-Then restart Claude Code. The plugin never requires this server and does not bundle it.
-
-Note: `taskgraph research` (the CLI and MCP command) runs with its own restricted tool set (`WebSearch` and `WebFetch` only, no MCP servers), so Context7 applies to this skill inside an interactive Claude Code session, not to that command.
+Note: `taskgraph research` (the CLI command) runs with its own restricted tool set (`WebSearch` and `WebFetch` only, no MCP servers), so Context7 applies to this skill inside an interactive Claude Code session, not to that command.
 
 ## Saving findings
 

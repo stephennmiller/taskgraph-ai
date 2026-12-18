@@ -111,6 +111,29 @@ describe('the taskgraph plugin passes the directory policy', () => {
 		).toEqual([]);
 	});
 
+	// Review refuses a documented command that starts Claude Code without
+	// prompts: loop and go do, even in Docker
+	it('documents no command that runs Claude Code unattended', () => {
+		expect(
+			files.filter((file) =>
+				/taskgraph (loop|go)\b|taskgraph:(loop|go)\b/.test(
+					fs.readFileSync(path.join(pluginDir, file), 'utf8')
+				)
+			)
+		).toEqual([]);
+	});
+
+	// Only a Verified org may ship a local MCP server, so no text may add one
+	it('never tells anyone to add an MCP server', () => {
+		expect(
+			files.filter((file) =>
+				/mcp add|mcpServers|\.mcp\.json|init --mcp|mcp__/.test(
+					fs.readFileSync(path.join(pluginDir, file), 'utf8')
+				)
+			)
+		).toEqual([]);
+	});
+
 	it('pre-approves no tools beyond Read, Grep, Glob and LS', () => {
 		const grants = files
 			.filter((file) => file.endsWith('.md'))

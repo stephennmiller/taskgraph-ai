@@ -40,9 +40,7 @@ const EXPECTED_COMMANDS = [
 	'set-status',
 	'to-done',
 	'update',
-	'note',
-	'loop',
-	'go'
+	'note'
 ];
 
 describe('plugin command files', () => {
@@ -100,30 +98,6 @@ describe('merged plugin commands', () => {
 		expect(body('update')).toContain('/taskgraph:set-status');
 	});
 
-	it.each(['loop', 'go'])(
-		'%s runs from Claude Code only in the sandbox, never with --trust',
-		(name) => {
-			expect(body(name)).toContain(
-				"Without `sandbox`, don't run it from here."
-			);
-			expect(body(name)).not.toContain('--trust');
-		}
-	);
-
-	it('go single-quotes the PRD path and stops when the file is missing', () => {
-		const calls = [...body('go').matchAll(/^\s*taskgraph go (\S+)/gm)];
-
-		expect(calls.map((call) => call[1])).toEqual(["'<prd-file>'"]);
-		expect(body('go')).toContain("writing any `'` in it as `'\\''`");
-		expect(body('go')).toContain("If it doesn't, say so and stop");
-	});
-
-	it('loop keeps parallel apart from the flags the CLI refuses with it', () => {
-		expect(body('loop')).toContain(
-			'`loop` refuses it with a number, a task ID, a preset or `sandbox`'
-		);
-	});
-
 	it('note passes the text in single quotes after --', () => {
 		expect(body('note')).toContain("taskgraph note <id> -- '<note>'");
 	});
@@ -131,8 +105,7 @@ describe('merged plugin commands', () => {
 	it.each([
 		['list', '[status] [--subtasks]'],
 		['init', '[--quick] [prd-file]'],
-		['update', '<task-id> <changes>'],
-		['go', '<prd-file> [sandbox]']
+		['update', '<task-id> <changes>']
 	])('%s declares its argument hint', (name, hint) => {
 		expect(body(name)).toContain(`argument-hint: "${hint}"`);
 		expect(body(name)).toContain('$ARGUMENTS');
@@ -380,7 +353,6 @@ describe('command bodies run the CLI instead of asking for untracked data', () =
 		graph: 'graph',
 		init: 'init',
 		list: 'list',
-		loop: 'loop',
 		next: 'next',
 		note: 'note',
 		'parse-prd': 'parse-prd',
@@ -388,8 +360,7 @@ describe('command bodies run the CLI instead of asking for untracked data', () =
 		show: 'show',
 		'to-done': 'set-status',
 		update: 'update',
-		why: 'why',
-		go: 'go'
+		why: 'why'
 	};
 	// The list of the slash commands, not tied to one CLI command
 	const REFERENCES = ['help'];
