@@ -1,7 +1,7 @@
 {
 	"schemaVersion": 1,
-	"date": "2026-12-06T22:35:17.971Z",
-	"commit": "e893057",
+	"date": "2026-12-18T20:56:56.442Z",
+	"commit": "157f67f",
 	"samples": [
 		{
 			"id": "cli-notes",
@@ -9,8 +9,8 @@
 			"words": 102,
 			"sections": 5,
 			"taskCount": 4,
-			"subtaskCount": 9,
-			"checkScore": 0.8811491673103709,
+			"subtaskCount": 5,
+			"checkScore": 0.8916241452319316,
 			"checks": {
 				"headingCoverage": {
 					"score": 0.75,
@@ -20,113 +20,86 @@
 				},
 				"dependencies": {
 					"score": 1,
-					"edges": 16,
+					"edges": 8,
 					"cycles": [],
 					"invalid": []
 				},
 				"acceptanceCriteria": {
 					"score": 1,
-					"items": 13,
+					"items": 9,
 					"missing": []
 				},
 				"subtaskComplexity": {
-					"score": 0.7745966692414834,
-					"correlation": 0.7745966692414834,
+					"score": 0.816496580927726,
+					"correlation": 0.816496580927726,
 					"pairs": [
 						{
 							"taskId": "1",
-							"complexity": 5,
-							"subtasks": 3
+							"complexity": 6,
+							"subtasks": 5
 						},
 						{
 							"taskId": "2",
-							"complexity": 3,
-							"subtasks": 2
+							"complexity": 2,
+							"subtasks": 0
 						},
 						{
 							"taskId": "3",
 							"complexity": 2,
-							"subtasks": 2
+							"subtasks": 0
 						},
 						{
 							"taskId": "4",
-							"complexity": 4,
-							"subtasks": 2
+							"complexity": 3,
+							"subtasks": 0
 						}
 					]
 				}
 			},
 			"judge": {
-				"score": 0.9166666666666667,
+				"score": 0.8333333333333333,
 				"grades": {
 					"coverage": 5,
-					"fidelity": 5,
+					"fidelity": 4,
 					"sizing": 4,
-					"ordering": 4,
+					"ordering": 5,
 					"actionability": 5,
-					"subtasks": 5
+					"subtasks": 3
 				},
-				"summary": "The plan comprehensively covers every PRD command and the atomic-storage requirement while faithfully avoiding any out-of-scope features, with highly concrete, test-backed acceptance criteria throughout. Its main weaknesses are an unevenly large first task and a few dependency justifications based on shared-file edits rather than strict functional necessity."
+				"summary": "The plan comprehensively covers all PRD commands and the atomic-storage requirement with concrete, well-ordered implementation and test details, front-loading the shared scaffolding and storage layer before the three command tasks that depend on it. Its main weaknesses are an unrequested formal packaging/stack commitment beyond what the PRD specifies, and an inconsistent level of subtask decomposition — thorough for task 1 but entirely absent for tasks 2-4."
 			},
 			"calls": [
 				{
 					"command": "parse-prd",
-					"seconds": 85.026317583,
-					"inputTokens": 28822,
-					"outputTokens": 8127,
-					"cachedInputTokens": 19775,
+					"seconds": 72.36101981300001,
+					"inputTokens": 13175,
+					"outputTokens": 5872,
+					"cachedInputTokens": 6975,
 					"model": "sonnet"
 				},
 				{
 					"command": "analyze-complexity",
-					"seconds": 23.449257094,
-					"inputTokens": 14908,
-					"outputTokens": 2278,
-					"cachedInputTokens": 7967,
+					"seconds": 28.56866146999999,
+					"inputTokens": 15887,
+					"outputTokens": 2618,
+					"cachedInputTokens": 6735,
 					"model": "sonnet"
 				},
 				{
 					"command": "expand",
 					"taskId": "1",
-					"seconds": 21.740894321999992,
-					"inputTokens": 25228,
-					"outputTokens": 2115,
-					"cachedInputTokens": 20405,
-					"model": "sonnet"
-				},
-				{
-					"command": "expand",
-					"taskId": "2",
-					"seconds": 13.919255074999993,
-					"inputTokens": 12039,
-					"outputTokens": 1379,
-					"cachedInputTokens": 8063,
-					"model": "sonnet"
-				},
-				{
-					"command": "expand",
-					"taskId": "3",
-					"seconds": 14.191148623000016,
-					"inputTokens": 12035,
-					"outputTokens": 1476,
-					"cachedInputTokens": 8063,
-					"model": "sonnet"
-				},
-				{
-					"command": "expand",
-					"taskId": "4",
-					"seconds": 17.89541234400001,
-					"inputTokens": 24486,
-					"outputTokens": 1695,
-					"cachedInputTokens": 20224,
+					"seconds": 27.520762248,
+					"inputTokens": 13783,
+					"outputTokens": 2821,
+					"cachedInputTokens": 6831,
 					"model": "sonnet"
 				},
 				{
 					"command": "judge",
-					"seconds": 46.391573812999994,
-					"inputTokens": 17738,
-					"outputTokens": 4424,
-					"cachedInputTokens": 7898,
+					"seconds": 25.853072434999994,
+					"inputTokens": 15784,
+					"outputTokens": 2486,
+					"cachedInputTokens": 6666,
 					"model": "sonnet"
 				}
 			]
@@ -136,9 +109,9 @@
 			"kind": "explicit stack",
 			"words": 263,
 			"sections": 10,
-			"taskCount": 8,
-			"subtaskCount": 35,
-			"checkScore": 0.9179501022390437,
+			"taskCount": 10,
+			"subtaskCount": 40,
+			"checkScore": 0.8649832763759749,
 			"checks": {
 				"headingCoverage": {
 					"score": 1,
@@ -148,38 +121,38 @@
 				},
 				"dependencies": {
 					"score": 1,
-					"edges": 57,
+					"edges": 56,
 					"cycles": [],
 					"invalid": []
 				},
 				"acceptanceCriteria": {
 					"score": 1,
-					"items": 43,
+					"items": 50,
 					"missing": []
 				},
 				"subtaskComplexity": {
-					"score": 0.6718004089561751,
-					"correlation": 0.6718004089561751,
+					"score": 0.45993310550389993,
+					"correlation": 0.45993310550389993,
 					"pairs": [
 						{
 							"taskId": "1",
-							"complexity": 5,
-							"subtasks": 5
+							"complexity": 3,
+							"subtasks": 4
 						},
 						{
 							"taskId": "2",
-							"complexity": 7,
-							"subtasks": 5
+							"complexity": 4,
+							"subtasks": 4
 						},
 						{
 							"taskId": "3",
-							"complexity": 5,
+							"complexity": 6,
 							"subtasks": 4
 						},
 						{
 							"taskId": "4",
-							"complexity": 6,
-							"subtasks": 5
+							"complexity": 5,
+							"subtasks": 4
 						},
 						{
 							"taskId": "5",
@@ -189,15 +162,25 @@
 						{
 							"taskId": "6",
 							"complexity": 6,
-							"subtasks": 5
+							"subtasks": 4
 						},
 						{
 							"taskId": "7",
+							"complexity": 6,
+							"subtasks": 5
+						},
+						{
+							"taskId": "8",
 							"complexity": 4,
 							"subtasks": 3
 						},
 						{
-							"taskId": "8",
+							"taskId": "9",
+							"complexity": 6,
+							"subtasks": 4
+						},
+						{
+							"taskId": "10",
 							"complexity": 5,
 							"subtasks": 4
 						}
@@ -214,102 +197,120 @@
 					"actionability": 5,
 					"subtasks": 5
 				},
-				"summary": "This is a thorough, well-sequenced plan that covers every PRD requirement and non-functional target while staying faithful to the mandated Go/Postgres/Redis/Helm/OIDC stack, with concrete, test-backed acceptance criteria throughout. Minor deductions are for a few subtasks that bundle two related concerns together and a couple of cross-task dependencies that are only implicit rather than explicitly declared."
+				"summary": "The plan comprehensively covers the PRD's features and constraints with strong fidelity to the mandated stack, and breaks work into well-ordered, highly actionable tasks and subtasks. Minor deductions are for a couple of open-ended subtasks (e.g. load-test tuning) and some inconsistent subtask dependency notation that could confuse execution order."
 			},
 			"calls": [
 				{
 					"command": "parse-prd",
-					"seconds": 71.48921916500001,
-					"inputTokens": 12053,
-					"outputTokens": 7576,
+					"seconds": 103.476661247,
+					"inputTokens": 13659,
+					"outputTokens": 10441,
 					"cachedInputTokens": 8207,
 					"model": "sonnet"
 				},
 				{
 					"command": "analyze-complexity",
-					"seconds": 36.712049216,
-					"inputTokens": 20708,
-					"outputTokens": 3693,
-					"cachedInputTokens": 7967,
+					"seconds": 50.724166131000004,
+					"inputTokens": 73070,
+					"outputTokens": 5010,
+					"cachedInputTokens": 55663,
 					"model": "sonnet"
 				},
 				{
 					"command": "expand",
 					"taskId": "1",
-					"seconds": 32.11111954300001,
-					"inputTokens": 12716,
-					"outputTokens": 3367,
+					"seconds": 23.823252592000003,
+					"inputTokens": 14055,
+					"outputTokens": 2406,
 					"cachedInputTokens": 8063,
 					"model": "sonnet"
 				},
 				{
 					"command": "expand",
 					"taskId": "2",
-					"seconds": 45.71331025100002,
-					"inputTokens": 12655,
-					"outputTokens": 4954,
+					"seconds": 24.68535622300001,
+					"inputTokens": 14094,
+					"outputTokens": 2549,
 					"cachedInputTokens": 8063,
 					"model": "sonnet"
 				},
 				{
 					"command": "expand",
 					"taskId": "3",
-					"seconds": 25.533493630999992,
-					"inputTokens": 12663,
-					"outputTokens": 2671,
+					"seconds": 28.44278635499999,
+					"inputTokens": 14449,
+					"outputTokens": 2687,
 					"cachedInputTokens": 8063,
 					"model": "sonnet"
 				},
 				{
 					"command": "expand",
 					"taskId": "4",
-					"seconds": 32.19740490900001,
-					"inputTokens": 26169,
-					"outputTokens": 2876,
-					"cachedInputTokens": 20782,
+					"seconds": 31.006602148000006,
+					"inputTokens": 14096,
+					"outputTokens": 2962,
+					"cachedInputTokens": 8063,
 					"model": "sonnet"
 				},
 				{
 					"command": "expand",
 					"taskId": "5",
-					"seconds": 34.788361856,
-					"inputTokens": 38713,
-					"outputTokens": 2971,
-					"cachedInputTokens": 33401,
+					"seconds": 30.892953620999993,
+					"inputTokens": 14117,
+					"outputTokens": 2951,
+					"cachedInputTokens": 8063,
 					"model": "sonnet"
 				},
 				{
 					"command": "expand",
 					"taskId": "6",
-					"seconds": 37.571171719000034,
-					"inputTokens": 12650,
-					"outputTokens": 3972,
+					"seconds": 31.127691127000027,
+					"inputTokens": 14059,
+					"outputTokens": 2839,
 					"cachedInputTokens": 8063,
 					"model": "sonnet"
 				},
 				{
 					"command": "expand",
 					"taskId": "7",
-					"seconds": 30.026324277999986,
-					"inputTokens": 12514,
-					"outputTokens": 2872,
+					"seconds": 32.316900578,
+					"inputTokens": 14170,
+					"outputTokens": 3305,
 					"cachedInputTokens": 8063,
 					"model": "sonnet"
 				},
 				{
 					"command": "expand",
 					"taskId": "8",
-					"seconds": 30.47365253099997,
-					"inputTokens": 12685,
-					"outputTokens": 3013,
+					"seconds": 21.33727381500002,
+					"inputTokens": 14041,
+					"outputTokens": 2012,
+					"cachedInputTokens": 8063,
+					"model": "sonnet"
+				},
+				{
+					"command": "expand",
+					"taskId": "9",
+					"seconds": 25.392175495000032,
+					"inputTokens": 14133,
+					"outputTokens": 2426,
+					"cachedInputTokens": 8063,
+					"model": "sonnet"
+				},
+				{
+					"command": "expand",
+					"taskId": "10",
+					"seconds": 29.244859895,
+					"inputTokens": 14229,
+					"outputTokens": 2989,
 					"cachedInputTokens": 8063,
 					"model": "sonnet"
 				},
 				{
 					"command": "judge",
-					"seconds": 80.97791542500002,
-					"inputTokens": 35622,
-					"outputTokens": 8011,
+					"seconds": 69.59567549400002,
+					"inputTokens": 39822,
+					"outputTokens": 6762,
 					"cachedInputTokens": 7898,
 					"model": "sonnet"
 				}
@@ -321,8 +322,8 @@
 			"words": 228,
 			"sections": 9,
 			"taskCount": 5,
-			"subtaskCount": 16,
-			"checkScore": 0.9721308291596596,
+			"subtaskCount": 15,
+			"checkScore": 0.9933321316961439,
 			"checks": {
 				"headingCoverage": {
 					"score": 1,
@@ -332,43 +333,43 @@
 				},
 				"dependencies": {
 					"score": 1,
-					"edges": 30,
+					"edges": 22,
 					"cycles": [],
 					"invalid": []
 				},
 				"acceptanceCriteria": {
 					"score": 1,
-					"items": 21,
+					"items": 20,
 					"missing": []
 				},
 				"subtaskComplexity": {
-					"score": 0.8885233166386385,
-					"correlation": 0.8885233166386385,
+					"score": 0.9733285267845753,
+					"correlation": 0.9733285267845753,
 					"pairs": [
 						{
 							"taskId": "1",
-							"complexity": 6,
-							"subtasks": 4
+							"complexity": 5,
+							"subtasks": 3
 						},
 						{
 							"taskId": "2",
-							"complexity": 4,
-							"subtasks": 2
-						},
-						{
-							"taskId": "3",
-							"complexity": 7,
-							"subtasks": 4
-						},
-						{
-							"taskId": "4",
 							"complexity": 3,
 							"subtasks": 2
 						},
 						{
+							"taskId": "3",
+							"complexity": 5,
+							"subtasks": 3
+						},
+						{
+							"taskId": "4",
+							"complexity": 8,
+							"subtasks": 5
+						},
+						{
 							"taskId": "5",
-							"complexity": 6,
-							"subtasks": 4
+							"complexity": 4,
+							"subtasks": 2
 						}
 					]
 				}
@@ -376,82 +377,82 @@
 			"judge": {
 				"score": 0.8333333333333333,
 				"grades": {
-					"coverage": 5,
-					"fidelity": 3,
+					"coverage": 4,
+					"fidelity": 4,
 					"sizing": 4,
 					"ordering": 5,
-					"actionability": 5,
-					"subtasks": 4
+					"actionability": 4,
+					"subtasks": 5
 				},
-				"summary": "The plan comprehensively covers the PRD's CSV formatting, filtering, streaming/connection limits, access control with audit logging, and UI button requirements with highly concrete, well-ordered tasks and subtasks. Its main weakness is fidelity: task 5 discovers no existing admin UI and compensates by building an entire new invoice-listing page rather than just the requested export button, which is scope beyond what the PRD asked for."
+				"summary": "The plan is a well-ordered, detail-rich breakdown that reuses the existing Express/Postgres stack (routing, requireRole, audit(), pg-query-stream) and covers nearly every PRD requirement, from CSV formatting and filters to streaming with a 60s connection cap and an export button. Its main weaknesses are a narrower-than-literal reading of \"every export\" for the audit log, some deliberate throwaway/rework between tasks (hardcoded defaults later replaced), and task 5's admitted lack of a concrete file location for the admin UI."
 			},
 			"calls": [
 				{
 					"command": "parse-prd",
-					"seconds": 118.25293544399999,
-					"inputTokens": 85992,
-					"outputTokens": 10565,
-					"cachedInputTokens": 76941,
+					"seconds": 151.27838276499998,
+					"inputTokens": 79046,
+					"outputTokens": 12888,
+					"cachedInputTokens": 69435,
 					"model": "sonnet"
 				},
 				{
 					"command": "analyze-complexity",
-					"seconds": 39.549920570999994,
-					"inputTokens": 52089,
-					"outputTokens": 3698,
-					"cachedInputTokens": 41491,
+					"seconds": 42.305311849999995,
+					"inputTokens": 57067,
+					"outputTokens": 4030,
+					"cachedInputTokens": 44621,
 					"model": "sonnet"
 				},
 				{
 					"command": "expand",
 					"taskId": "1",
-					"seconds": 58.54831864100002,
-					"inputTokens": 69931,
-					"outputTokens": 5843,
-					"cachedInputTokens": 63111,
+					"seconds": 22.6468591,
+					"inputTokens": 14309,
+					"outputTokens": 2300,
+					"cachedInputTokens": 8063,
 					"model": "sonnet"
 				},
 				{
 					"command": "expand",
 					"taskId": "2",
-					"seconds": 20.517497030999976,
-					"inputTokens": 38375,
-					"outputTokens": 1694,
-					"cachedInputTokens": 33370,
+					"seconds": 15.403154509999993,
+					"inputTokens": 14045,
+					"outputTokens": 1547,
+					"cachedInputTokens": 8063,
 					"model": "sonnet"
 				},
 				{
 					"command": "expand",
 					"taskId": "3",
-					"seconds": 49.43587904100001,
-					"inputTokens": 37372,
-					"outputTokens": 5041,
-					"cachedInputTokens": 32245,
+					"seconds": 26.214255228000024,
+					"inputTokens": 14166,
+					"outputTokens": 2531,
+					"cachedInputTokens": 8063,
 					"model": "sonnet"
 				},
 				{
 					"command": "expand",
 					"taskId": "4",
-					"seconds": 23.49521016800002,
-					"inputTokens": 43065,
-					"outputTokens": 2237,
-					"cachedInputTokens": 35287,
+					"seconds": 30.46745622000002,
+					"inputTokens": 13461,
+					"outputTokens": 2993,
+					"cachedInputTokens": 8063,
 					"model": "sonnet"
 				},
 				{
 					"command": "expand",
 					"taskId": "5",
-					"seconds": 55.08918196200003,
-					"inputTokens": 39872,
-					"outputTokens": 5108,
-					"cachedInputTokens": 34013,
+					"seconds": 14.711710022000014,
+					"inputTokens": 14065,
+					"outputTokens": 1442,
+					"cachedInputTokens": 8063,
 					"model": "sonnet"
 				},
 				{
 					"command": "judge",
-					"seconds": 94.30254270500004,
-					"inputTokens": 22889,
-					"outputTokens": 8663,
+					"seconds": 60.17969248299999,
+					"inputTokens": 23439,
+					"outputTokens": 5417,
 					"cachedInputTokens": 7898,
 					"model": "sonnet"
 				}
@@ -462,9 +463,9 @@
 			"kind": "explicit stack",
 			"words": 264,
 			"sections": 11,
-			"taskCount": 10,
-			"subtaskCount": 34,
-			"checkScore": 0.9380236519955177,
+			"taskCount": 8,
+			"subtaskCount": 33,
+			"checkScore": 0.9283268101761253,
 			"checks": {
 				"headingCoverage": {
 					"score": 0.8888888888888888,
@@ -473,24 +474,35 @@
 					"unsourced": []
 				},
 				"dependencies": {
-					"score": 1,
-					"edges": 64,
+					"score": 0.9682539682539683,
+					"edges": 63,
 					"cycles": [],
-					"invalid": []
+					"invalid": [
+						{
+							"id": "8.1",
+							"dependency": "8.7",
+							"reason": "missing"
+						},
+						{
+							"id": "8.1",
+							"dependency": "8.6",
+							"reason": "missing"
+						}
+					]
 				},
 				"acceptanceCriteria": {
 					"score": 1,
-					"items": 44,
+					"items": 41,
 					"missing": []
 				},
 				"subtaskComplexity": {
-					"score": 0.863205719093182,
-					"correlation": 0.863205719093182,
+					"score": 0.8561643835616438,
+					"correlation": 0.8561643835616438,
 					"pairs": [
 						{
 							"taskId": "1",
-							"complexity": 3,
-							"subtasks": 3
+							"complexity": 6,
+							"subtasks": 5
 						},
 						{
 							"taskId": "2",
@@ -505,37 +517,27 @@
 						{
 							"taskId": "4",
 							"complexity": 5,
-							"subtasks": 3
+							"subtasks": 4
 						},
 						{
 							"taskId": "5",
-							"complexity": 6,
-							"subtasks": 5
+							"complexity": 8,
+							"subtasks": 6
 						},
 						{
 							"taskId": "6",
-							"complexity": 7,
+							"complexity": 6,
 							"subtasks": 4
 						},
 						{
 							"taskId": "7",
-							"complexity": 6,
-							"subtasks": 4
-						},
-						{
-							"taskId": "8",
 							"complexity": 5,
 							"subtasks": 3
 						},
 						{
-							"taskId": "9",
-							"complexity": 6,
-							"subtasks": 4
-						},
-						{
-							"taskId": "10",
-							"complexity": 2,
-							"subtasks": 0
+							"taskId": "8",
+							"complexity": 3,
+							"subtasks": 3
 						}
 					]
 				}
@@ -543,118 +545,109 @@
 			"judge": {
 				"score": 0.7916666666666667,
 				"grades": {
-					"coverage": 4,
+					"coverage": 5,
 					"fidelity": 4,
 					"sizing": 4,
-					"ordering": 5,
-					"actionability": 4,
+					"ordering": 3,
+					"actionability": 5,
 					"subtasks": 4
 				},
-				"summary": "The plan is a thorough, well-sequenced decomposition of the nightly pipeline that respects the mandated stack and hits every major PRD requirement, with mostly concrete, testable acceptance criteria at both task and subtask level. Its main weaknesses are a couple of literal PRD details that get glossed over (per-source raw schemas, updated-at incrementality for Stripe), an unresolved design choice for ECB rate refresh, some redundant re-wiring of already-completed extract tasks in task 8, and a documentation task left without any subtask breakdown."
+				"summary": "The plan is thorough and faithful to the PRD's stack and requirements, covering every source, transformation, data-quality test, backfill, and operational need with strong acceptance criteria and test strategies throughout. Its main weaknesses are a dependency-notation bug in Task 8's subtasks (referencing nonexistent sibling subtasks instead of the intended top-level tasks) and a few implementation details (watermark control table, optional live ECB-rate extractor) introduced without being grounded in the PRD."
 			},
 			"calls": [
 				{
 					"command": "parse-prd",
-					"seconds": 106.725057481,
-					"inputTokens": 12115,
-					"outputTokens": 12110,
+					"seconds": 99.68758153699999,
+					"inputTokens": 13718,
+					"outputTokens": 9976,
 					"cachedInputTokens": 8207,
 					"model": "sonnet"
 				},
 				{
 					"command": "analyze-complexity",
-					"seconds": 43.48191545599999,
-					"inputTokens": 46569,
-					"outputTokens": 4570,
-					"cachedInputTokens": 30640,
+					"seconds": 39.722138095000005,
+					"inputTokens": 47049,
+					"outputTokens": 3897,
+					"cachedInputTokens": 30960,
 					"model": "sonnet"
 				},
 				{
 					"command": "expand",
 					"taskId": "1",
-					"seconds": 22.697207276,
-					"inputTokens": 12674,
-					"outputTokens": 2411,
+					"seconds": 32.36073640200001,
+					"inputTokens": 14601,
+					"outputTokens": 3251,
 					"cachedInputTokens": 8063,
 					"model": "sonnet"
 				},
 				{
 					"command": "expand",
 					"taskId": "2",
-					"seconds": 31.30769320499999,
-					"inputTokens": 25831,
-					"outputTokens": 3013,
-					"cachedInputTokens": 20693,
+					"seconds": 29.485424712000007,
+					"inputTokens": 14428,
+					"outputTokens": 2912,
+					"cachedInputTokens": 8063,
 					"model": "sonnet"
 				},
 				{
 					"command": "expand",
 					"taskId": "3",
-					"seconds": 31.911173138000013,
-					"inputTokens": 38626,
-					"outputTokens": 3067,
-					"cachedInputTokens": 33528,
+					"seconds": 33.078020724000005,
+					"inputTokens": 14341,
+					"outputTokens": 3223,
+					"cachedInputTokens": 8063,
 					"model": "sonnet"
 				},
 				{
 					"command": "expand",
 					"taskId": "4",
-					"seconds": 25.035294276000002,
-					"inputTokens": 26263,
-					"outputTokens": 2421,
-					"cachedInputTokens": 21032,
+					"seconds": 29.595686878999985,
+					"inputTokens": 14385,
+					"outputTokens": 2785,
+					"cachedInputTokens": 8063,
 					"model": "sonnet"
 				},
 				{
 					"command": "expand",
 					"taskId": "5",
-					"seconds": 56.741269889000044,
-					"inputTokens": 13308,
-					"outputTokens": 6391,
+					"seconds": 46.00403149799997,
+					"inputTokens": 14883,
+					"outputTokens": 4542,
 					"cachedInputTokens": 8063,
 					"model": "sonnet"
 				},
 				{
 					"command": "expand",
 					"taskId": "6",
-					"seconds": 27.898468320999992,
-					"inputTokens": 26314,
-					"outputTokens": 2827,
-					"cachedInputTokens": 21086,
+					"seconds": 25.34175197400001,
+					"inputTokens": 14342,
+					"outputTokens": 2506,
+					"cachedInputTokens": 8063,
 					"model": "sonnet"
 				},
 				{
 					"command": "expand",
 					"taskId": "7",
-					"seconds": 30.265998589000024,
-					"inputTokens": 26698,
-					"outputTokens": 3035,
-					"cachedInputTokens": 21326,
+					"seconds": 25.045496631999967,
+					"inputTokens": 14342,
+					"outputTokens": 2316,
+					"cachedInputTokens": 8063,
 					"model": "sonnet"
 				},
 				{
 					"command": "expand",
 					"taskId": "8",
-					"seconds": 27.39877485399996,
-					"inputTokens": 25691,
-					"outputTokens": 2661,
-					"cachedInputTokens": 20776,
-					"model": "sonnet"
-				},
-				{
-					"command": "expand",
-					"taskId": "9",
-					"seconds": 41.60197496399999,
-					"inputTokens": 25600,
-					"outputTokens": 4189,
-					"cachedInputTokens": 20739,
+					"seconds": 27.28456203000003,
+					"inputTokens": 14384,
+					"outputTokens": 2648,
+					"cachedInputTokens": 8063,
 					"model": "sonnet"
 				},
 				{
 					"command": "judge",
-					"seconds": 86.64951875500009,
-					"inputTokens": 38046,
-					"outputTokens": 8457,
+					"seconds": 58.635181883000016,
+					"inputTokens": 36709,
+					"outputTokens": 6035,
 					"cachedInputTokens": 7898,
 					"model": "sonnet"
 				}
@@ -666,8 +659,8 @@
 			"words": 276,
 			"sections": 12,
 			"taskCount": 7,
-			"subtaskCount": 36,
-			"checkScore": 0.9475844844150717,
+			"subtaskCount": 34,
+			"checkScore": 0.775792382823854,
 			"checks": {
 				"headingCoverage": {
 					"score": 0.8,
@@ -677,38 +670,38 @@
 				},
 				"dependencies": {
 					"score": 1,
-					"edges": 56,
+					"edges": 51,
 					"cycles": [],
 					"invalid": []
 				},
 				"acceptanceCriteria": {
 					"score": 1,
-					"items": 43,
+					"items": 41,
 					"missing": []
 				},
 				"subtaskComplexity": {
-					"score": 0.9903379376602871,
-					"correlation": 0.9903379376602871,
+					"score": 0.30316953129541624,
+					"correlation": 0.30316953129541624,
 					"pairs": [
 						{
 							"taskId": "1",
 							"complexity": 4,
-							"subtasks": 4
+							"subtasks": 5
 						},
 						{
 							"taskId": "2",
-							"complexity": 6,
+							"complexity": 5,
 							"subtasks": 5
 						},
 						{
 							"taskId": "3",
-							"complexity": 6,
-							"subtasks": 5
+							"complexity": 5,
+							"subtasks": 4
 						},
 						{
 							"taskId": "4",
 							"complexity": 6,
-							"subtasks": 5
+							"subtasks": 4
 						},
 						{
 							"taskId": "5",
@@ -717,115 +710,115 @@
 						},
 						{
 							"taskId": "6",
-							"complexity": 8,
-							"subtasks": 6
+							"complexity": 6,
+							"subtasks": 5
 						},
 						{
 							"taskId": "7",
-							"complexity": 9,
+							"complexity": 8,
 							"subtasks": 7
 						}
 					]
 				}
 			},
 			"judge": {
-				"score": 0.9583333333333333,
+				"score": 0.875,
 				"grades": {
 					"coverage": 4,
 					"fidelity": 5,
-					"sizing": 5,
-					"ordering": 5,
+					"sizing": 4,
+					"ordering": 4,
 					"actionability": 5,
 					"subtasks": 5
 				},
-				"summary": "This is a thorough, well-ordered plan that faithfully implements the PRD's habit CRUD, check-ins, streaks/calendar, reminders, auth, and offline sync features using the specified Expo/SQLite/Supabase stack, with dependencies that correctly sequence foundational work before dependent features. The main gaps are the absence of a screen to view an archived habit's preserved history and no task addressing the crash-free-sessions success metric via crash reporting instrumentation.</summary>\n</invoke>\n"
+				"summary": "The plan is a thorough, stack-faithful decomposition of the habit tracker PRD, covering habit CRUD, check-ins, streaks/calendar, reminders, auth, and offline multi-device sync with concrete, testable acceptance criteria and well-ordered subtasks. Its main weaknesses are the omission of analytics/crash-reporting work needed to verify the PRD's success metrics, a couple of oversized top-level tasks (bootstrap, sync engine), and one subtask (7.6) whose declared dependencies don't match the merge logic it actually extends."
 			},
 			"calls": [
 				{
 					"command": "parse-prd",
-					"seconds": 119.664837449,
-					"inputTokens": 32929,
-					"outputTokens": 13471,
-					"cachedInputTokens": 20229,
+					"seconds": 59.797488308999995,
+					"inputTokens": 13632,
+					"outputTokens": 5949,
+					"cachedInputTokens": 8207,
 					"model": "sonnet"
 				},
 				{
 					"command": "analyze-complexity",
-					"seconds": 38.62105906299999,
-					"inputTokens": 18341,
-					"outputTokens": 3891,
+					"seconds": 36.589220494,
+					"inputTokens": 20996,
+					"outputTokens": 3614,
 					"cachedInputTokens": 7967,
 					"model": "sonnet"
 				},
 				{
 					"command": "expand",
 					"taskId": "1",
-					"seconds": 23.70715443600001,
-					"inputTokens": 25331,
-					"outputTokens": 2175,
-					"cachedInputTokens": 20431,
+					"seconds": 26.362745555999993,
+					"inputTokens": 14242,
+					"outputTokens": 2645,
+					"cachedInputTokens": 8063,
 					"model": "sonnet"
 				},
 				{
 					"command": "expand",
 					"taskId": "2",
-					"seconds": 28.519002357999998,
-					"inputTokens": 25275,
-					"outputTokens": 2833,
-					"cachedInputTokens": 20564,
+					"seconds": 30.964341987000008,
+					"inputTokens": 14248,
+					"outputTokens": 3058,
+					"cachedInputTokens": 8063,
 					"model": "sonnet"
 				},
 				{
 					"command": "expand",
 					"taskId": "3",
-					"seconds": 43.172584027000006,
-					"inputTokens": 25261,
-					"outputTokens": 4422,
-					"cachedInputTokens": 20554,
+					"seconds": 29.82773470600002,
+					"inputTokens": 14517,
+					"outputTokens": 2785,
+					"cachedInputTokens": 8063,
 					"model": "sonnet"
 				},
 				{
 					"command": "expand",
 					"taskId": "4",
-					"seconds": 38.65917757199998,
-					"inputTokens": 25133,
-					"outputTokens": 3982,
-					"cachedInputTokens": 20503,
+					"seconds": 31.536655784,
+					"inputTokens": 14130,
+					"outputTokens": 3074,
+					"cachedInputTokens": 8063,
 					"model": "sonnet"
 				},
 				{
 					"command": "expand",
 					"taskId": "5",
-					"seconds": 31.91783336399996,
-					"inputTokens": 24902,
-					"outputTokens": 3125,
-					"cachedInputTokens": 20436,
+					"seconds": 32.65590867,
+					"inputTokens": 14459,
+					"outputTokens": 3144,
+					"cachedInputTokens": 8063,
 					"model": "sonnet"
 				},
 				{
 					"command": "expand",
 					"taskId": "6",
-					"seconds": 32.50681316700001,
-					"inputTokens": 25792,
-					"outputTokens": 3158,
-					"cachedInputTokens": 20675,
+					"seconds": 32.48138556299996,
+					"inputTokens": 14232,
+					"outputTokens": 3284,
+					"cachedInputTokens": 8063,
 					"model": "sonnet"
 				},
 				{
 					"command": "expand",
 					"taskId": "7",
-					"seconds": 65.13673412899999,
-					"inputTokens": 25350,
-					"outputTokens": 6761,
-					"cachedInputTokens": 20568,
+					"seconds": 53.78739294500003,
+					"inputTokens": 14289,
+					"outputTokens": 5246,
+					"cachedInputTokens": 8063,
 					"model": "sonnet"
 				},
 				{
 					"command": "judge",
-					"seconds": 104.16960607100005,
-					"inputTokens": 70462,
-					"outputTokens": 10184,
-					"cachedInputTokens": 40137,
+					"seconds": 59.63820630399999,
+					"inputTokens": 34600,
+					"outputTokens": 5582,
+					"cachedInputTokens": 7898,
 					"model": "sonnet"
 				}
 			]
@@ -836,15 +829,14 @@
 			"words": 678,
 			"sections": 22,
 			"taskCount": 12,
-			"subtaskCount": 67,
-			"checkScore": 0.9300667965347948,
+			"subtaskCount": 57,
+			"checkScore": 0.8815905274510045,
 			"checks": {
 				"headingCoverage": {
-					"score": 0.7222222222222222,
+					"score": 0.7777777777777778,
 					"sections": 18,
 					"uncovered": [
 						"Users and Roles",
-						"Technical Constraints",
 						"Security and Compliance",
 						"Performance",
 						"Release Plan"
@@ -853,33 +845,33 @@
 				},
 				"dependencies": {
 					"score": 1,
-					"edges": 145,
+					"edges": 94,
 					"cycles": [],
 					"invalid": []
 				},
 				"acceptanceCriteria": {
 					"score": 1,
-					"items": 79,
+					"items": 69,
 					"missing": []
 				},
 				"subtaskComplexity": {
-					"score": 0.9980449639169571,
-					"correlation": 0.9980449639169571,
+					"score": 0.7485843320262404,
+					"correlation": 0.7485843320262404,
 					"pairs": [
 						{
 							"taskId": "1",
-							"complexity": 8,
-							"subtasks": 7
+							"complexity": 5,
+							"subtasks": 5
 						},
 						{
 							"taskId": "2",
-							"complexity": 6,
-							"subtasks": 5
+							"complexity": 7,
+							"subtasks": 6
 						},
 						{
 							"taskId": "3",
-							"complexity": 6,
-							"subtasks": 5
+							"complexity": 4,
+							"subtasks": 4
 						},
 						{
 							"taskId": "4",
@@ -888,13 +880,13 @@
 						},
 						{
 							"taskId": "5",
-							"complexity": 5,
-							"subtasks": 4
+							"complexity": 4,
+							"subtasks": 3
 						},
 						{
 							"taskId": "6",
 							"complexity": 6,
-							"subtasks": 5
+							"subtasks": 4
 						},
 						{
 							"taskId": "7",
@@ -904,17 +896,17 @@
 						{
 							"taskId": "8",
 							"complexity": 7,
-							"subtasks": 6
+							"subtasks": 5
 						},
 						{
 							"taskId": "9",
 							"complexity": 7,
-							"subtasks": 6
+							"subtasks": 5
 						},
 						{
 							"taskId": "10",
-							"complexity": 7,
-							"subtasks": 6
+							"complexity": 6,
+							"subtasks": 4
 						},
 						{
 							"taskId": "11",
@@ -923,154 +915,154 @@
 						},
 						{
 							"taskId": "12",
-							"complexity": 7,
-							"subtasks": 6
+							"complexity": 6,
+							"subtasks": 4
 						}
 					]
 				}
 			},
 			"judge": {
-				"score": 0.7916666666666667,
+				"score": 0.8333333333333333,
 				"grades": {
 					"coverage": 3,
 					"fidelity": 5,
 					"sizing": 4,
 					"ordering": 4,
 					"actionability": 5,
-					"subtasks": 4
+					"subtasks": 5
 				},
-				"summary": "The plan is detailed and technically concrete, with strong fidelity to the PRD's stack and constraints and a sound overall task build order from auth/workspace through messaging, threads, DMs, files, search, notifications, integrations, admin, and billing. Its main weaknesses are a few explicit PRD requirements that are never addressed (WCAG 2.2 AA accessibility, billing feature-flag gating, 5,000-connection load testing) and some internal subtask dependencies in the channels task that reference the wrong level of granularity."
+				"summary": "The plan is detailed, faithful to the PRD's stack and constraints, and well-sequenced from infrastructure through billing, with concrete, independently testable subtasks throughout. Its main weakness is coverage: it omits two explicit PRD constraints — WCAG 2.2 AA accessibility and a general documented, token-authenticated REST API for integrations beyond the three specific ones built in Task 10."
 			},
 			"calls": [
 				{
 					"command": "parse-prd",
-					"seconds": 128.745853393,
-					"inputTokens": 13099,
-					"outputTokens": 13965,
+					"seconds": 130.6002015,
+					"inputTokens": 14703,
+					"outputTokens": 13821,
 					"cachedInputTokens": 8207,
 					"model": "sonnet"
 				},
 				{
 					"command": "analyze-complexity",
-					"seconds": 43.264183440999986,
-					"inputTokens": 51251,
-					"outputTokens": 4310,
-					"cachedInputTokens": 33322,
+					"seconds": 45.439156315,
+					"inputTokens": 48138,
+					"outputTokens": 4506,
+					"cachedInputTokens": 31380,
 					"model": "sonnet"
 				},
 				{
 					"command": "expand",
 					"taskId": "1",
-					"seconds": 71.327841044,
-					"inputTokens": 25744,
-					"outputTokens": 7229,
-					"cachedInputTokens": 20631,
+					"seconds": 22.632234941000004,
+					"inputTokens": 13956,
+					"outputTokens": 2257,
+					"cachedInputTokens": 8063,
 					"model": "sonnet"
 				},
 				{
 					"command": "expand",
 					"taskId": "2",
-					"seconds": 51.496306224,
-					"inputTokens": 25448,
-					"outputTokens": 4981,
-					"cachedInputTokens": 20430,
+					"seconds": 36.46312615299999,
+					"inputTokens": 14217,
+					"outputTokens": 3249,
+					"cachedInputTokens": 8063,
 					"model": "sonnet"
 				},
 				{
 					"command": "expand",
 					"taskId": "3",
-					"seconds": 40.135145722999994,
-					"inputTokens": 25428,
-					"outputTokens": 3250,
-					"cachedInputTokens": 20461,
+					"seconds": 28.48536894200003,
+					"inputTokens": 13741,
+					"outputTokens": 2592,
+					"cachedInputTokens": 8063,
 					"model": "sonnet"
 				},
 				{
 					"command": "expand",
 					"taskId": "4",
-					"seconds": 72.67392825999995,
-					"inputTokens": 12526,
-					"outputTokens": 8059,
+					"seconds": 43.57248725299997,
+					"inputTokens": 14019,
+					"outputTokens": 4154,
 					"cachedInputTokens": 8063,
 					"model": "sonnet"
 				},
 				{
 					"command": "expand",
 					"taskId": "5",
-					"seconds": 34.86564166700002,
-					"inputTokens": 51415,
-					"outputTokens": 3143,
-					"cachedInputTokens": 45963,
+					"seconds": 17.53904529400001,
+					"inputTokens": 13602,
+					"outputTokens": 1699,
+					"cachedInputTokens": 8063,
 					"model": "sonnet"
 				},
 				{
 					"command": "expand",
 					"taskId": "6",
-					"seconds": 32.996474766,
-					"inputTokens": 25410,
-					"outputTokens": 3052,
-					"cachedInputTokens": 20470,
+					"seconds": 28.785576656999996,
+					"inputTokens": 13731,
+					"outputTokens": 2777,
+					"cachedInputTokens": 8063,
 					"model": "sonnet"
 				},
 				{
 					"command": "expand",
 					"taskId": "7",
-					"seconds": 31.05158551299997,
-					"inputTokens": 12443,
-					"outputTokens": 3191,
+					"seconds": 26.98908740400005,
+					"inputTokens": 13836,
+					"outputTokens": 2647,
 					"cachedInputTokens": 8063,
 					"model": "sonnet"
 				},
 				{
 					"command": "expand",
 					"taskId": "8",
-					"seconds": 38.665777576000025,
-					"inputTokens": 12391,
-					"outputTokens": 3808,
+					"seconds": 37.01866522199998,
+					"inputTokens": 13895,
+					"outputTokens": 3327,
 					"cachedInputTokens": 8063,
 					"model": "sonnet"
 				},
 				{
 					"command": "expand",
 					"taskId": "9",
-					"seconds": 44.05117520000005,
-					"inputTokens": 25457,
-					"outputTokens": 4381,
-					"cachedInputTokens": 20503,
+					"seconds": 35.826397289999996,
+					"inputTokens": 13791,
+					"outputTokens": 3428,
+					"cachedInputTokens": 8063,
 					"model": "sonnet"
 				},
 				{
 					"command": "expand",
 					"taskId": "10",
-					"seconds": 78.617006084,
-					"inputTokens": 12438,
-					"outputTokens": 7161,
+					"seconds": 29.971923399000023,
+					"inputTokens": 13786,
+					"outputTokens": 2851,
 					"cachedInputTokens": 8063,
 					"model": "sonnet"
 				},
 				{
 					"command": "expand",
 					"taskId": "11",
-					"seconds": 37.37550235299999,
-					"inputTokens": 12402,
-					"outputTokens": 3758,
+					"seconds": 26.897012502999978,
+					"inputTokens": 13832,
+					"outputTokens": 2711,
 					"cachedInputTokens": 8063,
 					"model": "sonnet"
 				},
 				{
 					"command": "expand",
 					"taskId": "12",
-					"seconds": 42.00664254699997,
-					"inputTokens": 25313,
-					"outputTokens": 4222,
-					"cachedInputTokens": 20540,
+					"seconds": 25.158721831,
+					"inputTokens": 13794,
+					"outputTokens": 2354,
+					"cachedInputTokens": 8063,
 					"model": "sonnet"
 				},
 				{
 					"command": "judge",
-					"seconds": 59.749210141999995,
-					"inputTokens": 53436,
-					"outputTokens": 6061,
+					"seconds": 58.753448072000054,
+					"inputTokens": 47111,
+					"outputTokens": 5476,
 					"cachedInputTokens": 7898,
 					"model": "sonnet"
 				}
@@ -1078,11 +1070,11 @@
 		}
 	],
 	"summary": {
-		"checkScore": 0.9311508386090764,
-		"judgeScore": 0.8680555555555557,
+		"checkScore": 0.8892748789591725,
+		"judgeScore": 0.8472222222222222,
 		"taskScaling": {
-			"score": 0.8285714285714286,
-			"correlation": 0.8285714285714286,
+			"score": 0.7714285714285715,
+			"correlation": 0.7714285714285715,
 			"samples": [
 				{
 					"id": "cli-notes",
@@ -1092,7 +1084,7 @@
 				{
 					"id": "link-shortener",
 					"words": 263,
-					"taskCount": 8
+					"taskCount": 10
 				},
 				{
 					"id": "invoice-export",
@@ -1102,7 +1094,7 @@
 				{
 					"id": "sales-pipeline",
 					"words": 264,
-					"taskCount": 10
+					"taskCount": 8
 				},
 				{
 					"id": "habit-tracker",
@@ -1117,11 +1109,11 @@
 			]
 		},
 		"taskCount": 46,
-		"subtaskCount": 197,
+		"subtaskCount": 184,
 		"failed": 0,
-		"calls": 63,
-		"seconds": 3004.2107887140005,
-		"inputTokens": 1734701,
-		"outputTokens": 300044
+		"calls": 61,
+		"seconds": 2453.5908383250003,
+		"inputTokens": 1214900,
+		"outputTokens": 236605
 	}
 }
