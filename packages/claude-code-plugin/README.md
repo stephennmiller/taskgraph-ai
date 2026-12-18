@@ -28,11 +28,10 @@ session for the AI step and return its answer to the CLI:
 | `/taskgraph:update`             | `Read`, `Grep`, `Glob` |
 | `/taskgraph:add-task`           | `Read`, `Grep`, `Glob` |
 
-If the main and fallback models both fail, the CLI retries once with the
-research model, whose session gets `WebSearch` and `WebFetch` instead.
-
-The session runs in Claude Code's `dontAsk` permission mode, so any tool not
-in its set is refused rather than asked about. It loads no user settings,
-hooks, CLAUDE.md or MCP servers, and has no Bash. The file tools are confined
-to the project folder. It changes no files itself: the CLI writes the tasks it
-returns.
+The session runs in Claude Code's plan mode, so it can read but never edit or
+run anything, and any tool not in its set is refused rather than asked about.
+It only reads files and sends nothing off the machine, so it loads no user
+settings, hooks, CLAUDE.md or MCP servers. The file tools are confined to the
+project folder. The CLI writes the tasks it returns; the session changes no
+files itself. A failed call retries with your fallback model, never with the
+research model.
