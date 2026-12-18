@@ -2,7 +2,14 @@
 
 Slash commands, two agents and two skills that plan, track and work the
 tasks in a project's `.taskgraph/tasks/tasks.json` through the `taskgraph`
-CLI (`npm install -g taskgraph-ai`). `/taskgraph:help` lists the commands.
+CLI. `/taskgraph:help` lists the commands.
+
+## Requirements
+
+The plugin runs the `taskgraph` CLI, published on npm as
+[`taskgraph-ai`](https://www.npmjs.com/package/taskgraph-ai) from this
+repository by the plugin's author. Install it yourself before using the
+plugin; the plugin never installs it.
 
 The plugin ships Markdown only: no hooks, scripts, settings or MCP server.
 It never turns permission prompts off, and each `taskgraph` command it runs

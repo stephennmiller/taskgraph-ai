@@ -66,9 +66,8 @@ describe('merged plugin commands', () => {
 	it('init installs the CLI and covers the quick form', () => {
 		expect(body('init')).toContain('taskgraph init -y');
 		expect(body('init')).toContain('--quick');
-		expect(body('init')).toContain(
-			'taskgraph --version 2>/dev/null || npm install -g taskgraph-ai'
-		);
+		expect(body('init')).toContain('taskgraph --version');
+		expect(body('init')).not.toContain('npm install');
 		expect(body('init')).toContain('taskgraph doctor');
 	});
 
