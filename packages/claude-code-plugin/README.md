@@ -22,6 +22,11 @@ session for the AI step and return its answer to the CLI:
 | `/taskgraph:add-task`           | `Read`, `Grep`, `Glob`  |
 | any of them with `research`     | `WebSearch`, `WebFetch` |
 
-The file tools are confined to the project folder. The session gets no other
-tool, no MCP server and no Bash, and it changes no files itself: the CLI
-writes the tasks it returns.
+If the model for a command's role fails, the CLI retries with the next role's
+model and that role's tools, so a call can end up with either set.
+
+The session runs in Claude Code's `dontAsk` permission mode, so any tool not
+in its set is refused rather than asked about. It loads no user settings,
+hooks, CLAUDE.md or MCP servers, and has no Bash. The file tools are confined
+to the project folder. It changes no files itself: the CLI writes the tasks it
+returns.

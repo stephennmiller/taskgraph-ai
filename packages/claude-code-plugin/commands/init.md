@@ -36,5 +36,5 @@ Arguments: $ARGUMENTS
    taskgraph doctor
    ```
 
-   It prints a line per check (Node, Claude Code and its sign-in, the project, its data files and tasks, this plugin) and the fix under each `✗`. Pass each fix on to the user, except for the MCP server line: this plugin doesn't use one, so leave it out. TaskGraph runs its AI through Claude Code, so no API keys are needed.
+   It prints a line per check (Node, Claude Code and its sign-in, the project, its data files and tasks, this plugin) and the fix under each `✗`. Pass each fix on to the user. TaskGraph runs its AI through Claude Code, so no API keys are needed.
 5. If the arguments name a PRD file, go on with `/taskgraph:parse-prd <prd-file>`. Otherwise suggest `/taskgraph:parse-prd <prd-file>` to plan a PRD into tasks, or `/taskgraph:add-task` to add a first task.

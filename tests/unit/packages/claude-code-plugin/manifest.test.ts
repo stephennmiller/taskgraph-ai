@@ -127,7 +127,7 @@ describe('the taskgraph plugin passes the directory policy', () => {
 	it('never tells anyone to add an MCP server', () => {
 		expect(
 			files.filter((file) =>
-				/mcp add|mcpServers|\.mcp\.json|init --mcp|mcp__/.test(
+				/mcp add|mcpServers|\.mcp\.json|init --mcp|mcp__|Context7/.test(
 					fs.readFileSync(path.join(pluginDir, file), 'utf8')
 				)
 			)
