@@ -1,11 +1,11 @@
 ---
 description: "TaskGraph: break a task, or every task with all, into subtasks. Use when a task is too big for one go."
-argument-hint: "<task-id>|all [count] [research]"
+argument-hint: "<task-id>|all [count]"
 ---
 
 Break one task, or every open task without subtasks, into subtasks with AI.
 
-Usage: `/taskgraph:expand <task-id> [count] [research]` or `/taskgraph:expand all [research]`
+Usage: `/taskgraph:expand <task-id> [count]` or `/taskgraph:expand all`
 
 Arguments: $ARGUMENTS (task ID or `all`, then optional modifiers)
 
@@ -26,6 +26,6 @@ Arguments: $ARGUMENTS (task ID or `all`, then optional modifiers)
      It expands every pending or in-progress task that has no subtasks yet, using the scores from `/taskgraph:analyze-complexity` when a report exists.
    - neither: ask which task, or whether to expand all of them.
 
-   Add `--research` if the arguments say `research`. `--force` replaces existing subtasks (with `--all`, it re-expands tasks that already have them), so add it only when the user asks.
+   `--force` replaces existing subtasks (with `--all`, it re-expands tasks that already have them), so add it only when the user asks.
 2. Show the subtask lines it printed, or, for `all`, the summary: tasks expanded and subtasks added. Each subtask has 2-5 acceptance criteria of its own, all unchecked; `/taskgraph:to-done <id>` checks them against your changes.
 3. Then suggest starting the first subtask: `taskgraph next`.

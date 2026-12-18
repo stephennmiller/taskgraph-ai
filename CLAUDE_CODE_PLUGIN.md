@@ -31,16 +31,15 @@ taskgraph-ai/
 ├── .claude-plugin/
 │   └── marketplace.json        # Marketplace manifest (repo root)
 └── packages/claude-code-plugin/
-    ├── commands/               # 17 slash commands
+    ├── commands/               # 15 slash commands
     └── agents/                 # 2 agents
 ```
 
 ### Slash commands
 
-The plugin provides 17 slash commands, invoked as `/taskgraph:<name>`: the daily workflow and planning. Each is named after the `taskgraph` CLI command it runs (`/taskgraph:next` runs `taskgraph next`), except `to-done`, which checks a task's acceptance criteria against your changes before closing it. The rest of the CLI (dependency editing, subtask removal, models, reports) has no slash command; Claude runs those `taskgraph` commands directly. `/taskgraph:help` lists both. For example:
+The plugin provides 15 slash commands, invoked as `/taskgraph:<name>`: the daily workflow and planning. Each is named after the `taskgraph` CLI command it runs (`/taskgraph:next` runs `taskgraph next`), except `to-done`, which checks a task's acceptance criteria against your changes before closing it. The rest of the CLI (dependency editing, subtask removal, models, reports) has no slash command; Claude runs those `taskgraph` commands directly. `/taskgraph:help` lists both. For example:
 
 ```txt
-/taskgraph:go .taskgraph/docs/prd.md sandbox
 /taskgraph:parse-prd .taskgraph/docs/prd.md
 /taskgraph:next
 /taskgraph:show 3
@@ -52,7 +51,7 @@ The plugin is the only way to get slash commands: `taskgraph init --rules claude
 ### Agents
 
 - `task-executor`: implements a task
-- `task-checker`: verifies a finished task (uses the `taskgraph show` CLI, or the MCP tool if you registered the server as `taskgraph-ai`)
+- `task-checker`: verifies a finished task (uses the `taskgraph show` CLI)
 
 The plugin does not register an MCP server. To add one, see the [README](README.md#4-optional-add-the-mcp-server).
 

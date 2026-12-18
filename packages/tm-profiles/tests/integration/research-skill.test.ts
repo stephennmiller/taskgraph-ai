@@ -44,10 +44,9 @@ describe('plugin research skill', () => {
 		).toEqual([]);
 	});
 
-	it('treats Context7 as optional and falls back to web tools', () => {
-		expect(body).toMatch(/Context7/);
-		expect(body).toMatch(/optional/i);
-		expect(body).toMatch(/not (installed|available|enabled)|absent/i);
+	// The directory refuses plugin text that points at an undeclared server
+	it('names no MCP server', () => {
+		expect(body).not.toMatch(/Context7|MCP/i);
 	});
 
 	it('needs no API key', () => {
