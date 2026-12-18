@@ -22,7 +22,7 @@ Daily workflow
 
 Planning
   /taskgraph:init [--quick]                    Install the CLI, set up this project
-  /taskgraph:parse-prd <prd-file> [research]   Turn a PRD into tasks, gaps first
+  /taskgraph:parse-prd <prd-file>              Turn a PRD into tasks, gaps first
   /taskgraph:add-task <description>            Add a task
   /taskgraph:update <task-id> <changes>        Rewrite one task
   /taskgraph:analyze-complexity                Score tasks, say which to split

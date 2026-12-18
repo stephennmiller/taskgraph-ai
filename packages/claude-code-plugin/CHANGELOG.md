@@ -3,6 +3,7 @@
 ## Unreleased
 
 - The `loop` slash command is gone from the plugin. Work tasks with `/taskgraph:next` and `/taskgraph:to-done` in your own session.
+- The slash commands no longer take a `research` modifier; the CLI keeps `--research`.
 - The research skill uses the built-in web tools only, and the task-checker agent uses the `taskgraph` CLI only.
 - `/taskgraph:update-task` is now `/taskgraph:update`, the name of the CLI command it runs. There is no alias.
 - Argument hints use one style: `<required>` and `[optional]`, lowercase with hyphens (`<task-id>`, `[status]`, `<prd-file>`).

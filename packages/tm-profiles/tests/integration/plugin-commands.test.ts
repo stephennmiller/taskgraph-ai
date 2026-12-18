@@ -77,8 +77,9 @@ describe('merged plugin commands', () => {
 		expect(body('expand')).toContain('taskgraph expand --all');
 	});
 
-	it('parse-prd takes research as an argument', () => {
-		expect(body('parse-prd')).toContain('`research` → `--research`');
+	// --research sends a session to the web with the user's settings off
+	it.each(EXPECTED_COMMANDS)('%s never passes --research', (name) => {
+		expect(body(name)).not.toContain('--research');
 	});
 
 	it('set-status covers starting a task', () => {

@@ -17,6 +17,5 @@ Arguments: $ARGUMENTS (what the work is, in plain words)
    - tasks it has to wait for: `--dependencies=<ids>` (digits, dots and commas only)
    - found while working on another task: `--discovered-from=<id>` (digits and dots only), which links them without blocking
    - a priority: `--priority=high`, `medium` or `low`
-   - "research" or unfamiliar tech: `--research`
 2. Show the output unchanged in a code block.
 3. Then, in one sentence, point out the new task's ID and its acceptance criteria, which say what "done" means. If it looks too big for one sitting, suggest `/taskgraph:expand <id>`.

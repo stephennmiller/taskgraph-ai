@@ -1,14 +1,11 @@
 ---
 description: "TaskGraph: turn a PRD or spec into tasks, asking about gaps first. Use when the user has a requirements doc."
-argument-hint: "<prd-file> [count] [research]"
+argument-hint: "<prd-file> [count]"
 ---
 
 Generate tasks from a PRD, after asking the user about the gaps that would change them.
 
-Arguments: $ARGUMENTS (PRD file path, then optional modifiers). In the commands below, put the file path in single quotes and write any `'` in it as `'\''`. Modifiers:
-
-- a number → `--num-tasks=<n>`
-- `research` → `--research`, for a PRD with unfamiliar tech: the research model runs Claude Code with web search and fetch on the tech the PRD names
+Arguments: $ARGUMENTS (PRD file path, then optionally a number). In the commands below, put the file path in single quotes and write any `'` in it as `'\''`. A number → `--num-tasks=<n>`.
 
 ## 1. Find the gaps
 
@@ -53,7 +50,7 @@ taskgraph parse-prd '<prd-file>' --answers .taskgraph/clarify-answers.json
 rm .taskgraph/clarify-answers.json
 ```
 
-The answers are written into the PRD under `## Clarifications` (an answer already there is replaced, not repeated), and the tasks are generated from the updated PRD, so the decisions stay in the repo. Add `--num-tasks=<n>` or `--research` from the arguments.
+The answers are written into the PRD under `## Clarifications` (an answer already there is replaced, not repeated), and the tasks are generated from the updated PRD, so the decisions stay in the repo. Add `--num-tasks=<n>` from the arguments.
 
 If the project already has tasks in the current tag, ask the user first whether to add to them (`--append`) or replace them (`--force`), and add that flag.
 

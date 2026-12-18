@@ -22,5 +22,5 @@ This changes one task's content only. For other requests, say so and use the rig
 
    For a subtask (digits with one dot, `5.2`), run `taskgraph update-subtask --id=<id> --prompt='<changes>'` instead, which adds the changes to the subtask's details with a timestamp.
 
-   Add `--research` if the user asks for research. The CLI refuses a task that is already done.
+   The CLI refuses a task that is already done.
 2. Show the output unchanged in a code block, then, in one sentence, what changed in the task.
