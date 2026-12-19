@@ -8,11 +8,12 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { Task } from '../../../src/common/types/index.js';
+import { GitHubTracker } from '../../../src/modules/github/adapters/github-tracker.js';
 import type {
 	CreateIssueInput,
-	GitHubClient,
+	IssueClient,
 	UpdateIssueInput
-} from '../../../src/modules/github/adapters/github-client.interface.js';
+} from '../../../src/modules/github/adapters/issue-tracker.interface.js';
 import { GitHubDomain } from '../../../src/modules/github/github-domain.js';
 import type { RemoteIssue } from '../../../src/modules/github/types.js';
 import { FileStorage } from '../../../src/modules/storage/adapters/file-storage/file-storage.js';
@@ -21,7 +22,7 @@ import { seedTasks } from '../seed-tasks.js';
 
 const REPO = 'acme/app';
 
-class FakeGitHub implements GitHubClient {
+class FakeGitHub implements IssueClient {
 	issues: RemoteIssue[] = [];
 	async getRepo() {
 		return { fullName: REPO, url: `https://github.com/${REPO}` };
@@ -121,7 +122,7 @@ describe('GitHub push - id selection and unlink', () => {
 		tmCore = await createTmCore({ projectPath: projectDir });
 		github = new FakeGitHub();
 		domain = new GitHubDomain(projectDir, {
-			clientFactory: () => github,
+			tracker: new GitHubTracker(projectDir, () => github),
 			now: () => new Date('2026-01-01T00:00:00.000Z')
 		});
 		domain.setTasksDomain(tmCore.tasks);

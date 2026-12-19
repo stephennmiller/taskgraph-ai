@@ -1,5 +1,5 @@
 /**
- * @fileoverview GitHubClient backed by `gh api`.
+ * @fileoverview IssueClient backed by `gh api`.
  *
  * Every call goes through `runGh` (execFile with an argument array). Request
  * bodies are written to stdin (`--input -`), never put on the command line, so
@@ -15,12 +15,12 @@ import type { LabelSpec, RemoteIssue, RepoInfo } from '../types.js';
 import type {
 	BoardField,
 	CreateIssueInput,
-	GitHubClient,
+	IssueClient,
 	IssueRelations,
 	ProjectBoard,
 	ProjectIssue,
 	UpdateIssueInput
-} from './github-client.interface.js';
+} from './issue-tracker.interface.js';
 
 /**
  * GitHub `owner/name`.
@@ -131,7 +131,7 @@ function parseResponse(stdout: string): GhResponse {
 	return { status, headers, data };
 }
 
-export class GhCliClient implements GitHubClient {
+export class GhCliClient implements IssueClient {
 	private readonly sleep: (ms: number) => Promise<void>;
 
 	constructor(

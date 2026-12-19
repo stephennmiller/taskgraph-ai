@@ -9,6 +9,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Task } from '../../../src/common/types/index.js';
+import { GitHubTracker } from '../../../src/modules/github/adapters/github-tracker.js';
 import { GitHubDomain } from '../../../src/modules/github/github-domain.js';
 import { FileStorage } from '../../../src/modules/storage/adapters/file-storage/file-storage.js';
 import { createTmCore, type TmCore } from '../../../src/tm-core.js';
@@ -34,7 +35,7 @@ describe('github progress on|off', () => {
 		tmCore = await createTmCore({ projectPath: projectDir });
 		const mode = config().github?.progress ?? 'file';
 		domain = new GitHubDomain(projectDir, {
-			clientFactory: () => github,
+			tracker: new GitHubTracker(projectDir, () => github),
 			getActiveTag: () => 'master',
 			getProgressMode: () => mode
 		});

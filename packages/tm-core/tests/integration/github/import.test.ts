@@ -9,6 +9,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Task } from '../../../src/common/types/index.js';
+import { GitHubTracker } from '../../../src/modules/github/adapters/github-tracker.js';
 import { GitHubDomain } from '../../../src/modules/github/github-domain.js';
 import type {
 	GitHubLink,
@@ -69,7 +70,7 @@ describe('GitHub import', () => {
 			handWritten(42, { state: 'closed', stateReason: 'completed' })
 		];
 		domain = new GitHubDomain(projectDir, {
-			clientFactory: () => github,
+			tracker: new GitHubTracker(projectDir, () => github),
 			getActiveTag: () => 'master',
 			now: () => new Date('2026-02-02T00:00:00.000Z')
 		});

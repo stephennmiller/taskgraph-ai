@@ -10,6 +10,7 @@ import * as path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runGh } from '../../../src/common/utils/git-utils.js';
 import { GhCliClient } from '../../../src/modules/github/adapters/gh-cli-client.js';
+import { GitHubTracker } from '../../../src/modules/github/adapters/github-tracker.js';
 import { GitHubDomain } from '../../../src/modules/github/github-domain.js';
 import { FileStorage } from '../../../src/modules/storage/adapters/file-storage/file-storage.js';
 import { createTmCore } from '../../../src/tm-core.js';
@@ -56,8 +57,10 @@ describe.skipIf(process.platform === 'win32')('gh timeout', () => {
 
 		const tmCore = await createTmCore({ projectPath: projectDir });
 		domain = new GitHubDomain(projectDir, {
-			clientFactory: (repo) =>
-				new GhCliClient(repo, { cwd: projectDir, timeoutMs: 300 }),
+			tracker: new GitHubTracker(
+				projectDir,
+				(repo) => new GhCliClient(repo, { cwd: projectDir, timeoutMs: 300 })
+			),
 			getActiveTag: () => 'master'
 		});
 		domain.setTasksDomain(tmCore.tasks);

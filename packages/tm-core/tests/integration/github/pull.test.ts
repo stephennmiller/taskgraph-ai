@@ -10,6 +10,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Task } from '../../../src/common/types/index.js';
+import { GitHubTracker } from '../../../src/modules/github/adapters/github-tracker.js';
 import { GitHubDomain } from '../../../src/modules/github/github-domain.js';
 import type { GitHubLink } from '../../../src/modules/github/types.js';
 import { FileStorage } from '../../../src/modules/storage/adapters/file-storage/file-storage.js';
@@ -42,7 +43,7 @@ describe('GitHub pull', () => {
 		tmCore = await createTmCore({ projectPath: projectDir });
 		github = new FakeGitHub();
 		domain = new GitHubDomain(projectDir, {
-			clientFactory: () => github,
+			tracker: new GitHubTracker(projectDir, () => github),
 			getActiveTag: () => 'master',
 			now: () => new Date('2026-02-02T00:00:00.000Z')
 		});
@@ -302,7 +303,7 @@ describe('GitHub pull', () => {
 		setStatusLabel(1, 'review');
 		issue(1).labels.push('bug');
 		const renamed = new GitHubDomain(projectDir, {
-			clientFactory: () => github,
+			tracker: new GitHubTracker(projectDir, () => github),
 			getActiveTag: () => 'master',
 			getLabelPrefix: () => 'tg'
 		});

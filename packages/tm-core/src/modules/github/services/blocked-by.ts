@@ -3,7 +3,7 @@
  * dependencies (#1186). Pure; the push reads and writes them.
  */
 
-import type { IssueRelations } from '../adapters/github-client.interface.js';
+import type { IssueRelations } from '../adapters/issue-tracker.interface.js';
 import type { BlockedByStep, PlanStep, SyncTask } from '../types.js';
 import { getLink } from './sync-planner.js';
 
