@@ -155,36 +155,38 @@ export async function getCurrentBranch(
 	}
 }
 
-/** How long one `gh` call may run before it is killed */
-const GH_TIMEOUT_MS = 60_000;
+/** How long one `gh` or `glab` call may run before it is killed */
+const CLI_TIMEOUT_MS = 60_000;
 
 /**
- * Run `gh` with an argument array. A non-zero exit resolves with `error` set,
- * since `gh api` still prints the response then. A call still running after
- * `timeoutMs` is killed and rejects with a TaskGraphError that says what to do.
+ * Run `gh` or `glab` with an argument array. A non-zero exit resolves with
+ * `error` set, since `gh api` and `glab api` still print the response then.
+ * A call still running after `timeoutMs` is killed and rejects with a
+ * TaskGraphError that says what to do.
  */
-export function runGh(
+export function runCli(
+	command: 'gh' | 'glab',
 	args: string[],
 	options: { cwd?: string; input?: string; timeoutMs?: number } = {}
 ): Promise<{ stdout: string; stderr: string; error: Error | null }> {
-	const timeoutMs = options.timeoutMs ?? GH_TIMEOUT_MS;
+	const timeoutMs = options.timeoutMs ?? CLI_TIMEOUT_MS;
 	return new Promise((resolve, reject) => {
 		let child: ChildProcess | undefined;
 		// Not execFile's own timeout: it waits for the pipes to close, which a
-		// process gh started can hold open long after gh is killed
+		// process the CLI started can hold open long after the CLI is killed
 		const timer = setTimeout(() => {
 			child?.kill('SIGKILL');
 			for (const stream of child?.stdio ?? []) stream?.destroy();
 			reject(
 				errorWithHint(
 					ERROR_CODES.NETWORK_ERROR,
-					`\`gh ${args.join(' ')}\` did not finish within ${formatTimeout(timeoutMs)} and was stopped`,
-					'Check your network connection and that `gh auth status` finishes without asking for anything, then try again'
+					`\`${command} ${args.join(' ')}\` did not finish within ${formatTimeout(timeoutMs)} and was stopped`,
+					`Check your network connection and that \`${command} auth status\` finishes without asking for anything, then try again`
 				)
 			);
 		}, timeoutMs);
 		child = execFile(
-			'gh',
+			command,
 			args,
 			{ cwd: options.cwd, maxBuffer: 64 * 1024 * 1024 },
 			(error, stdout, stderr) => {
@@ -196,7 +198,7 @@ export function runGh(
 				});
 			}
 		);
-		// gh can exit before reading a large body (EPIPE); its exit reaches the callback
+		// The CLI can exit before reading a large body (EPIPE); its exit reaches the callback
 		child.stdin?.on('error', () => {});
 		child.stdin?.end(options.input);
 	});

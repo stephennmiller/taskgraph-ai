@@ -2,12 +2,13 @@
  * @fileoverview GitHub as the issue tracker, through the `gh` CLI
  */
 
-import { runGh } from '../../../common/utils/git-utils.js';
+import { runCli } from '../../../common/utils/git-utils.js';
 import { GhCliClient } from './gh-cli-client.js';
 import type { IssueClient, IssueTracker } from './issue-tracker.interface.js';
 
 export class GitHubTracker implements IssueTracker {
 	readonly name = 'GitHub';
+	readonly cli = 'gh';
 
 	/** @param clientFor Builds the client for `owner/name`; defaults to the `gh` CLI client */
 	constructor(
@@ -16,7 +17,7 @@ export class GitHubTracker implements IssueTracker {
 	) {}
 
 	async cliAvailable(): Promise<boolean> {
-		const { error } = await runGh(['auth', 'status'], {
+		const { error } = await runCli('gh', ['auth', 'status'], {
 			cwd: this.projectRoot
 		});
 		return !error;
@@ -25,10 +26,14 @@ export class GitHubTracker implements IssueTracker {
 	/** From `gh api user`; null when gh is missing, signed out or doesn't answer within 10 seconds */
 	async viewer(): Promise<string | null> {
 		try {
-			const { stdout, error } = await runGh(['api', 'user', '--jq', '.login'], {
-				cwd: this.projectRoot,
-				timeoutMs: 10_000
-			});
+			const { stdout, error } = await runCli(
+				'gh',
+				['api', 'user', '--jq', '.login'],
+				{
+					cwd: this.projectRoot,
+					timeoutMs: 10_000
+				}
+			);
 			const login = stdout.trim().toLowerCase();
 			return error || !login ? null : login;
 		} catch {
@@ -37,7 +42,8 @@ export class GitHubTracker implements IssueTracker {
 	}
 
 	async detectRepo(): Promise<string | null> {
-		const { stdout, error } = await runGh(
+		const { stdout, error } = await runCli(
+			'gh',
 			['repo', 'view', '--json', 'name,owner'],
 			{ cwd: this.projectRoot }
 		);

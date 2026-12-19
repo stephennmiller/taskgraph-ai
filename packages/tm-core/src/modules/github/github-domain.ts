@@ -12,7 +12,7 @@ import { untrustLoop } from '../loop/loop-trust.js';
 import type { ProgressMode } from '../storage/adapters/file-storage/progress-cache.js';
 import type { TasksDomain } from '../tasks/tasks-domain.js';
 import { nextTaskId } from '../tasks/utils/archive.js';
-import { GitHubTracker } from './adapters/github-tracker.js';
+import { detectTracker } from './adapters/gitlab-tracker.js';
 import type {
 	IssueClient,
 	IssueTracker
@@ -65,7 +65,7 @@ type ScopeOptions = Pick<
 >;
 
 export interface GitHubDomainOptions {
-	/** The tracker tasks sync with; defaults to GitHub through the `gh` CLI */
+	/** The tracker tasks sync with; defaults to GitLab or GitHub, from the `origin` remote */
 	tracker?: IssueTracker;
 	/** Tag pushed when a push names none; without it every tag is pushed */
 	getActiveTag?: () => string;
@@ -92,14 +92,19 @@ export class GitHubDomain {
 	private readonly prepared = new WeakMap<PushPlan, Prepared>();
 	/** Status changes written straight to GitHub, and the outbox */
 	readonly progress: GitHubProgress;
-	private readonly tracker: IssueTracker;
+	private detected?: IssueTracker;
 
 	constructor(
 		private readonly projectRoot: string,
 		private readonly options: GitHubDomainOptions = {}
 	) {
-		this.tracker = options.tracker ?? new GitHubTracker(projectRoot);
 		this.progress = new GitHubProgress(this, projectRoot, options);
+	}
+
+	/** Read on first use, so commands that never sync don't run git */
+	private get tracker(): IssueTracker {
+		this.detected ??= this.options.tracker ?? detectTracker(this.projectRoot);
+		return this.detected;
 	}
 
 	/** Wired by TmCore after the tasks domain is initialized */
@@ -117,6 +122,8 @@ export class GitHubDomain {
 		const tasks = await this.loadTasks();
 		const linkedTasks = tasks.filter((t) => t.task.metadata?.github).length;
 		return {
+			tracker: this.tracker.name,
+			cli: this.tracker.cli,
 			ghAvailable,
 			repo,
 			linkedTasks,
@@ -140,8 +147,8 @@ export class GitHubDomain {
 		if (login) return login;
 		throw errorWithHint(
 			ERROR_CODES.MISSING_CONFIGURATION,
-			"Can't tell who you are on GitHub",
-			'Install the GitHub CLI and run `gh auth login`, then try again'
+			`Can't tell who you are on ${this.tracker.name}`,
+			`Install the ${this.tracker.name} CLI and run \`${this.tracker.cli} auth login\`, then try again`
 		);
 	}
 
@@ -558,8 +565,8 @@ export class GitHubDomain {
 		if (!resolved) {
 			throw errorWithHint(
 				ERROR_CODES.MISSING_CONFIGURATION,
-				'No GitHub repository found for this project',
-				'Pass `--repo owner/name`, or run `gh auth login` in a GitHub checkout'
+				`No ${this.tracker.name} repository found for this project`,
+				`Pass \`--repo owner/name\`, or run \`${this.tracker.cli} auth login\` in a ${this.tracker.name} checkout`
 			);
 		}
 		return resolved;

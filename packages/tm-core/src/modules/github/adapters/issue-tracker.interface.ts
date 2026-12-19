@@ -1,7 +1,7 @@
 /**
- * @fileoverview Where tasks sync to: an issue tracker (GitHub today), and
- * the issue operations push, pull and import need. GitHub's are done by the
- * `gh` CLI client; tests use an in-memory one.
+ * @fileoverview Where tasks sync to: an issue tracker (GitHub or GitLab), and
+ * the issue operations push, pull and import need. They are done by the
+ * `gh` or `glab` CLI client; tests use an in-memory one.
  */
 
 import type {
@@ -56,7 +56,9 @@ export interface ProjectIssue {
 /** The issue tracker a project syncs with, and how to reach it */
 export interface IssueTracker {
 	/** Name shown to people, such as `GitHub` */
-	readonly name: string;
+	readonly name: 'GitHub' | 'GitLab';
+	/** Its CLI, which sign-in and repo hints name: `gh` or `glab` */
+	readonly cli: 'gh' | 'glab';
 	/** Is the tracker's CLI installed and signed in */
 	cliAvailable(): Promise<boolean>;
 	/** The signed-in account's login, lowercase; null when signed out */
