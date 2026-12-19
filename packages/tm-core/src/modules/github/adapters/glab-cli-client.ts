@@ -2,8 +2,8 @@
  * @fileoverview IssueClient backed by `glab api` (GitLab REST v4).
  *
  * Issue numbers are GitLab's per-project `iid`s. GitLab Free has no issue
- * dependencies or board fields, so those calls throw and the push warns
- * once (Premium support is #1265).
+ * dependencies or board fields, so those calls throw NOT_IMPLEMENTED; the
+ * push skips "blocked by" quietly (Premium support is #1265).
  */
 
 import {

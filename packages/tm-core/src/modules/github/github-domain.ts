@@ -500,14 +500,20 @@ export class GitHubDomain {
 			),
 			...(warnings.length > 0 && { warnings })
 		};
-		// Dependencies are extra: if GitHub can't give them, warn once
+		// Dependencies are extra: if GitHub can't give them, warn once. A
+		// tracker that has none (GitLab Free) says nothing: the bodies list them
 		try {
 			const relations = await client.getBlockedBy(
 				linkedIssueNumbers(tasks, repo)
 			);
 			plan.blockedBy = planBlockedBy(repo, plan.steps, tasks, relations);
 		} catch (error) {
-			plan.warnings = [...warnings, blockedByWarning(error)];
+			if (
+				!(error instanceof TaskGraphError) ||
+				error.code !== ERROR_CODES.NOT_IMPLEMENTED
+			) {
+				plan.warnings = [...warnings, blockedByWarning(error)];
+			}
 		}
 		// The board is read here, so a dry run shows its changes too (#1218)
 		const project = this.options.getProject?.();
