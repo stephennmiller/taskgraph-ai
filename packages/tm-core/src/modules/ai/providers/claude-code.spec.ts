@@ -189,7 +189,7 @@ describe('ClaudeCodeProvider', () => {
 					// Main/fallback roles may only read the repo (codebase analysis)
 					tools: ['Read', 'Grep', 'Glob'],
 					allowedTools: ['Read', 'Grep', 'Glob'],
-					permissionMode: 'dontAsk',
+					permissionMode: 'plan',
 					permissionPrompts: 'none',
 					strictMcpConfig: true,
 					mcpServers: {},
@@ -297,7 +297,7 @@ describe('ClaudeCodeProvider', () => {
 					const settings = lastSettings();
 					expect(settings.tools).toEqual(['Read', 'Grep', 'Glob']);
 					expect(settings.allowedTools).toEqual(['Read', 'Grep', 'Glob']);
-					expect(settings.permissionMode).toBe('dontAsk');
+					expect(settings.permissionMode).toBe('plan');
 					expect(settings.permissionPrompts).toBe('none');
 					expect(settings.strictMcpConfig).toBe(true);
 					expect(settings.mcpServers).toEqual({});
@@ -401,7 +401,7 @@ describe('ClaudeCodeProvider', () => {
 				const settings = lastSettings();
 				expect(settings.tools).toEqual(['WebSearch', 'WebFetch']);
 				expect(settings.allowedTools).toEqual(['WebSearch', 'WebFetch']);
-				expect(settings.permissionMode).toBe('dontAsk');
+				expect(settings.permissionMode).toBe('plan');
 				expect(settings.strictMcpConfig).toBe(true);
 				expect(settings.mcpServers).toEqual({});
 			});
@@ -449,7 +449,7 @@ describe('ClaudeCodeProvider', () => {
 				const settings = lastSettings();
 				expect(settings.tools).toEqual(['WebSearch', 'WebFetch']);
 				expect(settings.allowedTools).toEqual(['WebSearch', 'WebFetch']);
-				expect(settings.permissionMode).toBe('dontAsk');
+				expect(settings.permissionMode).toBe('plan');
 				expect(settings.mcpServers).toEqual({});
 			});
 		});

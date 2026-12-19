@@ -122,9 +122,11 @@ const MAX_RETRIES = 2;
 const INITIAL_RETRY_DELAY_MS = 1000;
 
 const ROLE_SEQUENCES: Record<string, string[]> = {
-	main: ['main', 'fallback', 'research'],
+	// main and fallback never fall back to research: its session reaches the
+	// web, so it runs only when the user asks for research
+	main: ['main', 'fallback'],
 	research: ['research', 'fallback', 'main'],
-	fallback: ['fallback', 'main', 'research']
+	fallback: ['fallback', 'main']
 };
 
 const TOOL_USE_UNSUPPORTED = [
@@ -459,7 +461,7 @@ export class AiService {
 		if (!sequence) {
 			log(
 				'warn',
-				`Unknown initial role: ${initialRole}. Defaulting to main -> fallback -> research sequence.`
+				`Unknown initial role: ${initialRole}. Defaulting to main -> fallback sequence.`
 			);
 			sequence = ROLE_SEQUENCES.main;
 		}

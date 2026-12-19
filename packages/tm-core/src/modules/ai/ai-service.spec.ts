@@ -142,22 +142,18 @@ describe('AiService', () => {
 			);
 		});
 
-		it('should fall back to the research role if main and fallback fail', async () => {
+		// The research session reaches the web, so only an explicit ask runs it
+		it('never falls back from main to the research role', async () => {
 			mockClaudeProvider.generateText
 				.mockRejectedValueOnce(new Error('Main failed'))
 				.mockRejectedValueOnce(new Error('Fallback failed'))
 				.mockResolvedValueOnce(okResponse('Research provider response'));
 
-			const result = await service.generateText({
-				role: 'main',
-				prompt: 'Research fallback test'
-			});
-
-			expect(result.mainResult).toBe('Research provider response');
-			// Callers that save the reply read this to withdraw loop approval
-			expect(result.role).toBe('research');
-			expect(mockClaudeProvider.generateText).toHaveBeenCalledTimes(3);
-			expect(mockClaudeProvider.generateText).toHaveBeenLastCalledWith(
+			await expect(
+				service.generateText({ role: 'main', prompt: 'No research fallback' })
+			).rejects.toThrow('Main failed');
+			expect(mockClaudeProvider.generateText).toHaveBeenCalledTimes(2);
+			expect(mockClaudeProvider.generateText).not.toHaveBeenCalledWith(
 				expect.objectContaining({ role: 'research' })
 			);
 		});
@@ -165,14 +161,13 @@ describe('AiService', () => {
 		it("throws the first role's error if every role fails (#560)", async () => {
 			mockClaudeProvider.generateText
 				.mockRejectedValueOnce(new Error('Main failed'))
-				.mockRejectedValueOnce(new Error('Fallback failed'))
-				.mockRejectedValueOnce(new Error('Research failed'));
+				.mockRejectedValueOnce(new Error('Fallback failed'));
 
 			await expect(
 				service.generateText({ role: 'main', prompt: 'All fail test' })
 			).rejects.toThrow('Main failed');
 
-			expect(mockClaudeProvider.generateText).toHaveBeenCalledTimes(3);
+			expect(mockClaudeProvider.generateText).toHaveBeenCalledTimes(2);
 		});
 
 		it('should not retry a role that uses a provider/model that already failed', async () => {
@@ -331,7 +326,7 @@ describe('AiService', () => {
 			await expect(
 				service.generateText({ role: 'main', prompt: 'Nothing configured' })
 			).rejects.toThrow(
-				"every role was skipped (main: provider or model not configured; fallback: provider 'openai' not supported; research: provider or model not configured)"
+				"every role was skipped (main: provider or model not configured; fallback: provider 'openai' not supported)"
 			);
 			expect(mockClaudeProvider.generateText).not.toHaveBeenCalled();
 		});

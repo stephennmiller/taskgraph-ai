@@ -242,8 +242,9 @@ function getRoleRestrictions(
 	return {
 		tools: [...tools],
 		allowedTools: [...tools],
-		// Anything not listed is denied instead of prompting
-		permissionMode: 'dontAsk',
+		// Plan mode: the session can read and research but never edit or run
+		// anything, and anything not listed is denied instead of prompting
+		permissionMode: 'plan',
 		permissionPrompts: 'none',
 		// Ignore MCP servers from user settings and claude.ai connectors
 		strictMcpConfig: true,
