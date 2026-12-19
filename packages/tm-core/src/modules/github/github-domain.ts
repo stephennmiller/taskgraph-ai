@@ -107,6 +107,11 @@ export class GitHubDomain {
 		return this.detected;
 	}
 
+	/** GitHub or GitLab, from the git remote */
+	get trackerName(): IssueTracker['name'] {
+		return this.tracker.name;
+	}
+
 	/** Wired by TmCore after the tasks domain is initialized */
 	setTasksDomain(tasks: TasksDomain): void {
 		this.tasksDomain = tasks;

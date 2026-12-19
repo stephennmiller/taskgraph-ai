@@ -112,7 +112,7 @@ describe('one description per command (#1149)', () => {
 });
 
 describe('shared options (#1149)', () => {
-	// These never open a project. `github` only groups its subcommands
+	// These never open a project. `issues` only groups its subcommands
 	const NO_PROJECT = new Set([
 		'',
 		'help',
@@ -120,7 +120,7 @@ describe('shared options (#1149)', () => {
 		'upgrade',
 		'completion',
 		'merge-driver',
-		'github'
+		'issues'
 	]);
 
 	it('takes --project on every command that reads a project', () => {

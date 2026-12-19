@@ -1,6 +1,6 @@
 /**
  * @fileoverview github_status MCP tool
- * Report whether pushing to GitHub is possible and how many tasks are linked
+ * Report whether pushing to GitHub or GitLab is possible and how many tasks are linked
  */
 
 import type { FastMCP } from 'fastmcp';
@@ -27,10 +27,10 @@ export function registerGithubStatusTool(server: FastMCP) {
 	server.addTool({
 		name: 'github_status',
 		description:
-			'Check whether the gh CLI is usable, which GitHub repository tasks would be pushed to, and how many tasks are already linked to issues.',
+			'Check whether the gh or glab CLI is usable, which GitHub or GitLab repository tasks would be pushed to (picked from the git remote), and how many tasks are already linked to issues.',
 		parameters: StatusSchema,
 		annotations: {
-			title: 'GitHub Sync Status',
+			title: 'Issue Sync Status',
 			readOnlyHint: true
 		},
 		execute: withToolContext(
@@ -38,7 +38,7 @@ export function registerGithubStatusTool(server: FastMCP) {
 				const { projectRoot, repo } = args;
 
 				try {
-					log.info(`Checking GitHub sync status for ${projectRoot}`);
+					log.info(`Checking issue sync status for ${projectRoot}`);
 					const status = await tmCore.github.status({ repo });
 					return handleApiResult({
 						result: { success: true, data: status },
@@ -51,7 +51,7 @@ export function registerGithubStatusTool(server: FastMCP) {
 						result: {
 							success: false,
 							error: {
-								message: `Failed to get GitHub status: ${error.message}`
+								message: `Failed to get issue sync status: ${error.message}`
 							}
 						},
 						log,

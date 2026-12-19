@@ -190,7 +190,7 @@ export class LoopDomain {
 	private async flush(tag?: string): Promise<void> {
 		await this.flushProgress?.(tag).catch((error) =>
 			this.logger.warn(
-				'Task statuses saved locally; they reach GitHub on the next `taskgraph github push`:',
+				'Task statuses saved locally; they reach GitHub on the next `taskgraph issues push`:',
 				error
 			)
 		);

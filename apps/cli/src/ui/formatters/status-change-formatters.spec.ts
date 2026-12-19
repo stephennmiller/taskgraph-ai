@@ -88,7 +88,7 @@ describe('formatGitHubQueued', () => {
 	it('says the change waits for the next push, and why', () => {
 		expect(plain(formatGitHubQueued('offline\u001b[2J')).split('\n')).toEqual([
 			'GitHub not updated: offline',
-			'Saved locally; the next taskgraph github push sends it to GitHub'
+			'Saved locally; the next taskgraph issues push sends it to GitHub'
 		]);
 		expect(plain(formatGitHubQueued())).not.toContain('not updated');
 	});

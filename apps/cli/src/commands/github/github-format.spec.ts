@@ -100,7 +100,7 @@ describe('formatStatus', () => {
 		expect(plain(text)).toContain(
 			[
 				'! Progress  on GitHub, 2 changes queued',
-				'  Run taskgraph github push --flush-only to send them'
+				'  Run taskgraph issues push --flush-only to send them'
 			].join('\n')
 		);
 	});
@@ -171,7 +171,20 @@ describe('plurals in the push and pull plans', () => {
 
 		expect(text).toContain('1 conflict,');
 		expect(text).toContain(
-			'1 task changed on both sides and keeps its local status\nRun taskgraph github push to overwrite GitHub with it'
+			'1 task changed on both sides and keeps its local status\nRun taskgraph issues push to overwrite GitHub with it'
+		);
+	});
+
+	it('names GitLab in a GitLab project', () => {
+		const text = plain(
+			formatPullPlan({ repo: 'acme/app', steps: [conflict('2')] }, 'GitLab')
+		);
+
+		expect(text).toContain('local blocked, GitLab done');
+		expect(text).toContain('overwrite GitLab with it');
+		expect(text).not.toContain('GitHub');
+		expect(formatUpToDate(pushPlan([]), 'GitLab')).toBe(
+			'GitLab is already up to date.'
 		);
 	});
 
@@ -410,7 +423,7 @@ describe('formatProgressSwitch', () => {
 		expect(plain(text)).toBe(
 			[
 				'✓ Task progress already lives in tasks.json',
-				'  1 change never reached GitHub; taskgraph github push sends them',
+				'  1 change never reached GitHub; taskgraph issues push sends them',
 				'Nothing to commit.'
 			].join('\n')
 		);
@@ -424,7 +437,7 @@ describe('formatProgressSwitch', () => {
 		});
 
 		expect(plain(text)).toContain(
-			"Didn't pull from GitHub (GitHub API error (503)); run taskgraph github pull later"
+			"Didn't pull from GitHub (GitHub API error (503)); run taskgraph issues pull later"
 		);
 	});
 });
@@ -434,7 +447,7 @@ describe('formatFlush', () => {
 		expect(plain(formatFlush({ sent: 2, queued: 1 }))).toBe(
 			[
 				'✓ Sent 2 queued changes to GitHub',
-				'Still queued: 1 change to tasks with no issue yet; taskgraph github push creates them'
+				'Still queued: 1 change to tasks with no issue yet; taskgraph issues push creates them'
 			].join('\n')
 		);
 		expect(plain(formatFlush({ sent: 0, queued: 0 }))).toBe(

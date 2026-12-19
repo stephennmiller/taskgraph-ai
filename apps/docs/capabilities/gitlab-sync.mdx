@@ -1,0 +1,45 @@
+---
+title: GitLab Sync
+sidebarTitle: "GitLab Sync"
+description: "Push tasks to GitLab issues, pull their status back and import issues you already have, through the glab CLI"
+---
+
+TaskGraph syncs tasks with GitLab issues the same way it does with [GitHub Issues](/capabilities/github-sync): push writes the issues, pull reads their status back, and import turns open issues into tasks. It runs through the [`glab` CLI](https://gitlab.com/gitlab-org/cli), so there is no token to configure in TaskGraph.
+
+## Requirements
+
+- `glab` installed and signed in: `glab auth login` (`glab auth status` should succeed)
+- A project whose `origin` remote points at the GitLab project, on a host whose name contains `gitlab` (`gitlab.com`, `gitlab.example.com`)
+
+Run `taskgraph issues status` to check both. It names the tracker it picked from the remote.
+
+## CLI
+
+`taskgraph issues` picks GitHub or GitLab from the `origin` remote. `taskgraph github` is the same command under its old name.
+
+```bash
+taskgraph issues status              # glab available? which project? how many tasks are linked?
+taskgraph issues push --dry-run      # show the plan, write nothing
+taskgraph issues push                # show the plan, ask, then write
+taskgraph issues pull                # update task statuses from their issues
+taskgraph issues import              # add a linked task for each open issue
+taskgraph issues unlink 3            # forget the issue task 3 is linked to
+```
+
+The options are the ones in [GitHub Sync](/capabilities/github-sync). `--repo` takes the project path, including subgroups: `--repo group/subgroup/project`.
+
+The MCP tools `github_status` and `github_push` work with GitLab too; the names stay so existing client configs keep working.
+
+## GitLab tiers
+
+| Feature | Free | Premium |
+|---------|------|---------|
+| Issues, labels, open and closed state | Yes | Yes |
+| Milestones (`github.milestones`) | Yes | Yes |
+| Issue types (`github.issueTypes`): `issue`, `incident`, `task` | Yes | Yes |
+| One assignee per issue | Yes | Yes |
+| Blocked-by links from task dependencies | No, skipped quietly | Not yet supported |
+| Project board (`github.project`) | Not supported | Not yet supported |
+| Progress on the tracker (`taskgraph issues progress on`) | Not supported yet | Not supported yet |
+
+Settings stay under the `github` key in `.taskgraph/config.json`, and each task's link stays in `metadata.github`, whichever tracker the project uses.

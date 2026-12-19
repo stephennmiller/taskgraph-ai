@@ -33,7 +33,7 @@ describe('GithubCommand push', () => {
 			push: vi.fn().mockResolvedValue(RESULT())
 		};
 		command = new GithubCommand();
-		(command as any).tmCore = { github };
+		(command as any).tmCore = { github: { ...github, trackerName: 'GitHub' } };
 		confirm.mockResolvedValue(true);
 		(command as any).isInteractive = () => true;
 	});

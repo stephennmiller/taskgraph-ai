@@ -7,6 +7,7 @@ import { TASK_DATA_NOTE } from '@tm/core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const github = {
+	trackerName: 'GitLab',
 	status: vi.fn(),
 	push: vi.fn()
 };
@@ -158,7 +159,9 @@ describe('github_push', () => {
 		const result = await tool.execute({ projectRoot }, ctx);
 
 		expect(result.isError).toBe(true);
-		expect(result.content[0].text).toContain('rate limited');
+		expect(result.content[0].text).toContain(
+			'Failed to push to GitLab: rate limited'
+		);
 	});
 
 	it("adds the fix tm-core suggests to the error's message", async () => {

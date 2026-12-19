@@ -28,7 +28,7 @@ const ALLOWED_COMMANDS = new Set([
 	'add-subtask',
 	'clear-subtasks',
 	'sync-readme',
-	'github',
+	'issues',
 	'analyze-complexity',
 	'expand',
 	'scope',
@@ -94,7 +94,7 @@ describe('formatHelp', () => {
 		expect(allRows().some((row) => row.name.startsWith('prime'))).toBe(false);
 	});
 
-	it.each(['loop', 'move', 'lang', 'scope', 'github'])(
+	it.each(['loop', 'move', 'lang', 'scope', 'issues'])(
 		'lists %s, which the help used to leave out',
 		(command) => {
 			expect(rowNames()).toContain(command);
@@ -116,10 +116,10 @@ describe('formatHelp', () => {
 		expect(rowNames()).not.toContain(command);
 	});
 
-	it('keeps a github subcommand hint on the github row', () => {
-		const github = allRows().find((row) => row.name.startsWith('github'));
+	it('keeps a subcommand hint on the issues row', () => {
+		const issues = allRows().find((row) => row.name.startsWith('issues'));
 
-		expect(github?.name).toBe('github <push|pull|status|unlink>');
+		expect(issues?.name).toBe('issues <push|pull|status|unlink>');
 	});
 
 	it('keeps a tags subcommand hint on the tags row', () => {
