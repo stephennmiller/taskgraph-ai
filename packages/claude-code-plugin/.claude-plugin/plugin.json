@@ -1,6 +1,6 @@
 {
 	"name": "taskgraph",
-	"version": "0.64.13",
+	"version": "0.64.14",
 	"description": "Task management for AI-driven development in Claude Code: slash commands, agents, and a taskgraph skill that plans, tracks and works the project's TaskGraph tasks.",
 	"author": {
 		"name": "Stephen Miller",
