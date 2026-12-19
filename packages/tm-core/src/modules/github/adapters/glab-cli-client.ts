@@ -297,7 +297,7 @@ export class GlabCliClient implements IssueClient {
 			{
 				command: 'glab',
 				tracker: 'GitLab',
-				extraArgs: ['--hostname', this.options.hostname],
+				extraArgs: [`--hostname=${this.options.hostname}`],
 				cwd: this.options.cwd,
 				timeoutMs: this.options.timeoutMs,
 				sleep: this.sleep

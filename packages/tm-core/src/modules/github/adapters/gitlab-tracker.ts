@@ -62,7 +62,7 @@ export class GitLabTracker implements IssueTracker {
 	async cliAvailable(): Promise<boolean> {
 		const { error } = await runCli(
 			'glab',
-			['auth', 'status', '--hostname', this.hostname],
+			['auth', 'status', `--hostname=${this.hostname}`],
 			{ cwd: this.projectRoot }
 		);
 		return !error;
@@ -73,7 +73,7 @@ export class GitLabTracker implements IssueTracker {
 		try {
 			const { stdout, error } = await runCli(
 				'glab',
-				['api', '--hostname', this.hostname, 'user'],
+				['api', `--hostname=${this.hostname}`, 'user'],
 				{ cwd: this.projectRoot, timeoutMs: 10_000 }
 			);
 			if (error) return null;

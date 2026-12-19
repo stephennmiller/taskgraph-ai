@@ -103,11 +103,11 @@ process.exit(found ? 0 : 1);
 				author: 'jane.doe'
 			}
 		]);
-		expect(calls()[0].args.slice(0, 4)).toEqual([
+		expect(calls()[0].args.slice(0, 3)).toEqual([
 			'api',
 			'-i',
-			'--hostname',
-			'gitlab.example.com'
+			// One argument, so a host can never read as a flag
+			'--hostname=gitlab.example.com'
 		]);
 	});
 
