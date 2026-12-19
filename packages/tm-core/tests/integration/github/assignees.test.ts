@@ -9,6 +9,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Task } from '../../../src/common/types/index.js';
+import { GitHubTracker } from '../../../src/modules/github/adapters/github-tracker.js';
 import { GitHubDomain } from '../../../src/modules/github/github-domain.js';
 import type { GitHubLink } from '../../../src/modules/github/types.js';
 import { FileStorage } from '../../../src/modules/storage/adapters/file-storage/file-storage.js';
@@ -34,7 +35,7 @@ describe('Task assignees', () => {
 		tmCore = await createTmCore({ projectPath: projectDir });
 		github = new FakeGitHub();
 		domain = new GitHubDomain(projectDir, {
-			clientFactory: () => github,
+			tracker: new GitHubTracker(projectDir, () => github),
 			getActiveTag: () => 'master'
 		});
 		domain.setTasksDomain(tmCore.tasks);

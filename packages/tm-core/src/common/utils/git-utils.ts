@@ -100,15 +100,6 @@ export function gitRef(ref: string): string {
 }
 
 /**
- * GitHub repository information
- */
-export interface GitHubRepoInfo {
-	name: string;
-	owner: { login: string };
-	defaultBranchRef: { name: string };
-}
-
-/**
  * Check if the specified directory is inside a git repository
  */
 export async function isGitRepository(projectRoot: string): Promise<boolean> {
@@ -212,36 +203,6 @@ export function runGh(
 }
 
 /**
- * Check if gh CLI is available and authenticated
- */
-export async function isGhCliAvailable(projectRoot?: string): Promise<boolean> {
-	const { error } = await runGh(['auth', 'status'], { cwd: projectRoot });
-	return !error;
-}
-
-/**
- * Get GitHub repository information using gh CLI
- */
-export async function getGitHubRepoInfo(
-	projectRoot: string
-): Promise<GitHubRepoInfo | null> {
-	if (!projectRoot) {
-		throw new Error('projectRoot is required for getGitHubRepoInfo');
-	}
-
-	const { stdout, error } = await runGh(
-		['repo', 'view', '--json', 'name,owner,defaultBranchRef'],
-		{ cwd: projectRoot }
-	);
-	if (error) return null;
-	try {
-		return JSON.parse(stdout) as GitHubRepoInfo;
-	} catch {
-		return null;
-	}
-}
-
-/**
  * Sanitize branch name to be a valid tag name
  */
 export function sanitizeBranchNameForTag(branchName: string): string {
@@ -278,21 +239,4 @@ export function isValidBranchForTag(branchName: string): boolean {
 	// Check if sanitized name would be meaningful
 	const sanitized = sanitizeBranchNameForTag(branchName);
 	return sanitized.length > 0 && sanitized !== 'unknown-branch';
-}
-
-/**
- * The signed-in GitHub user's login, lowercase, from `gh api user`; null when
- * gh is missing, signed out or doesn't answer within 10 seconds
- */
-export async function getGitHubLogin(cwd?: string): Promise<string | null> {
-	try {
-		const { stdout, error } = await runGh(['api', 'user', '--jq', '.login'], {
-			cwd,
-			timeoutMs: 10_000
-		});
-		const login = stdout.trim().toLowerCase();
-		return error || !login ? null : login;
-	} catch {
-		return null;
-	}
 }

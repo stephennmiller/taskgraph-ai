@@ -9,9 +9,9 @@ import type { TaskStatus } from '../../../common/types/index.js';
 import { createDependencyState } from '../../dependencies/dependency-check.js';
 import type {
 	BoardField,
-	GitHubClient,
+	IssueClient,
 	ProjectIssue
-} from '../adapters/github-client.interface.js';
+} from '../adapters/issue-tracker.interface.js';
 import type { GitHubLink, PlanStep, PushPlan, SyncTask } from '../types.js';
 import { getLink } from './sync-planner.js';
 
@@ -194,7 +194,7 @@ const notSynced = (reason: string) => `Project board not synced: ${reason}`;
  * says why
  */
 export async function planProjectBoard(
-	client: GitHubClient,
+	client: IssueClient,
 	raw: unknown,
 	repo: string,
 	steps: PlanStep[],
@@ -337,7 +337,7 @@ export interface Card {
  * @param all Every task in the tags, for dependency state; defaults to `tasks`
  */
 export async function readCards(
-	client: GitHubClient,
+	client: IssueClient,
 	raw: unknown,
 	repo: string,
 	tasks: SyncTask[],
@@ -409,7 +409,7 @@ export interface BoardCounts {
  * problem is a warning
  */
 export async function syncProjectBoard(
-	client: GitHubClient,
+	client: IssueClient,
 	board: BoardPlan,
 	repo: string,
 	pace: () => Promise<void>,

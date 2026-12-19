@@ -8,6 +8,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { GitHubTracker } from '../../../src/modules/github/adapters/github-tracker.js';
 import { GitHubDomain } from '../../../src/modules/github/github-domain.js';
 import { FileStorage } from '../../../src/modules/storage/adapters/file-storage/file-storage.js';
 import { createTmCore, type TmCore } from '../../../src/tm-core.js';
@@ -44,7 +45,7 @@ describe('GitHub push - project board', () => {
 		github.board = board();
 		project = { owner: 'acme', number: 1 };
 		domain = new GitHubDomain(projectDir, {
-			clientFactory: () => github,
+			tracker: new GitHubTracker(projectDir, () => github),
 			getActiveTag: () => 'master',
 			getProject: () => project
 		});

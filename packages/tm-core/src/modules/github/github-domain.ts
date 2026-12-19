@@ -8,17 +8,15 @@ import {
 	TaskGraphError
 } from '../../common/errors/taskgraph-error.js';
 import type { Task } from '../../common/types/index.js';
-import {
-	getGitHubLogin,
-	getGitHubRepoInfo,
-	isGhCliAvailable
-} from '../../common/utils/git-utils.js';
 import { untrustLoop } from '../loop/loop-trust.js';
 import type { ProgressMode } from '../storage/adapters/file-storage/progress-cache.js';
 import type { TasksDomain } from '../tasks/tasks-domain.js';
 import { nextTaskId } from '../tasks/utils/archive.js';
-import { GhCliClient } from './adapters/gh-cli-client.js';
-import type { GitHubClient } from './adapters/github-client.interface.js';
+import { GitHubTracker } from './adapters/github-tracker.js';
+import type {
+	IssueClient,
+	IssueTracker
+} from './adapters/issue-tracker.interface.js';
 import { GitHubProgress } from './github-progress.js';
 import {
 	blockedByWarning,
@@ -67,8 +65,8 @@ type ScopeOptions = Pick<
 >;
 
 export interface GitHubDomainOptions {
-	/** Build a client for `owner/name`; defaults to the `gh` CLI client */
-	clientFactory?: (repo: string) => GitHubClient;
+	/** The tracker tasks sync with; defaults to GitHub through the `gh` CLI */
+	tracker?: IssueTracker;
 	/** Tag pushed when a push names none; without it every tag is pushed */
 	getActiveTag?: () => string;
 	/** Milestone title per tag that push puts new issues in (`github.milestones`) */
@@ -94,11 +92,13 @@ export class GitHubDomain {
 	private readonly prepared = new WeakMap<PushPlan, Prepared>();
 	/** Status changes written straight to GitHub, and the outbox */
 	readonly progress: GitHubProgress;
+	private readonly tracker: IssueTracker;
 
 	constructor(
 		private readonly projectRoot: string,
 		private readonly options: GitHubDomainOptions = {}
 	) {
+		this.tracker = options.tracker ?? new GitHubTracker(projectRoot);
 		this.progress = new GitHubProgress(this, projectRoot, options);
 	}
 
@@ -109,10 +109,10 @@ export class GitHubDomain {
 
 	/** Is `gh` usable, which repo would be used, and how many tasks are linked */
 	async status(options: { repo?: string } = {}): Promise<GitHubStatus> {
-		const ghAvailable = await isGhCliAvailable(this.projectRoot);
+		const ghAvailable = await this.tracker.cliAvailable();
 		let repo: string | null = options.repo ?? null;
 		if (!repo && ghAvailable) {
-			repo = await this.detectRepo();
+			repo = await this.tracker.detectRepo();
 		}
 		const tasks = await this.loadTasks();
 		const linkedTasks = tasks.filter((t) => t.task.metadata?.github).length;
@@ -130,7 +130,7 @@ export class GitHubDomain {
 	 * Asked once per process; watch mode re-lists often
 	 */
 	currentLogin(): Promise<string | null> {
-		this.login ??= getGitHubLogin(this.projectRoot);
+		this.login ??= this.tracker.viewer();
 		return this.login;
 	}
 
@@ -554,7 +554,7 @@ export class GitHubDomain {
 	}
 
 	async resolveRepo(repo?: string): Promise<string> {
-		const resolved = repo ?? (await this.detectRepo());
+		const resolved = repo ?? (await this.tracker.detectRepo());
 		if (!resolved) {
 			throw errorWithHint(
 				ERROR_CODES.MISSING_CONFIGURATION,
@@ -565,10 +565,8 @@ export class GitHubDomain {
 		return resolved;
 	}
 
-	client(repo: string): GitHubClient {
-		return this.options.clientFactory
-			? this.options.clientFactory(repo)
-			: new GhCliClient(repo, { cwd: this.projectRoot });
+	client(repo: string): IssueClient {
+		return this.tracker.client(repo);
 	}
 
 	/** The one tag a push covers, or undefined for every tag */
@@ -581,11 +579,6 @@ export class GitHubDomain {
 		}
 		if (options.allTags) return undefined;
 		return options.tag ?? this.options.getActiveTag?.();
-	}
-
-	private async detectRepo(): Promise<string | null> {
-		const info = await getGitHubRepoInfo(this.projectRoot);
-		return info ? `${info.owner.login}/${info.name}` : null;
 	}
 
 	requireTasks(): TasksDomain {

@@ -6,7 +6,7 @@
  */
 
 import { getCurrentBranch } from '../../../common/utils/git-utils.js';
-import type { GitHubClient } from '../adapters/github-client.interface.js';
+import type { IssueClient } from '../adapters/issue-tracker.interface.js';
 
 const messageOf = (error: unknown) =>
 	error instanceof Error ? error.message : String(error);
@@ -16,7 +16,7 @@ const messageOf = (error: unknown) =>
  * lowest, when several do); a warning when GitHub can't say
  */
 export async function closingPullRequests(
-	client: GitHubClient,
+	client: IssueClient,
 	numbers: number[]
 ): Promise<{ closing: Map<number, number>; warnings: string[] }> {
 	const closing = new Map<number, number>();
@@ -43,7 +43,7 @@ export async function closingPullRequests(
  */
 export async function branchWarning(
 	projectRoot: string,
-	client: GitHubClient
+	client: IssueClient
 ): Promise<string | undefined> {
 	const branch = await getCurrentBranch(projectRoot);
 	if (!branch || branch === 'HEAD') return undefined;

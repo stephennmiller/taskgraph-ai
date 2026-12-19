@@ -8,6 +8,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { Task } from '../../../src/common/types/index.js';
+import { GitHubTracker } from '../../../src/modules/github/adapters/github-tracker.js';
 import { GitHubDomain } from '../../../src/modules/github/github-domain.js';
 import type { RemoteIssue } from '../../../src/modules/github/types.js';
 import { FileStorage } from '../../../src/modules/storage/adapters/file-storage/file-storage.js';
@@ -47,7 +48,7 @@ describe('GitHub push - integration', () => {
 		tmCore = await createTmCore({ projectPath: projectDir });
 		github = new InMemoryGitHub();
 		domain = new GitHubDomain(projectDir, {
-			clientFactory: () => github,
+			tracker: new GitHubTracker(projectDir, () => github),
 			getMilestones: milestones && (() => milestones),
 			getIssueTypes: issueTypes && (() => issueTypes),
 			now: () => new Date('2026-01-01T00:00:00.000Z')

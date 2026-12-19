@@ -1,5 +1,6 @@
 /**
- * @fileoverview The GitHub operations the push needs. Implemented by the
+ * @fileoverview Where tasks sync to: an issue tracker (GitHub today), and
+ * the issue operations push, pull and import need. GitHub's are done by the
  * `gh` CLI client; tests use an in-memory one.
  */
 
@@ -52,7 +53,20 @@ export interface ProjectIssue {
 	item?: { id: string } & Partial<Record<BoardField, string>>;
 }
 
-export interface GitHubClient {
+/** The issue tracker a project syncs with, and how to reach it */
+export interface IssueTracker {
+	/** Name shown to people, such as `GitHub` */
+	readonly name: string;
+	/** Is the tracker's CLI installed and signed in */
+	cliAvailable(): Promise<boolean>;
+	/** The signed-in account's login, lowercase; null when signed out */
+	viewer(): Promise<string | null>;
+	/** `owner/name` of the project's repository, from the checkout; null when none */
+	detectRepo(): Promise<string | null>;
+	client(repo: string): IssueClient;
+}
+
+export interface IssueClient {
 	getRepo(): Promise<RepoInfo>;
 	/** Login of the account the client acts as */
 	getViewer(): Promise<string>;

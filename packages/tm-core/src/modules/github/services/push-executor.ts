@@ -9,7 +9,7 @@
 import type { TaskStatus } from '../../../common/types/index.js';
 import type { TasksDomain } from '../../tasks/tasks-domain.js';
 import { assigneeOf } from '../../tasks/utils/assignee.js';
-import type { GitHubClient } from '../adapters/github-client.interface.js';
+import type { IssueClient } from '../adapters/issue-tracker.interface.js';
 import type {
 	GitHubLink,
 	PlanStep,
@@ -40,7 +40,7 @@ import { getLink } from './sync-planner.js';
 type TaskWriter = Pick<TasksDomain, 'modifyTask'>;
 
 export interface ExecutorDeps {
-	client: GitHubClient;
+	client: IssueClient;
 	tasks: TaskWriter;
 	/** Issues as listed for the plan; an update keeps their other labels */
 	remote: RemoteIssue[];
@@ -404,7 +404,7 @@ export async function executePush(
  * repo doesn't have adds a warning; its issues are created without one
  */
 async function resolveMilestones(
-	client: GitHubClient,
+	client: IssueClient,
 	repo: string,
 	tags: Set<string>,
 	titles: ReadonlyMap<string, string> | undefined,
@@ -434,7 +434,7 @@ async function resolveMilestones(
  * issues are created without a type
  */
 async function resolveIssueTypes(
-	client: GitHubClient,
+	client: IssueClient,
 	repo: string,
 	tags: Set<string>,
 	names: ReadonlyMap<string, string> | undefined,
