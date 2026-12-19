@@ -165,7 +165,9 @@ export type {
 export {
 	GitHubDomain,
 	GitHubTracker,
+	GitLabTracker,
 	GhCliClient,
+	GlabCliClient,
 	renderIssue,
 	planSync
 } from './modules/github/index.js';

@@ -23,6 +23,8 @@ const plain = (text: string) => stripVTControlCharacters(text);
 describe('formatStatus', () => {
 	it('prints a row per check, with the linked tasks out of all of them', () => {
 		const text = formatStatus({
+			tracker: 'GitHub',
+			cli: 'gh',
 			ghAvailable: true,
 			repo: 'acme/app',
 			linkedTasks: 2,
@@ -40,8 +42,31 @@ describe('formatStatus', () => {
 		);
 	});
 
+	it('names glab and GitLab for a GitLab project', () => {
+		const text = formatStatus({
+			tracker: 'GitLab',
+			cli: 'glab',
+			ghAvailable: false,
+			repo: null,
+			linkedTasks: 0,
+			unlinkedTasks: 1,
+			progress: 'file',
+			queued: 0
+		});
+
+		expect(plain(text)).toBe(
+			[
+				'✗ glab CLI  not available',
+				'  Install the GitLab CLI, then run glab auth login',
+				'– Linked    0 of 1 task'
+			].join('\n')
+		);
+	});
+
 	it('puts the fix under a failed check, and counts one task as one', () => {
 		const text = formatStatus({
+			tracker: 'GitHub',
+			cli: 'gh',
 			ghAvailable: false,
 			repo: null,
 			linkedTasks: 0,
@@ -62,6 +87,8 @@ describe('formatStatus', () => {
 
 	it('shows progress on GitHub and how to send what is queued', () => {
 		const text = formatStatus({
+			tracker: 'GitHub',
+			cli: 'gh',
 			ghAvailable: true,
 			repo: 'acme/app',
 			linkedTasks: 1,
@@ -80,6 +107,8 @@ describe('formatStatus', () => {
 
 	it('says how to name the repo when gh is signed in and finds none', () => {
 		const text = formatStatus({
+			tracker: 'GitHub',
+			cli: 'gh',
 			ghAvailable: true,
 			repo: null,
 			linkedTasks: 0,
@@ -100,6 +129,8 @@ describe('formatStatus', () => {
 
 	it('removes escape sequences from the repo name', () => {
 		const text = formatStatus({
+			tracker: 'GitHub',
+			cli: 'gh',
 			ghAvailable: true,
 			repo: 'acme/app\u001b[2J',
 			linkedTasks: 0,

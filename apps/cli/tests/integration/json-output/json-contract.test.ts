@@ -785,12 +785,14 @@ describe('--json contract', () => {
 			shapeOf(json(['github', 'status', '--repo', 'acme/app', '--json']))
 		).toMatchInlineSnapshot(`
 			{
+			  "cli": "string",
 			  "ghAvailable": "boolean",
 			  "linkedTasks": "number",
 			  "progress": "string",
 			  "queued": "number",
 			  "repo": "string",
 			  "schemaVersion": "number",
+			  "tracker": "string",
 			  "unlinkedTasks": "number",
 			}
 		`);

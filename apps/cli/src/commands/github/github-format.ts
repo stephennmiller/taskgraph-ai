@@ -265,23 +265,23 @@ export function formatStatus(status: GitHubStatus): string {
 		[mark: string, label: string, value: string, fix?: string]
 	> = [
 		status.ghAvailable
-			? [pass, 'gh CLI', 'signed in']
+			? [pass, `${status.cli} CLI`, 'signed in']
 			: [
 					fail,
-					'gh CLI',
+					`${status.cli} CLI`,
 					'not available',
-					'Install the GitHub CLI, then run `gh auth login`'
+					`Install the ${status.tracker} CLI, then run \`${status.cli} auth login\``
 				]
 	];
 	if (status.repo) {
 		rows.push([pass, 'Repo', status.repo]);
 	} else if (status.ghAvailable) {
-		// Without gh the repo was never looked for; the row above says what to fix
+		// Without the CLI the repo was never looked for; the row above says what to fix
 		rows.push([
 			fail,
 			'Repo',
 			'not detected',
-			'Pass `--repo owner/name`, or run this in a GitHub checkout'
+			`Pass \`--repo owner/name\`, or run this in a ${status.tracker} checkout`
 		]);
 	}
 	rows.push([

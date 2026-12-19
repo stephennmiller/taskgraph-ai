@@ -1,7 +1,7 @@
 /**
  * @fileoverview IssueClient backed by `gh api`.
  *
- * Every call goes through `runGh` (execFile with an argument array). Request
+ * Every call goes through `apiRequest` (execFile with an argument array). Request
  * bodies are written to stdin (`--input -`), never put on the command line, so
  * titles and bodies can contain any characters without shell interpretation.
  */
@@ -10,8 +10,8 @@ import {
 	ERROR_CODES,
 	TaskGraphError
 } from '../../../common/errors/taskgraph-error.js';
-import { runGh } from '../../../common/utils/git-utils.js';
 import type { LabelSpec, RemoteIssue, RepoInfo } from '../types.js';
+import { apiRequest, defaultSleep } from './cli-api.js';
 import type {
 	BoardField,
 	CreateIssueInput,
@@ -44,8 +44,6 @@ function isGitHubRepo(repo: string): boolean {
 }
 
 const PAGE_SIZE = 100;
-const MAX_RETRIES = 3;
-const MAX_WAIT_MS = 120_000;
 /** Issues read per GraphQL query */
 const GRAPHQL_BATCH = 50;
 
@@ -55,12 +53,6 @@ export interface GhCliClientOptions {
 	sleep?: (ms: number) => Promise<void>;
 	/** How long one gh call may run; defaults to 60 seconds */
 	timeoutMs?: number;
-}
-
-interface GhResponse {
-	status: number;
-	headers: Record<string, string>;
-	data: any;
 }
 
 interface RawIssue {
@@ -76,9 +68,6 @@ interface RawIssue {
 	user?: { login: string } | null;
 	author_association?: string;
 }
-
-const defaultSleep = (ms: number) =>
-	new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 function toRemoteIssue(raw: RawIssue): RemoteIssue {
 	return {
@@ -96,39 +85,6 @@ function toRemoteIssue(raw: RawIssue): RemoteIssue {
 		author: raw.user?.login,
 		authorAssociation: raw.author_association
 	};
-}
-
-/** Split `gh api -i` output into status, headers and JSON body */
-function parseResponse(stdout: string): GhResponse {
-	let rest = stdout;
-	let status = 0;
-	let headers: Record<string, string> = {};
-	// A redirect can put several header blocks in front of the body
-	while (rest.startsWith('HTTP/')) {
-		const split = rest.search(/\r?\n\r?\n/);
-		const head = split === -1 ? rest : rest.slice(0, split);
-		const [statusLine, ...headerLines] = head.split(/\r?\n/);
-		status = Number(statusLine.split(' ')[1]);
-		headers = {};
-		for (const line of headerLines) {
-			const idx = line.indexOf(':');
-			if (idx > 0) {
-				headers[line.slice(0, idx).trim().toLowerCase()] = line
-					.slice(idx + 1)
-					.trim();
-			}
-		}
-		rest = split === -1 ? '' : rest.slice(split).replace(/^\r?\n\r?\n/, '');
-	}
-	let data: any = null;
-	if (rest.trim()) {
-		try {
-			data = JSON.parse(rest);
-		} catch {
-			data = rest;
-		}
-	}
-	return { status, headers, data };
 }
 
 export class GhCliClient implements IssueClient {
@@ -459,40 +415,18 @@ export class GhCliClient implements IssueClient {
 		return data.data;
 	}
 
-	private async request(
-		method: string,
-		path: string,
-		body?: unknown
-	): Promise<GhResponse> {
-		const args = ['api', '-i', '-X', method, path];
-		if (body !== undefined) args.push('--input', '-');
-		const input = body === undefined ? undefined : JSON.stringify(body);
-
-		for (let attempt = 0; ; attempt++) {
-			const { stdout, stderr } = await runGh(args, {
+	private request(method: string, path: string, body?: unknown) {
+		return apiRequest(
+			{
+				command: 'gh',
+				tracker: 'GitHub',
 				cwd: this.options.cwd,
-				input,
-				timeoutMs: this.options.timeoutMs
-			});
-			const response = parseResponse(stdout);
-			if (response.status > 0 && response.status < 400) return response;
-
-			const retryAfter = Number(response.headers['retry-after']);
-			const rateLimited = response.status === 403 || response.status === 429;
-			if (rateLimited && retryAfter > 0 && attempt < MAX_RETRIES) {
-				await this.sleep(Math.min(retryAfter * 1000, MAX_WAIT_MS));
-				continue;
-			}
-
-			const message =
-				(response.data && response.data.message) ||
-				stderr.trim() ||
-				'gh failed';
-			throw new TaskGraphError(
-				`GitHub request ${method} ${path} failed (${response.status || 'no response'}): ${message}`,
-				ERROR_CODES.API_ERROR,
-				{ operation: 'gh-api', resource: path }
-			);
-		}
+				timeoutMs: this.options.timeoutMs,
+				sleep: this.sleep
+			},
+			method,
+			path,
+			body
+		);
 	}
 }

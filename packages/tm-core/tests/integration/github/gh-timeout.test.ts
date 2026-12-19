@@ -8,7 +8,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { runGh } from '../../../src/common/utils/git-utils.js';
+import { runCli } from '../../../src/common/utils/git-utils.js';
 import { GhCliClient } from '../../../src/modules/github/adapters/gh-cli-client.js';
 import { GitHubTracker } from '../../../src/modules/github/adapters/github-tracker.js';
 import { GitHubDomain } from '../../../src/modules/github/github-domain.js';
@@ -115,7 +115,7 @@ describe.skipIf(process.platform === 'win32')('gh that exits early', () => {
 	});
 
 	it('reports the exit instead of crashing on EPIPE for a large body', async () => {
-		const result = await runGh(['api', '--input', '-'], {
+		const result = await runCli('gh', ['api', '--input', '-'], {
 			input: 'x'.repeat(1024 * 1024)
 		});
 
