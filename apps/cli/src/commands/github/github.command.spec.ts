@@ -130,7 +130,7 @@ describe('GithubCommand', () => {
 			})
 		};
 		command = new GithubCommand();
-		(command as any).tmCore = { github };
+		(command as any).tmCore = { github: { ...github, trackerName: 'GitHub' } };
 		confirm.mockResolvedValue(true);
 		(command as any).isInteractive = () => true;
 	});
@@ -138,6 +138,11 @@ describe('GithubCommand', () => {
 	afterEach(() => {
 		vi.clearAllMocks();
 		logSpy.mockRestore();
+	});
+
+	it('is named issues and still answers to github', () => {
+		expect(command.name()).toBe('issues');
+		expect(command.aliases()).toEqual(['github']);
 	});
 
 	describe('status', () => {
@@ -239,7 +244,7 @@ describe('GithubCommand', () => {
 
 			expect(output()).toContain('conflict');
 			expect(output()).toContain('blocked');
-			expect(output()).toContain('taskgraph github push');
+			expect(output()).toContain('taskgraph issues push');
 		});
 
 		it('reports up to date without asking or writing', async () => {
@@ -481,7 +486,7 @@ describe('GithubCommand', () => {
 				'  #40  12  Fix login now',
 				'  #41   7  Ship it  linked',
 				'1 new · 1 linked to an existing task · 5 already linked',
-				'Next: taskgraph github pull -y once issues close'
+				'Next: taskgraph issues pull -y once issues close'
 			]);
 		});
 

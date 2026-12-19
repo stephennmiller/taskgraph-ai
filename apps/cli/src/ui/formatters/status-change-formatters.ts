@@ -96,7 +96,7 @@ export function formatReadyAfterDone(
 export function formatGitHubQueued(reason?: string): string {
 	const line =
 		theme.muted('Saved locally; the next ') +
-		theme.brand('taskgraph github push') +
+		theme.brand('taskgraph issues push') +
 		theme.muted(' sends it to GitHub');
 	if (reason === undefined) return line;
 	return `${theme.muted(`GitHub not updated: ${terminalSafe(reason)}`)}\n${line}`;

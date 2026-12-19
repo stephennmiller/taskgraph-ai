@@ -1623,7 +1623,7 @@
       {
         "title": "GitLab support phase 4: neutral sync command, MCP and docs (#1266)",
         "description": "One neutral sync command with github as alias, MCP tools, docs.",
-        "status": "pending",
+        "status": "done",
         "priority": "medium",
         "dependencies": [
           "123"
@@ -1631,6 +1631,7 @@
         "details": "",
         "testStrategy": "",
         "subtasks": [],
+        "updatedAt": "2026-12-19T16:54:32.009Z",
         "createdAt": "2026-12-19T16:09:26.452Z",
         "id": "125"
       }

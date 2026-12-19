@@ -1,6 +1,6 @@
 /**
  * @fileoverview github_push MCP tool
- * Create or update GitHub issues for tasks (one way, previewed by default)
+ * Create or update GitHub or GitLab issues for tasks (one way, previewed by default)
  */
 
 import { neutralizeTaskData, TASK_DATA_NOTE } from '@tm/core';
@@ -22,7 +22,7 @@ const PushSchema = z.object({
 		.optional()
 		.default(true)
 		.describe(
-			'Preview the plan without writing to GitHub (default: true). Pass false to create and update issues.'
+			'Preview the plan without writing to the issues (default: true). Pass false to create and update issues.'
 		),
 	tag: z.string().optional().describe('Tag to push (default: the active tag)'),
 	allTags: z.boolean().optional().describe('Push every tag instead of one'),
@@ -55,10 +55,10 @@ export function registerGithubPushTool(server: FastMCP) {
 	server.addTool({
 		name: 'github_push',
 		description:
-			'Push tasks to GitHub Issues through the gh CLI: creates issues, updates changed ones and closes finished ones. Runs as a dry run unless dryRun is false, so call it once to review the plan before writing.',
+			'Push tasks to GitHub or GitLab issues (picked from the git remote) through the gh or glab CLI: creates issues, updates changed ones and closes finished ones. Runs as a dry run unless dryRun is false, so call it once to review the plan before writing.',
 		parameters: PushSchema,
 		annotations: {
-			title: 'Push Tasks to GitHub',
+			title: 'Push Tasks to Issues',
 			readOnlyHint: false,
 			destructiveHint: false,
 			openWorldHint: true
@@ -71,7 +71,7 @@ export function registerGithubPushTool(server: FastMCP) {
 
 				try {
 					log.info(
-						`Pushing tasks to GitHub for ${projectRoot} (dryRun: ${dryRun})`
+						`Pushing tasks to issues for ${projectRoot} (dryRun: ${dryRun})`
 					);
 					const result = await tmCore.github.push({
 						...rest,
@@ -90,7 +90,7 @@ export function registerGithubPushTool(server: FastMCP) {
 						result: {
 							success: false,
 							error: {
-								message: `Failed to push to GitHub: ${errorMessage(error)}`
+								message: `Failed to push to ${tmCore.github.trackerName}: ${errorMessage(error)}`
 							}
 						},
 						log,

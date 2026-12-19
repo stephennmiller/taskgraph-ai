@@ -73,6 +73,7 @@
 							"capabilities/github-sync",
 							"capabilities/github-project-board",
 							"capabilities/github-progress",
+							"capabilities/gitlab-sync",
 							"capabilities/merge-driver",
 							"capabilities/json-output",
 							"capabilities/grok-bot"
