@@ -64,7 +64,7 @@
 		"llm"
 	],
 	"author": "Stephen Miller",
-	"license": "MIT WITH Commons-Clause",
+	"license": "SEE LICENSE IN LICENSE",
 	"dependencies": {
 		"@types/turndown": "^5.0.6",
 		"ai": "^7.0.143",
