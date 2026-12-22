@@ -283,19 +283,6 @@ export function renderMarkdown(
 		}) as MarkedExtension
 	);
 
-	// marked-terminal prints list items' inline markdown (**bold**, `code`)
-	// literally; render their inline tokens instead.
-	renderer.use({
-		renderer: {
-			text(token) {
-				if (typeof token === 'object' && 'tokens' in token && token.tokens) {
-					return this.parser.parseInline(token.tokens);
-				}
-				return typeof token === 'string' ? token : token.text;
-			}
-		}
-	});
-
 	const rendered = renderer.parse(markdown.trim(), { async: false }) as string;
 	return wrapListItems(rendered.trimEnd(), columns);
 }
