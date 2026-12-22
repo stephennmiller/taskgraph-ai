@@ -97,3 +97,6 @@ dev-debug.log
 
 # npm run evals output; evals/baseline.json is the committed run
 evals/results/
+
+# Personal Claude Code settings
+.claude/settings.local.json
