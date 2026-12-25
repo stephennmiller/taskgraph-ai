@@ -201,6 +201,12 @@ export function readConfigJson(
 }
 
 /**
+ * A killed save must not leave an empty config file, and a command running
+ * alongside must not read half of one
+ */
+const ATOMIC = { atomic: true };
+
+/**
  * Write a config to config.json and config.local.json. Per-machine settings
  * go to config.local.json (gitignored), the rest to config.json, so a
  * per-machine setting an earlier release wrote to config.json moves to the
@@ -237,7 +243,8 @@ export function writeSplitConfig(rootPath: string, config: JsonObject): void {
 				toSavedConfig(config, currentShared, DEFAULT_PROJECT_CONFIG),
 				null,
 				2
-			)
+			),
+			ATOMIC
 		);
 		return;
 	}
@@ -254,7 +261,8 @@ export function writeSplitConfig(rootPath: string, config: JsonObject): void {
 		writeProjectFile(
 			rootPath,
 			localPath,
-			`${JSON.stringify(local, null, 2)}\n`
+			`${JSON.stringify(local, null, 2)}\n`,
+			ATOMIC
 		);
 	}
 	writeProjectFile(
@@ -264,7 +272,8 @@ export function writeSplitConfig(rootPath: string, config: JsonObject): void {
 			toSavedConfig(shared, currentShared, DEFAULT_PROJECT_CONFIG),
 			null,
 			2
-		)
+		),
+		ATOMIC
 	);
 }
 

@@ -178,4 +178,33 @@ describe('writeSplitConfig', () => {
 			modelId: 'gpt-5'
 		});
 	});
+
+	// A truncate-and-write leaves an empty file when the process is killed
+	// midway, and a command running alongside reads half a file
+	it.each(['config.json', 'config.local.json', 'broken config.local.json'])(
+		'replaces files instead of rewriting them in place (%s)',
+		(scenario) => {
+			const file = scenario === 'config.local.json' ? scenario : 'config.json';
+			write('config.json', '{"global":{"logLevel":"warn"}}');
+			if (scenario === 'config.local.json') write(file, '{}');
+			if (scenario.startsWith('broken')) write('config.local.json', '{');
+			const before = fs.readFileSync(
+				path.join(root, '.taskgraph', file),
+				'utf8'
+			);
+			// A second name for the old file: an in-place write changes it too
+			const old = path.join(root, 'old');
+			fs.linkSync(path.join(root, '.taskgraph', file), old);
+
+			writeSplitConfig(root, {
+				global: { logLevel: 'debug' },
+				claudeCode: { pathToClaudeCodeExecutable: '/opt/claude' }
+			});
+
+			expect(fs.readFileSync(old, 'utf8')).toBe(before);
+			expect(
+				fs.readFileSync(path.join(root, '.taskgraph', file), 'utf8')
+			).not.toBe(before);
+		}
+	);
 });
