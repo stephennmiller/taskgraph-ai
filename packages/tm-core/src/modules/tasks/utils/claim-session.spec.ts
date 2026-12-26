@@ -4,7 +4,12 @@ import type { Task } from '../../../common/types/index.js';
 import { createSubtask, createTask } from '../../../testing/task-fixtures.js';
 import { setTaskStatusIn } from '../../storage/adapters/file-storage/task-updates.js';
 import { claimNextInTasks } from './claim-next.js';
-import { claimOnStart, currentSession, isStaleClaim } from './claim-session.js';
+import {
+	claimOnStart,
+	currentSession,
+	isStaleClaim,
+	renewClaimsIn
+} from './claim-session.js';
 import { selectNextTask } from './next-task.js';
 import { buildPrimeContext, findUnnotedInProgress } from './prime-context.js';
 
@@ -224,12 +229,52 @@ describe('which claims hide a task', () => {
 		expect(isStaleClaim(metadata)).toBe(true);
 	});
 
+	it('stays live to a server that ran while the machine slept', () => {
+		// process.uptime() doesn't count the sleep
+		const awake = process.uptime() - 8 * 3600;
+		vi.spyOn(process, 'uptime').mockReturnValue(awake);
+
+		expect(isStaleClaim(started(a)[0].metadata)).toBe(false);
+		vi.restoreAllMocks();
+	});
+
 	it("can't tell from a sandbox that doesn't show its own Claude Code", () => {
 		vi.stubEnv('CLAUDE_PID', String(deadPid()));
 
 		expect(isStaleClaim(started(session('gone', deadPid()))[0].metadata)).toBe(
 			false
 		);
+	});
+});
+
+describe('renewClaimsIn', () => {
+	const resumed = session('gone', process.ppid);
+
+	it("puts a resumed session's process on its own dead claims", () => {
+		const parent = createTask({
+			id: 1,
+			title: 'Task',
+			subtasks: [createSubtask({ id: 1, title: 'Sub', parentId: '1' })]
+		});
+		const before = start([parent], '1.1', session('gone', deadPid())).tasks!;
+
+		const tasks = renewClaimsIn(before, resumed)!;
+
+		expect(tasks[0].subtasks[0].metadata).toMatchObject({
+			claimedBy: 'gone',
+			claimSession: resumed.process,
+			claimVia: 'set-status'
+		});
+		expect(isStaleClaim(tasks[0].subtasks[0].metadata)).toBe(false);
+		expect(renewClaimsIn(tasks, resumed)).toBeNull();
+	});
+
+	it("leaves another session's claims, and a session whose process is unknown", () => {
+		const dead = started(session('gone', deadPid()));
+
+		expect(renewClaimsIn(dead, b)).toBeNull();
+		expect(renewClaimsIn(dead, session('gone'))).toBeNull();
+		expect(renewClaimsIn(dead, undefined)).toBeNull();
 	});
 });
 

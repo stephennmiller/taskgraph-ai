@@ -38,7 +38,8 @@
  *   the higher one, lists of plain values (dependencies, tags) take both
  *   sides' additions and removals, `details` that both sides appended to
  *   keeps both appendices, and a tag's `taskCount`/`completedCount` are
- *   recounted.
+ *   recounted. Who claimed a task (claim.ts) merges as one value: the later
+ *   claim, or none when either side gave the task up.
  * - A task removed on one side and changed on the other is kept, as a
  *   conflict. Removed on one side and untouched on the other, it goes.
  *
@@ -48,6 +49,7 @@
  */
 
 import { archivedTasksById } from '../../tasks/utils/archive.js';
+import { CLAIM_KEYS, withoutClaim } from '../../tasks/utils/claim.js';
 import { normalizeTaskStatuses } from '../../tasks/utils/legacy-status.js';
 import {
 	type ParentDoneGuard,
@@ -317,6 +319,23 @@ function mergeField(
 	if (isObject(ours) && isObject(theirs)) {
 		return mergeObject(isObject(base) ? base : {}, ours, theirs, path, id, ctx);
 	}
+	// Metadata that was only a claim goes when the task is given up
+	if (
+		id !== undefined &&
+		path === 'metadata' &&
+		(ours === undefined || theirs === undefined) &&
+		isObject(ours ?? theirs)
+	) {
+		const merged = mergeObject(
+			isObject(base) ? base : {},
+			(ours ?? {}) as Json,
+			(theirs ?? {}) as Json,
+			path,
+			id,
+			ctx
+		);
+		return Object.keys(merged).length > 0 ? merged : undefined;
+	}
 	if (isItemList(ours) && isItemList(theirs)) {
 		return mergeItems(isItemList(base) ? base : [], ours, theirs, id, ctx);
 	}
@@ -347,6 +366,31 @@ function mergeField(
 	return ours === undefined ? theirs : ours;
 }
 
+/**
+ * Both sides' metadata with one claim, when both changed it: nobody can
+ * choose between two session IDs, and mixed keys would name the wrong process
+ */
+function settleClaims(base: Json, ours: Json, theirs: Json): [Json, Json] {
+	const claimOf = (metadata: Json): Json =>
+		Object.fromEntries(
+			CLAIM_KEYS.filter((key) => own(metadata, key) !== undefined).map(
+				(key) => [key, own(metadata, key)]
+			)
+		);
+	const [was, mine, other] = [base, ours, theirs].map(claimOf);
+	if (same(mine, other) || same(was, mine) || same(was, other)) {
+		return [ours, theirs];
+	}
+	const givenUp = !mine.claimedBy || !other.claimedBy;
+	const later =
+		Date.parse(String(other.claimedAt)) > Date.parse(String(mine.claimedAt));
+	const claim = givenUp ? {} : later ? other : mine;
+	return [
+		{ ...withoutClaim(ours), ...claim },
+		{ ...withoutClaim(theirs), ...claim }
+	];
+}
+
 function mergeObject(
 	base: Json,
 	ours: Json,
@@ -355,6 +399,9 @@ function mergeObject(
 	id: string | undefined,
 	ctx: Context
 ): Json {
+	if (id !== undefined && path === 'metadata') {
+		[ours, theirs] = settleClaims(base, ours, theirs);
+	}
 	const keys = [
 		...new Set([
 			...Object.keys(ours),

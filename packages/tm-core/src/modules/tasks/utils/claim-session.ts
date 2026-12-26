@@ -16,6 +16,7 @@ import {
 	LOOP_CHILD_ENV,
 	PARALLEL_WORKER_ENV
 } from '../../../common/constants/auto-update.js';
+import type { Subtask, Task } from '../../../common/types/index.js';
 import { sessionIdFrom, userName, withoutClaim } from './claim.js';
 
 type Metadata = Record<string, unknown> | undefined;
@@ -90,8 +91,10 @@ function reusedSince(pid: number, claimedAt: unknown): boolean {
 	try {
 		// Against this process, whose start is known: a container's uptime may
 		// not count from the same boot as /proc/<pid>/stat. 100 ticks a second.
+		// Not process.uptime(), which stops while a laptop sleeps: an MCP server
+		// or loop left running would then see every process as started later.
 		const later = (startTicks(pid) - startTicks('self')) * 10;
-		return Date.now() - process.uptime() * 1000 + later > latest;
+		return performance.timeOrigin + later > latest;
 	} catch {
 		return false;
 	}
@@ -128,6 +131,44 @@ function claimState(metadata: Metadata): 'live' | 'dead' | 'unknown' {
  */
 export function isStaleClaim(metadata: Metadata): boolean {
 	return claimState(metadata) === 'dead';
+}
+
+/**
+ * Put `session`'s process on its own in-progress claims whose Claude Code is
+ * gone: a resumed session (`claude --resume`) keeps its ID in a new process,
+ * and its claims would otherwise look like a dead session's to take over
+ * @returns The changed tasks, or null when there are none to renew
+ */
+export function renewClaimsIn(
+	tasks: Task[],
+	session: ClaimSession | undefined
+): Task[] | null {
+	if (!session?.process) return null;
+	const claimedAt = new Date().toISOString();
+	let changed = false;
+	const renew = <T extends Task | Subtask>(item: T): T => {
+		const { metadata } = item;
+		if (
+			item.status !== 'in-progress' ||
+			metadata?.claimedBy !== session.id ||
+			isPid(metadata.claimPid) ||
+			!isStaleClaim(metadata)
+		) {
+			return item;
+		}
+		changed = true;
+		return {
+			...item,
+			metadata: { ...metadata, claimedAt, claimSession: session.process }
+		};
+	};
+	const renewed = tasks.map((task) => {
+		const own = renew(task);
+		return own.subtasks?.length
+			? { ...own, subtasks: own.subtasks.map(renew) }
+			: own;
+	});
+	return changed ? renewed : null;
 }
 
 /** Made by this session, or before a /clear in the same Claude Code */

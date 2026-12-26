@@ -101,4 +101,17 @@ describe('two sessions in one project', () => {
 		run(['log-todos'], b, todos);
 		expect(fs.readFileSync(tasksPath, 'utf8')).toContain('Fix typo');
 	}, 120000);
+
+	it('keeps the task with a resumed session, which has a new process', async () => {
+		run(['next', '--claim'], a());
+		const gone = new Promise((resolve) => claudeA.once('exit', resolve));
+		claudeA.kill();
+		await gone;
+		claudeA = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)']);
+
+		expect(run(['prime', '--current'], a()).stdout).toContain('Build the');
+
+		expect(run(['next', '--claim'], b).stdout).toContain('Nothing ready');
+		expect(run(['prime', '--current'], b).stdout).toBe('');
+	}, 120000);
 });

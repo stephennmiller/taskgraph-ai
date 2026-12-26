@@ -111,7 +111,7 @@ Pick another with taskgraph next --claim, or take it over with
 taskgraph set-status 1 in-progress --force
 ```
 
-Nothing is locked: any status can still be set from anywhere, `--force` takes the task over, and once the session ends the claim no longer counts. TaskGraph sees that on the same machine only, from the process ID that Claude Code 2.1.214 or later gives its commands and hooks. At a plain terminal, over MCP and with an older Claude Code, `set-status` records nobody.
+Nothing is locked: any status can still be set from anywhere, `--force` takes the task over, and once the session ends the claim no longer counts. A session you resume takes its claims up again when the plugin's hooks run, unless another session took the task over meanwhile. TaskGraph sees that on the same machine only, from the process ID that Claude Code 2.1.214 or later gives its commands and hooks. At a plain terminal, over MCP and with an older Claude Code, `set-status` records nobody.
 
 A parent's status follows its subtasks whichever command changes them (`set-status`, `add-subtask`, `move`, `remove-subtask`, `remove-task`, `expand`, `scope-up`, `scope-down`, and `update-task` or `update --from` when the rewrite adds or drops subtasks): when the last open subtask finishes or goes, the parent is done, and a done parent that gains an open subtask is in progress again. A parent you put in `review` stays there, and only a subtask's own status change moves a parent you put in `blocked`, `deferred` or `cancelled`.
 

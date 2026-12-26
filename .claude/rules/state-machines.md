@@ -177,6 +177,7 @@ which adds `claimVia: "set-status"`) records that Claude Code as
 | claimed   | another session's `in-progress`      | kept, `heldBy` told  |
 | claimed   | `set-status in-progress --force`     | taken over           |
 | stale     | session's `set-status in-progress`   | taken over           |
+| stale     | the resumed session's `prime`        | claimed, new process |
 | claimed   | parallel runner spawns the worker    | worker recorded      |
 | stale     | `next --claim`, parallel runner      | taken over           |
 | claimed   | status to pending, blocked, deferred | unclaimed            |
@@ -203,6 +204,11 @@ Invariants:
   is seen to hold, and only when a session asks. A person, and a session a
   loop started, sees every task.
 - Same `CLAUDE_PID`, new session ID (`/clear`): still the same holder.
+- Same session ID, new `CLAUDE_PID` (`claude --resume`): `prime`, which the
+  hooks run, puts the new process on the session's stale claims
+  (`renewClaimsIn`). Until then another session can take them over.
+- The merge driver merges a claim as one value: the later one, or none when
+  either branch gave the task up.
 - A claim never blocks a status change, and a session a loop started never
   replaces its run's claim.
 - Only `updateStatuses` (the CLI and MCP tool) claims; the loop's and GitHub
