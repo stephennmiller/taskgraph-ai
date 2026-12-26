@@ -26,6 +26,8 @@ Arguments: $ARGUMENTS
    ```
 
    Without it, first ask the user whether to commit the task files to Git, and, when `git rev-parse --is-inside-work-tree` fails, whether to start a Git repository here (`-y` alone runs `git init`). Then run `taskgraph init -y` with `--git-tasks` or `--no-git-tasks`, and `--git` or `--no-git` when you asked about the repository.
+
+   If it stops because this folder is inside another TaskGraph project, show the user its message and ask which project they want: the one it names, or a separate one here. Only if they choose a separate one, run the same command again with the flag its message names.
 3. Show the output unchanged in a code block.
 4. Without `--quick`, also check the rest of the setup:
 

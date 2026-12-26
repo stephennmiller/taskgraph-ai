@@ -167,7 +167,7 @@ describe('formatMergeConflicts', () => {
 		]);
 	});
 
-	it('says one change in the singular and cuts long values to the width', () => {
+	it('cuts both long values to the width and says how to see the incoming one', () => {
 		const output = plain(
 			formatMergeConflicts(
 				[
@@ -191,8 +191,42 @@ describe('formatMergeConflicts', () => {
 			"✗ 1 change to tasks.json clashes; kept this branch's value"
 		);
 		for (const line of lines) expect(line.length).toBeLessThanOrEqual(80);
-		expect(lines[1].endsWith('…')).toBe(true);
+		expect(lines[1]).toMatch(/^  12  details  x+… · incoming: y+…$/);
+		expect(lines.slice(2)).toEqual([
+			`See the incoming file: git show :3:${TASKS_FILE}`,
+			`Edit ${TASKS_FILE} to choose, then git add it`
+		]);
 	});
+
+	it.each([
+		['x'.repeat(200), 'done', /details  x+… · incoming: done$/],
+		['done', 'y'.repeat(200), /details  done · incoming: y+…$/]
+	])(
+		'keeps a short value whole beside a long one',
+		(ours, theirs, expected) => {
+			const output = plain(
+				formatMergeConflicts(
+					[
+						{
+							tag: 'master',
+							id: '1',
+							field: 'details',
+							kind: 'changed-both',
+							ours,
+							theirs
+						}
+					],
+					TASKS_FILE,
+					[],
+					80
+				)
+			);
+
+			const row = output.split('\n')[1];
+			expect(row).toHaveLength(80);
+			expect(row).toMatch(expected);
+		}
+	);
 
 	it('labels tag-level clashes by tag', () => {
 		const output = plain(

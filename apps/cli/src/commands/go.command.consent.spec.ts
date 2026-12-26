@@ -78,6 +78,8 @@ describe('go consent', () => {
 		stored = false;
 		answer = true;
 		vi.spyOn(console, 'log').mockImplementation(() => {});
+		// `go` checks the folder it runs in, and these run inside this repository
+		vi.spyOn(process, 'cwd').mockReturnValue(dir);
 		vi.mocked(resolveProjectRoot).mockReturnValue(dir);
 		vi.mocked(isTaskGraphProject).mockReturnValue(false);
 		// tm-core's rule, tested in loop-trust.spec.ts

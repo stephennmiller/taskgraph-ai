@@ -5,9 +5,12 @@
  */
 
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
-import { initializeProject, RULE_PROFILES } from '@tm/core';
+import {
+	findInitFolderIssue,
+	initializeProject,
+	RULE_PROFILES
+} from '@tm/core';
 import type { FastMCP } from 'fastmcp';
 import { z } from 'zod';
 import { replyWith } from '../../shared/tool-reply.js';
@@ -49,6 +52,13 @@ const InitializeProjectSchema = z.object({
 		.string()
 		.describe(
 			'The root directory for the project. ALWAYS SET THIS TO THE PROJECT ROOT DIRECTORY. IF NOT SET, THE TOOL WILL NOT WORK.'
+		),
+	separate: z
+		.boolean()
+		.optional()
+		.default(false)
+		.describe(
+			'Set up a project of its own inside another TaskGraph project. Only when the user asks for it.'
 		),
 	rules: z
 		.array(z.enum(RULE_PROFILES))
@@ -92,8 +102,14 @@ export function registerInitializeProjectTool(server: FastMCP) {
 			async (args: InitializeProjectArgs, context) =>
 				replyWith(args, context, 'Initialization failed', async () => {
 					const { projectRoot } = args;
-					// Never the filesystem root or the home folder
-					if (projectRoot === '/' || projectRoot === os.homedir()) {
+					const issue = findInitFolderIssue(projectRoot);
+					if (issue?.reason === 'inside-project') {
+						if (!args.separate) {
+							throw new Error(
+								`Cannot initialize project: '${projectRoot}' is inside the TaskGraph project at '${issue.project}'. To use its tasks, pass that folder as projectRoot. If the user wants a separate project here, call this tool again with separate: true.`
+							);
+						}
+					} else if (issue) {
 						throw new Error(
 							`Cannot initialize project: Invalid target directory '${projectRoot}' received. Please ensure a valid workspace/folder is open or specified.`
 						);

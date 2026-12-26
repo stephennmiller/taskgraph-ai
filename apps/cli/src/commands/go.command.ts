@@ -19,6 +19,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {
 	createTmCore,
+	findInitFolderIssue,
 	isGoTrusted,
 	isTaskGraphProject,
 	resolveProjectRoot,
@@ -31,6 +32,7 @@ import { formatGoResume } from '../ui/formatters/go-formatters.js';
 import { terminalSafe } from '../ui/formatters/markdown-formatters.js';
 import { printError } from '../utils/error-handler.js';
 import { GO_STEP_ENV } from '../utils/go-step.js';
+import { describeInitFolderIssue } from '../utils/init-folder.js';
 import { projectOption } from '../utils/shared-options.js';
 import { confirmLoopTrust } from './loop.command.js';
 
@@ -194,6 +196,16 @@ export class GoCommand extends Command {
 			}
 		}
 		const isProject = isTaskGraphProject(projectRoot);
+		// Before loop's question: the init step would stop here
+		const issue = isProject
+			? undefined
+			: findInitFolderIssue(options.project ? projectRoot : process.cwd());
+		if (issue) {
+			const { message, hint } = describeInitFolderIssue(issue, 'go');
+			printError(message, hint);
+			process.exitCode = 1;
+			return;
+		}
 		// Loop's question, before any step: planning costs an AI call (#1146).
 		// `asked`: this run got a yes of its own, which covers what it plans
 		let asked = false;

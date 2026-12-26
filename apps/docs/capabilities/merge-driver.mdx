@@ -76,7 +76,9 @@ Auto-merging .taskgraph/tasks/tasks.json
 CONFLICT (content): Merge conflict in .taskgraph/tasks/tasks.json
 ```
 
-There are no conflict markers in the file. Change the listed fields if you want the incoming values (or use `taskgraph set-status` and friends), then `git add .taskgraph/tasks/tasks.json` and finish the merge. The incoming version is also in Git's index: `git show :3:.taskgraph/tasks/tasks.json`.
+There are no conflict markers in the file. Change the listed fields if you want the incoming values (or use `taskgraph set-status` and friends), then `git add .taskgraph/tasks/tasks.json` and finish the merge. The incoming version is also in Git's index: `git show :3:.taskgraph/tasks/tasks.json`. The driver prints that command when a value was too long to show whole.
+
+When both branches rewrote the text in a task's `details`, only that text clashes: the notes from both branches are in the file.
 
 Some fields never clash:
 
@@ -86,7 +88,8 @@ Some fields never clash:
 | `created`, `createdAt`, `archivedAt` | the earlier timestamp |
 | `schemaVersion`, `highestId` | the higher one |
 | `dependencies`, `tags` and other lists of plain values | both sides' additions and removals |
-| `details` that both sides appended to | both appendices, this branch's first |
+| notes in `details` (`taskgraph note`, `update-subtask`) | both sides' notes, in time order; a note both sides have is kept once |
+| other text both sides appended to existing `details` | both, this branch's first |
 | a tag's `taskCount`, `completedCount` | recounted |
 
 A task removed on one branch and changed on the other is kept and reported as a clash. Removed on one branch and untouched on the other, it goes.
