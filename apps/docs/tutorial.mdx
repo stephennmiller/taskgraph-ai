@@ -23,7 +23,7 @@ taskgraph init
 
 This creates `.taskgraph/` and imports TaskGraph's workflow guide from your project's `CLAUDE.md`. Add `--mcp` to also write a `.mcp.json` entry for the MCP server.
 
-3. **(Optional) Use the MCP server.** Slash commands and the CLI do everything without it. To drive TaskGraph in plain language, register the server and run `/mcp` in Claude Code to check that it is connected:
+3. **(Optional) Use the MCP server.** Slash commands and the CLI do everything without it. To give Claude TaskGraph's tools directly instead of through the CLI, register the server and run `/mcp` in Claude Code to check that it is connected:
 
 ```bash
 claude mcp add taskgraph-ai --scope user \

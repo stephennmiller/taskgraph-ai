@@ -35,7 +35,7 @@ This creates `.taskgraph/` and imports TaskGraph's workflow guide from `CLAUDE.m
 
 ### Step 3: (Optional) Add the MCP Server
 
-The slash commands and CLI cover the whole workflow. Add the MCP server only if the user wants to drive TaskGraph in plain language:
+The slash commands and CLI cover the whole workflow. Add the MCP server only if the user wants Claude to have TaskGraph's tools directly instead of through the CLI:
 
 ```bash
 claude mcp add taskgraph-ai --scope user \
