@@ -58,7 +58,7 @@ The plugin does not register an MCP server. To add one, see the [README](README.
 
 ## For contributors
 
-To change the plugin, edit the files under `packages/claude-code-plugin/commands/` or `agents/`, then commit and push. Users get the update with:
+To change the plugin, edit the files under `packages/claude-code-plugin/commands/`, `agents/` or `skills/`, then commit and push. Users get the update with:
 
 ```txt
 /plugin marketplace update taskgraph
