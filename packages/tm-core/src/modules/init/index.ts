@@ -18,4 +18,5 @@ export {
 	type RulesProfile,
 	findInvalidRulesProfiles
 } from './claude-code.js';
+export { findInitFolderIssue, type InitFolderIssue } from './init-folder.js';
 export { GITATTRIBUTES_FILE, type InitChange } from './init-changes.js';
