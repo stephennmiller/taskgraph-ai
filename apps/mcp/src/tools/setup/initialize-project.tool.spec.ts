@@ -112,6 +112,28 @@ describe('initialize_project', () => {
 		expect(fs.readdirSync(home)).toEqual([]);
 	});
 
+	it('stops inside another project unless separate is true', async () => {
+		await run({ projectRoot });
+		const inner = path.join(projectRoot, 'src');
+		fs.mkdirSync(inner);
+
+		const refused = await run({ projectRoot: inner });
+
+		expect(refused.isError).toBe(true);
+		expect(refused.content[0].text).toContain(
+			`is inside the TaskGraph project at '${fs.realpathSync(projectRoot)}'`
+		);
+		expect(refused.content[0].text).toContain('separate: true');
+		expect(fs.readdirSync(inner)).toEqual([]);
+
+		expect(
+			(await run({ projectRoot: inner, separate: true })).isError
+		).toBeFalsy();
+		expect(fs.existsSync(path.join(inner, '.taskgraph/config.json'))).toBe(
+			true
+		);
+	});
+
 	it('lists the steps that failed and says so', async () => {
 		fs.mkdirSync(path.join(projectRoot, '.gitignore'));
 
