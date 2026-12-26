@@ -111,12 +111,6 @@ describe('formatLoopIntro', () => {
 		expect(stripVTControlCharacters(line)).toBe('Starts with task 4  Clear');
 	});
 
-	it('says when no task is ready', () => {
-		expect(plain(formatLoopIntro(intro({ next: null })))[1]).toBe(
-			'No task is ready to work on'
-		);
-	});
-
 	it('names a custom prompt file and the sandbox', () => {
 		expect(
 			plain(

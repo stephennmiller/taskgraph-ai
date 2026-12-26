@@ -261,6 +261,8 @@ export class TasksDomain {
 		this.views.analyzeDependencies(...a);
 	explainBlockers: TaskDependencyViews['explainBlockers'] = (...a) =>
 		this.views.explainBlockers(...a);
+	whyNothingReady: TaskDependencyViews['whyNothingReady'] = (...a) =>
+		this.views.whyNothingReady(...a);
 	getPrimeContext: TaskDependencyViews['getPrimeContext'] = (...a) =>
 		this.views.getPrimeContext(...a);
 	getNextSequence: TaskDependencyViews['getNextSequence'] = (...a) =>

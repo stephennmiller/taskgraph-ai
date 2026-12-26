@@ -38,9 +38,10 @@ import {
 	getPreset,
 	PRESET_NAMES
 } from './presets/index.js';
+import { loopResult } from './services/iteration-result.js';
 import { LoopService } from './services/loop.service.js';
 import { resolveResumeLimit } from './session-resume.js';
-import { allComplete, taskStatuses } from './task-progress.js';
+import { taskStatuses } from './task-progress.js';
 import type {
 	LoopConfig,
 	LoopPlan,
@@ -158,6 +159,9 @@ export class LoopDomain {
 						return task ? String(task.id) : undefined;
 					}
 				: undefined,
+			whyNothingReady: tasks
+				? (tag) => tasks.whyNothingReady({ tag })
+				: undefined,
 			taskStatuses: tasks
 				? async (tag) => taskStatuses((await tasks.list({ tag })).tasks)
 				: undefined,
@@ -226,17 +230,23 @@ export class LoopDomain {
 	}
 
 	/**
-	 * Whether a run of this prompt with no pinned task has nothing to do: it
-	 * is a task preset and every task and subtask in the tag is done or
-	 * cancelled. `run` starts no iteration then (#1160); the CLI asks first so
-	 * it prints one line and no approval question.
+	 * The result of a run of this prompt with no pinned task that has nothing
+	 * to do: it is a task preset, and no task in the tag is ready. Undefined
+	 * when one is. `run` starts no iteration then (#1160, #1281); the CLI asks
+	 * first so it prints the reason and no approval question.
 	 */
-	async nothingLeft(prompt: string, tag?: string): Promise<boolean> {
-		if (!this.tasks || !isTaskPreset(prompt)) return false;
-		const { tasks } = await this.tasks.list({
+	async nothingToRun(
+		prompt: string,
+		tag?: string
+	): Promise<LoopResult | undefined> {
+		if (!this.tasks || !isTaskPreset(prompt)) return undefined;
+		const why = await this.tasks.whyNothingReady({
 			tag: tag || this.configManager.getActiveTag()
 		});
-		return allComplete(taskStatuses(tasks));
+		if (!why) return undefined;
+		return why.reason === 'complete'
+			? loopResult([], 0, 'all_complete')
+			: { ...loopResult([], 0, 'nothing_ready'), nothingReady: why };
 	}
 
 	/**

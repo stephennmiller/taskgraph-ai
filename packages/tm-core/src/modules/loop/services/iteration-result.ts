@@ -4,6 +4,7 @@
  */
 
 import type { LoopIteration, LoopResult } from '../types.js';
+import { claudeFailure } from './claude-failure.js';
 import { CLAUDE_MISSING, DOCKER_MISSING } from './iteration-limits.js';
 import { BUDGET_CAP_HIT, type ClaudeRunResult } from './stream-events.js';
 
@@ -38,7 +39,8 @@ export function withoutMarker(reply: string): string {
 
 /**
  * The iteration's result from the reply, the exit code and the cost Claude
- * Code reported. `started`: Claude Code printed a stream-json event.
+ * Code reported. `started`: Claude Code printed a stream-json event. `stray`:
+ * what it printed besides events, for a run that failed.
  */
 export function completeIteration(
 	iterationNum: number,
@@ -46,15 +48,28 @@ export function completeIteration(
 	reply: string,
 	exitCode: number,
 	run: ClaudeRunResult | undefined,
-	started = false
+	started = false,
+	stray = ''
 ): LoopIteration {
-	const { status, message } = parseCompletion(reply, exitCode);
+	const parsed = parseCompletion(reply, exitCode);
+	// A marker is Claude's own word on how the session went
+	const failure =
+		parsed.status === 'error' || (run?.failed && parsed.status === 'success')
+			? claudeFailure(run, stray)
+			: {};
+	const status = failure.outage ? 'error' : parsed.status;
 	return {
 		iteration: iterationNum,
 		status,
 		duration: Date.now() - startTime,
-		// A cap that stopped Claude says more than its exit code
-		message: (status === 'error' && run?.capHit) || message,
+		message:
+			status !== 'error'
+				? parsed.message
+				: // A cap or an outage says more than the exit code
+					failure.outage || run?.capHit
+					? failure.text
+					: [parsed.message, failure.text].filter(Boolean).join(': '),
+		...(failure.outage ? { outage: failure.outage } : {}),
 		...(run?.costUsd !== undefined ? { costUsd: run.costUsd } : {}),
 		...(run?.turns !== undefined ? { turns: run.turns } : {}),
 		...(run?.sessionId ? { sessionId: run.sessionId } : {}),
@@ -148,6 +163,7 @@ export function loopResult(
 		totalIterations: iterations.length,
 		tasksCompleted,
 		finalStatus,
+		...(last?.outage ? { outage: last.outage } : {}),
 		...(errorMessage ? { errorMessage } : {}),
 		...(totalCostUsd !== undefined ? { totalCostUsd } : {}),
 		...(totalTurns !== undefined ? { totalTurns } : {}),

@@ -30,6 +30,7 @@ import {
 import chalk from 'chalk';
 import { formatDuration } from '../components/parse-prd-progress.component.js';
 import { theme } from '../theme.js';
+import { formatOutageNext } from './loop-stop-formatters.js';
 import { formatLoopSpend } from './usage-formatters.js';
 
 /** `1 task`, `2 tasks` */
@@ -244,6 +245,14 @@ export function formatParallelSummary(
 			: kept.length
 				? `Next: review with ${theme.brand(`git log -p HEAD..${kept[0].branch}`)}`
 				: null;
+	}
+
+	if (result.outage && !result.aborted) {
+		next = formatOutageNext(
+			result.outage,
+			`taskgraph loop --parallel ${options.parallel}${result.waves === undefined ? '' : ' --merge'}${rerunFlags(options.container)}`,
+			{ container: !!options.container }
+		);
 	}
 
 	const held = result.heldBackIds.length

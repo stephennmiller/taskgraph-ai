@@ -182,31 +182,62 @@ describe('LoopService completion', () => {
 			});
 		});
 
-		it('starts no iteration when every task is done or cancelled', async () => {
+		it.each([
+			['every task is finished', { reason: 'complete' }, 'all_complete'],
+			['there are no tasks', { reason: 'empty' }, 'nothing_ready']
+		] as const)(
+			'starts no iteration when %s (#1160, #1281)',
+			async (_name, why, finalStatus) => {
+				const result = await new LoopService({
+					projectRoot: '/p',
+					whyNothingReady: async () => why
+				}).run(config);
+
+				expect(spawn).not.toHaveBeenCalled();
+				expect(result).toMatchObject({ totalIterations: 0, finalStatus });
+				expect(result.nothingReady).toEqual(
+					finalStatus === 'nothing_ready' ? why : undefined
+				);
+			}
+		);
+
+		it('ends once the last ready task is done, before another session (#1281)', async () => {
+			spawn.mockImplementation(reply('Done.\n'));
+
 			const result = await new LoopService({
 				projectRoot: '/p',
-				taskStatuses: async () =>
-					new Map([
-						['1', 'done' as const],
-						['2', 'cancelled' as const]
-					])
+				whyNothingReady: vi
+					.fn()
+					.mockResolvedValueOnce(undefined)
+					.mockResolvedValue({ reason: 'empty' })
 			}).run(config);
 
-			expect(spawn).not.toHaveBeenCalled();
-			expect(result.totalIterations).toBe(0);
-			expect(result.finalStatus).toBe('all_complete');
+			expect(result).toMatchObject({
+				totalIterations: 1,
+				finalStatus: 'nothing_ready'
+			});
 		});
 
-		it.each([
-			['a task is in review', { prompt: 'default' }, 'review' as const],
-			['the preset picks its own work', { prompt: 'linting' }, 'done' as const],
-			['the run is pinned to one task', { taskId: '1' }, 'done' as const]
-		])('still runs when %s', async (_name, overrides, status) => {
+		it('still runs when it cannot tell whether a task is ready', async () => {
 			spawn.mockImplementation(reply(MARKER));
 
 			const result = await new LoopService({
 				projectRoot: '/p',
-				taskStatuses: async () => new Map([['1', status]])
+				whyNothingReady: vi.fn().mockRejectedValue(new Error('EIO'))
+			}).run(config);
+
+			expect(result.totalIterations).toBe(1);
+		});
+
+		it.each([
+			['the preset picks its own work', { prompt: 'linting' }],
+			['the run is pinned to one task', { taskId: '1' }]
+		])('still runs when %s', async (_name, overrides) => {
+			spawn.mockImplementation(reply(MARKER));
+
+			const result = await new LoopService({
+				projectRoot: '/p',
+				whyNothingReady: async () => ({ reason: 'empty' })
 			}).run({ ...config, ...overrides });
 
 			expect(result.totalIterations).toBe(1);

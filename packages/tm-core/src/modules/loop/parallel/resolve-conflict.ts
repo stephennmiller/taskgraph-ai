@@ -14,9 +14,17 @@ import {
 	stopProcessGroup
 } from '../process-group.js';
 import {
+	type ClaudeFailure,
+	claudeFailure
+} from '../services/claude-failure.js';
+import {
 	capArgs,
 	loopIterationTimeoutMs
 } from '../services/iteration-limits.js';
+import {
+	type ClaudeRunResult,
+	readResultEvent
+} from '../services/stream-events.js';
 
 /** The prompt for one conflict; `commit` is the current branch's commit */
 function buildResolvePrompt(branch: string, commit: string): string {
@@ -32,7 +40,8 @@ function buildResolvePrompt(branch: string, commit: string): string {
 
 /**
  * Run Claude Code once in the task's worktree to resolve the conflict
- * @returns What it spent, and whether it exited cleanly
+ * @returns What it spent, whether it exited cleanly, and the error when that
+ *   wasn't about the conflict (a usage limit, say)
  */
 export function resolveConflict(options: {
 	projectRoot: string;
@@ -46,7 +55,7 @@ export function resolveConflict(options: {
 	signal?: AbortSignal;
 	/** How long a stopped Claude Code gets to exit before SIGKILL (default 5000) */
 	killGraceMs?: number;
-}): Promise<{ ok: boolean; costUsd: number }> {
+}): Promise<{ ok: boolean; costUsd: number; failure?: ClaudeFailure }> {
 	const args = [
 		'-p',
 		buildResolvePrompt(options.branch, options.commit),
@@ -88,13 +97,24 @@ export function resolveConflict(options: {
 			options.signal?.removeEventListener('abort', stop);
 			process.off('exit', killOnExit);
 			let costUsd = failed.costUsd;
+			let run: ClaudeRunResult | undefined;
 			try {
-				const cost = JSON.parse(stdout).total_cost_usd;
+				const event = JSON.parse(stdout);
+				const cost = event.total_cost_usd;
 				if (typeof cost === 'number') costUsd = cost;
+				run = readResultEvent(event);
 			} catch {
 				// Not JSON: it died before its result
 			}
-			resolve({ ok: code === 0 && !stopped, costUsd });
+			const failure =
+				!stopped && (code || run?.failed)
+					? claudeFailure(run, run ? '' : stdout)
+					: undefined;
+			resolve({
+				ok: code === 0 && !stopped && !failure?.outage,
+				costUsd,
+				...(failure?.outage ? { failure } : {})
+			});
 		};
 		child.stdout?.setEncoding('utf8').on('data', (chunk: string) => {
 			stdout += chunk;

@@ -4,6 +4,7 @@
 
 import { getLogger } from '../../../common/logger/index.js';
 import type { TaskStatus } from '../../../common/types/index.js';
+import type { NothingReady } from '../../dependencies/index.js';
 import { isTaskPreset } from '../loop-task.js';
 import { isLoopTrusted, keepLoopTrust, TRUST_LOST } from '../loop-trust.js';
 import {
@@ -15,7 +16,7 @@ import {
 	DEFAULT_RESUME_MAX_CONTEXT_TOKENS,
 	resumableSession
 } from '../session-resume.js';
-import { allComplete, statusProgress } from '../task-progress.js';
+import { statusProgress } from '../task-progress.js';
 import type {
 	LoopConfig,
 	LoopIteration,
@@ -69,6 +70,7 @@ export class LoopService {
 	private readonly findReadyTask?: (
 		tag?: string
 	) => Promise<string | undefined>;
+	private readonly whyNothingReady?: LoopServiceOptions['whyNothingReady'];
 	private readonly taskStatuses?: LoopServiceOptions['taskStatuses'];
 	private readonly headCommit?: LoopServiceOptions['headCommit'];
 	private readonly taskComplexity?: LoopServiceOptions['taskComplexity'];
@@ -84,6 +86,7 @@ export class LoopService {
 	constructor(options: LoopServiceOptions) {
 		this.projectRoot = options.projectRoot;
 		this.findReadyTask = options.findReadyTask;
+		this.whyNothingReady = options.whyNothingReady;
 		this.taskStatuses = options.taskStatuses;
 		this.headCommit = options.headCommit;
 		this.taskComplexity = options.taskComplexity;
@@ -145,14 +148,9 @@ export class LoopService {
 
 		await initProgressFile(this.projectRoot, config);
 		let statuses = await this.readStatuses(config);
-		// Nothing left for a task preset to work on: don't pay for an iteration to find that out
-		if (
-			!config.taskId &&
-			isTaskPreset(config.prompt) &&
-			allComplete(statuses)
-		) {
-			return this.finalize(config, iterations, 0, 'all_complete');
-		}
+		// Nothing for a task preset to work on: don't pay for an iteration to find that out
+		const idle = await this.nothingReady(config);
+		if (idle) return this.finalizeIdle(config, iterations, 0, idle);
 		let head = await this.readHead();
 		this.approved = !config.sandbox && isLoopTrusted(this.projectRoot);
 
@@ -215,7 +213,12 @@ export class LoopService {
 				);
 			let iteration = await run();
 			// The session couldn't be resumed (gone, or never written): don't spend an iteration on it
-			if (resume && iteration.status === 'error' && iteration.turns === 0) {
+			if (
+				resume &&
+				iteration.status === 'error' &&
+				iteration.turns === 0 &&
+				!iteration.outage
+			) {
 				resume = undefined;
 				iteration = await run();
 			}
@@ -269,6 +272,16 @@ export class LoopService {
 				iteration
 			);
 
+			// Not the task's failure, and the next session would fail the same way (#1280)
+			if (iteration.outage) {
+				return this.finalize(
+					config,
+					iterations,
+					tasksCompleted,
+					'error',
+					iteration.message
+				);
+			}
 			// Check for early exit conditions
 			if (iteration.status === 'complete') {
 				return this.finalize(
@@ -338,6 +351,15 @@ export class LoopService {
 				return this.finalize(config, iterations, tasksCompleted, 'error', msg);
 			}
 
+			// The last ready task is done (#1281). A run that ends on a failed
+			// iteration is still a failure (#861)
+			if (iteration.status !== 'error' || i < config.iterations) {
+				const idle = await this.nothingReady(config);
+				if (idle) {
+					return this.finalizeIdle(config, iterations, tasksCompleted, idle);
+				}
+			}
+
 			// Sleep between iterations (except last)
 			if (i < config.iterations && config.sleepSeconds > 0) {
 				await new Promise((r) => setTimeout(r, config.sleepSeconds * 1000));
@@ -367,6 +389,23 @@ export class LoopService {
 			return await this.findReadyTask(config.tag);
 		} catch (error) {
 			// An unreadable tasks file shouldn't crash the run; trust the marker
+			this.reportError(
+				config.callbacks,
+				`Couldn't check for a ready task: ${error instanceof Error ? error.message : String(error)}`,
+				'warning'
+			);
+			return undefined;
+		}
+	}
+
+	/** Why a task preset run over the tag has nothing to work on; undefined when it has, or that can't be told */
+	private async nothingReady(
+		config: LoopConfig
+	): Promise<NothingReady | undefined> {
+		if (config.taskId || !isTaskPreset(config.prompt)) return undefined;
+		try {
+			return await this.whyNothingReady?.(config.tag);
+		} catch (error) {
 			this.reportError(
 				config.callbacks,
 				`Couldn't check for a ready task: ${error instanceof Error ? error.message : String(error)}`,
@@ -437,12 +476,31 @@ export class LoopService {
 		}
 	}
 
+	private finalizeIdle(
+		config: LoopConfig,
+		iterations: LoopIteration[],
+		tasksCompleted: number,
+		idle: NothingReady
+	): Promise<LoopResult> {
+		return idle.reason === 'complete'
+			? this.finalize(config, iterations, tasksCompleted, 'all_complete')
+			: this.finalize(
+					config,
+					iterations,
+					tasksCompleted,
+					'nothing_ready',
+					undefined,
+					idle
+				);
+	}
+
 	private async finalize(
 		config: LoopConfig,
 		iterations: LoopIteration[],
 		tasksCompleted: number,
 		finalStatus: LoopResult['finalStatus'],
-		errorMessage?: string
+		errorMessage?: string,
+		nothingReady?: NothingReady
 	): Promise<LoopResult> {
 		this._isRunning = false;
 		if (this.approved) keepLoopTrust(this.projectRoot);
@@ -452,6 +510,7 @@ export class LoopService {
 			finalStatus,
 			errorMessage
 		);
+		if (nothingReady) result.nothingReady = nothingReady;
 		const setAside = this.stuck?.tasks;
 		if (setAside) result.setAside = setAside;
 		await appendFinalSummary(this.projectRoot, config.progressFile, result);
@@ -546,7 +605,17 @@ export class LoopService {
 
 				const reply = run ? run.text : withoutEvents(stdout);
 				const output = withoutMarker(reply) + stderr;
-				if (output) {
+				const iteration = completeIteration(
+					iterationNum,
+					startTime,
+					reply,
+					exitCode ?? 1,
+					run,
+					hasStreamEvent(stdout),
+					run ? stderr : `${reply}\n${stderr}`
+				);
+				// An outage's one line is on the iteration's status line already
+				if (output && iteration.message !== output.trim()) {
 					callbacks?.onOutput?.(output);
 				}
 
@@ -558,16 +627,7 @@ export class LoopService {
 				}
 
 				// Markers come from Claude's reply on stdout; stderr would hide the last line
-				resolve(
-					completeIteration(
-						iterationNum,
-						startTime,
-						reply,
-						exitCode,
-						run,
-						hasStreamEvent(stdout)
-					)
-				);
+				resolve(iteration);
 			});
 		});
 	}
