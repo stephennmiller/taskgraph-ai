@@ -23,6 +23,18 @@ describe('formatTaskDetail with backslashes in task text', () => {
 		expect(output).toContain('a\\\\b');
 	});
 
+	it.each([false, true])(
+		'keeps one that ends a line, rawText %s',
+		(rawText) => {
+			const details = 'Run:\ndocker run \\\n-it \\\nimage *now*';
+			const task = createTask({ id: 9, title: 'Run', details });
+
+			const output = plain(formatTaskDetail(task, { width: 80, rawText }));
+
+			expect(output).toMatch(/docker run \\\n +-it \\\n +image/);
+		}
+	);
+
 	it('drops the ones that converting HTML to markdown adds', () => {
 		const task = createTask({
 			id: 9,

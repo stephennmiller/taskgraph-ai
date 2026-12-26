@@ -212,8 +212,9 @@ interface MarkdownOptions {
  *
  * @param options.breaks - Keep single newlines as line breaks, as task text
  *   written one item per line expects (markdown joins them by default)
- * @param options.keepBackslashes - Print `\\`, `\"` and `\.` as written, for task
- *   text that holds paths and regexes (markdown drops the first backslash)
+ * @param options.keepBackslashes - Print `\\`, `\"`, `\.` and a line's last `\` as
+ *   written, for task text that holds paths, regexes and shell commands
+ *   (markdown drops the first backslash)
  */
 export function formatMarkdown(
 	markdown: string,
@@ -271,8 +272,13 @@ export function renderMarkdown(
 
 	if (options.keepBackslashes) {
 		renderer.use({
-			walkTokens: (token) => {
-				if (token.type === 'escape') token.text = token.raw;
+			tokenizer: {
+				// Also one that ends a line, such as a shell command's: markdown
+				// reads it as a line break and drops it
+				escape(src) {
+					const raw = /^\\(?:[!-/:-@[-`{-~]|(?=\n))/.exec(src)?.[0];
+					return raw ? { type: 'escape', raw, text: raw } : undefined;
+				}
 			}
 		});
 	}
