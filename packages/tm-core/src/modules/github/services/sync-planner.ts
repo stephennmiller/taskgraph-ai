@@ -29,6 +29,11 @@ export interface PlanInput {
 	closeOrphans?: boolean;
 	/** Tags being pushed; orphans from other tags are left alone */
 	scopeTags?: string[];
+	/**
+	 * Issues linked to a task outside `tasks` (another tag's, or archived):
+	 * neither orphans nor free to relink, whatever their marker says (#1285)
+	 */
+	linkedElsewhere?: ReadonlySet<number>;
 	/** Login push runs as; a lost link is recovered only from its issues */
 	viewer?: string;
 	/** `github.labelPrefix`; defaults to `taskgraph` */
@@ -86,16 +91,24 @@ export function planSync(input: PlanInput): PushPlan {
 	const { repo, tasks, remote } = input;
 	const byNumber = new Map(remote.map((issue) => [issue.number, issue]));
 
+	// Every issue a task links to. A moved task's issue keeps its old marker
+	// until its next push, so the marker alone doesn't say whose it is
+	const claimed = new Set(input.linkedElsewhere);
+	for (const { task } of tasks) {
+		const link = getLink(task, repo);
+		if (link) claimed.add(link.issueNumber);
+	}
+
 	const byMarker = new Map<string, RemoteIssue>();
 	for (const issue of remote) {
 		if (!input.viewer || issue.author !== input.viewer) continue;
+		if (claimed.has(issue.number)) continue;
 		const marker = parseMarker(issue.body);
 		if (marker) byMarker.set(keyOf(marker.tag, marker.id), issue);
 	}
 
 	// Pass 1: decide where each task's issue is (metadata, marker, or none)
 	const numbers = new Map<string, Map<string, number>>();
-	const claimed = new Set<number>();
 	const found = tasks.map(({ tag, task }) => {
 		const id = String(task.id);
 		const link = getLink(task, repo);
@@ -215,7 +228,7 @@ export function planSync(input: PlanInput): PushPlan {
 		}
 	);
 
-	// Orphans: open issues with a marker that no local task claims
+	// Orphans: open issues with a marker that no task in any tag claims
 	const scope = input.scopeTags ? new Set(input.scopeTags) : undefined;
 	const orphans: OrphanIssue[] = [];
 	for (const issue of remote) {

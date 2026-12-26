@@ -261,6 +261,26 @@ describe('github progress on|off', () => {
 		});
 	});
 
+	it('a pull does not relink an issue that a task moved to another tag links to (#1285)', async () => {
+		await setup();
+		await domain.progress.switchTo('github');
+		await open();
+		await seedTasks(new FileStorage(projectDir), [], 'feature');
+		await tmCore.tasks.moveToTag(['1'], 'master', 'feature');
+		// Another branch brings a task 1 with the same title back to master
+		const data = tasksJson();
+		data.master.tasks.push(makeTask('1'));
+		fs.writeFileSync(
+			path.join(projectDir, '.taskgraph/tasks/tasks.json'),
+			JSON.stringify(data)
+		);
+		await open();
+
+		await domain.pull({ repo: REPO });
+
+		expect((await readTask('1')).metadata?.github).toBeUndefined();
+	});
+
 	it('off on a clone with no cache relinks first, so the next push opens no second issue', async () => {
 		await setup();
 		await domain.progress.switchTo('github');

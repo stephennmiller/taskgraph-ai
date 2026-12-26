@@ -26,6 +26,7 @@ import {
 	type ProgressSwitchResult,
 	switchProgress
 } from './progress-switch.js';
+import { linkedIssueNumbers } from './services/blocked-by.js';
 import {
 	DEFAULT_LABEL_PREFIX,
 	parseMarker
@@ -374,12 +375,14 @@ export class GitHubProgress {
 		tag: string | undefined,
 		tasks: SyncTask[],
 		remote: RemoteIssue[],
+		linkedElsewhere: ReadonlySet<number>,
 		dryRun = false
 	): Promise<SyncTask[]> {
 		if (!this.enabled) return tasks;
-		const linked = new Set(
-			tasks.map(({ task }) => getLink(task, repo)?.issueNumber)
-		);
+		const linked = new Set([
+			...linkedElsewhere,
+			...linkedIssueNumbers(tasks, repo)
+		]);
 		const byMarker = new Map<string, RemoteIssue>();
 		for (const issue of remote) {
 			const marker = parseMarker(issue.body);

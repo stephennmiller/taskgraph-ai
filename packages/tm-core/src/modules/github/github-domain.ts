@@ -44,6 +44,7 @@ import {
 	planSync,
 	wantedTaskIds
 } from './services/sync-planner.js';
+import { tasksOutside } from './services/tasks-outside.js';
 import type {
 	GitHubLink,
 	GitHubStatus,
@@ -425,7 +426,12 @@ export class GitHubDomain {
 		const client = this.client(repo);
 		const tag = this.resolveTag(options);
 		let tasks = await this.loadTasks(tag);
-		const renamed = await this.followRenames(repo, tasks);
+		const elsewhere = await tasksOutside(this.projectRoot, tag, this);
+		// Links in other tags follow a rename too, but only this scope's are saved
+		const renamed = (
+			await this.followRenames(repo, [...tasks, ...elsewhere])
+		).filter((t) => tasks.includes(t));
+		const linkedElsewhere = new Set(linkedIssueNumbers(elsewhere, repo));
 		const labelPrefix = this.options.getLabelPrefix?.() ?? DEFAULT_LABEL_PREFIX;
 		const remote = await client.listIssues(labelPrefix);
 		const wanted = wantedTaskIds(options.taskIds, tasks);
@@ -434,9 +440,20 @@ export class GitHubDomain {
 			tag,
 			tasks,
 			remote,
+			linkedElsewhere,
 			options.dryRun
 		);
-		return { repo, client, tag, tasks, remote, wanted, labelPrefix, renamed };
+		return {
+			repo,
+			client,
+			tag,
+			tasks,
+			linkedElsewhere,
+			remote,
+			wanted,
+			labelPrefix,
+			renamed
+		};
 	}
 
 	/** followRenames, asking GitHub what each old name is called now (#1213) */
@@ -453,8 +470,9 @@ export class GitHubDomain {
 	}
 
 	private async prepare(options: PushOptions) {
+		const scope = await this.scope(options);
 		const { repo, client, tag, tasks, remote, wanted, labelPrefix, renamed } =
-			await this.scope(options);
+			scope;
 		// A token that cannot read its own user (Actions' GITHUB_TOKEN) only
 		// turns off link recovery; any other failure (rate limits too) stops
 		// the push, which without recovery could duplicate issues
@@ -474,15 +492,12 @@ export class GitHubDomain {
 		]);
 		if (branch) warnings.unshift(branch);
 		const full = planSync({
+			...scope,
 			closing,
-			repo,
-			tasks,
-			remote,
 			includeDetails: options.includeDetails,
 			closeOrphans: options.closeOrphans,
 			scopeTags: tag ? [tag] : undefined,
-			viewer,
-			labelPrefix
+			viewer
 		});
 		// Plan against every task so unselected ones are not mistaken for
 		// orphans, then keep only the selected steps

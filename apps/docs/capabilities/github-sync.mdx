@@ -36,7 +36,7 @@ taskgraph github progress on            # keep status and assignees on GitHub
 | `--repo <owner/name>` | Write to this repository instead of the detected one |
 | `--include-details` | Add the task `details` and `testStrategy` fields to issue bodies (left out by default). Later pushes keep them without the flag |
 | `--no-include-details` | Remove `details` and `testStrategy` from issues pushed with them |
-| `--close-orphans` | Close open issues whose task no longer exists |
+| `--close-orphans` | Close open issues whose task no longer exists in any tag or the archive |
 | `--strict` | Exit 1 when the push printed a warning. Without it a push with warnings exits 0, because the issues did sync |
 | `--json` | Machine-readable output |
 
@@ -159,7 +159,7 @@ Creates, updates and closes issues. **It is a preview unless you pass `dryRun: f
 | `id` | Comma-separated top-level task IDs to push |
 | `repo` | Optional `owner/name` |
 | `includeDetails` | Include `details` and `testStrategy` in bodies. Left out, each issue keeps the choice of its last push; `false` removes them |
-| `closeOrphans` | Close open issues whose task is gone |
+| `closeOrphans` | Close open issues whose task is gone from every tag and the archive |
 
 The result has the plan (one step per task: `create`, `update`, `skip` or `close`, with a reason, and a `blockedBy` list of the "blocked by" relationships to add and remove), the counts, any orphan issues, `warnings`, such as a configured milestone the repository lacks or issue dependencies GitHub can't give, and with a project board configured, `plan.project`: how many issues push adds to it and how many Status and Priority values it sets, and after a real push `project`: how many it added and set, with `synced: false` when the board couldn't be read or a write to it failed.
 
@@ -208,6 +208,6 @@ After the repository is renamed or moved to another owner, push, pull and import
 ## Limits
 
 - **Content is one way.** Only status (from the issue and, with a board, its card's Status) and the assignee are read back, by `pull`, and an issue's body is read once, by `import`. Edits to an issue's title, body or subtask checkboxes are not, and the next push of a changed task overwrites them along with its own labels and the state.
-- **Orphans are reported, not closed,** unless you pass `--close-orphans` or `closeOrphans: true`.
+- **Orphans are reported, not closed,** unless you pass `--close-orphans` or `closeOrphans: true`. An issue is an orphan only when no task links to it, in any tag or in the archive. A task moved to another tag keeps its issue, and a push of that tag updates the issue.
 - **`--id` and `id` match top-level tasks.** Subtasks follow their parent.
 - **Each `gh` call gets 60 seconds.** One that takes longer, for example on a stalled network or a credential prompt nobody can answer, is stopped and the command fails with a non-zero exit. A push keeps the links it saved before that, and the next push carries on from there.
