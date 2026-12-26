@@ -10,8 +10,10 @@ import type { Task } from '../../../common/types/index.js';
 import type { ConfigManager } from '../../config/managers/config-manager.js';
 import { readArchivedIdsSync } from '../utils/archive.js';
 import {
+	type ClearSubtasksPreview,
 	type ClearSubtasksResult,
 	clearSubtasksIn,
+	previewClearSubtasks,
 	previewTaskRemoval,
 	type RemoveTasksOutcome,
 	removeSubtasksIn,
@@ -101,6 +103,15 @@ export class TaskRemovalService {
 			tag
 		);
 		return { converted: result, tag };
+	}
+
+	/** What clearSubtasks would remove, without changing anything */
+	async previewClear(
+		ids: string,
+		options: { tag?: string } = {}
+	): Promise<ClearSubtasksPreview & { tag: string }> {
+		const { tasks, tag } = await this.taskService.loadStoredTasks(options.tag);
+		return { ...previewClearSubtasks(tasks, ids), tag };
 	}
 
 	/**

@@ -22,7 +22,7 @@
 				"dependsOn": "1"
 			}
 		},
-		["clear-subtasks", "--id=2", "--tag", "other"],
+		["clear-subtasks", "--id=2", "--tag", "other", "--yes"],
 		[
 			"add-subtask",
 			"--parent=4",

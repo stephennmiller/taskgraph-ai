@@ -64,6 +64,7 @@ import {
 	UpdateSubtaskService
 } from './services/update-subtask.service.js';
 import {
+	type UpdateFromHooks,
 	type UpdateFromInput,
 	type UpdateFromResult,
 	type UpdateHooks,
@@ -237,7 +238,7 @@ export class TaskAiCommands {
 	/** Rewrite every unfinished task from `from` on with the AI, in one call */
 	async updateFrom(
 		input: UpdateFromInput,
-		hooks?: UpdateHooks
+		hooks?: UpdateFromHooks
 	): Promise<UpdateFromResult> {
 		return new UpdateTaskService(
 			this.taskService,

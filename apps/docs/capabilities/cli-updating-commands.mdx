@@ -11,6 +11,8 @@ description: "Change tasks, log notes, set status, manage dependencies and move 
 taskgraph update --from=<id> --prompt='<prompt>'
 ```
 
+This rewrites every unfinished task from that ID on. With neither a task ID nor `--from`, `update` lists every unfinished task and asks before it rewrites them; without a terminal (scripts, agents) it stops and changes nothing.
+
 ## Update a Specific Task
 
 ```bash

@@ -128,14 +128,16 @@ Each new subtask gets 2-5 acceptance criteria of its own, unchecked. A subtask c
 
 ```bash
 # Clear subtasks from a specific task (--id=<id> is the same)
-taskgraph clear-subtasks <id>
+taskgraph clear-subtasks <id> --yes
 
 # Clear subtasks from multiple tasks
-taskgraph clear-subtasks 1,2,3
+taskgraph clear-subtasks 1,2,3 --yes
 
 # Clear subtasks from all tasks (an ID argument with --all is refused)
-taskgraph clear-subtasks --all
+taskgraph clear-subtasks --all --yes
 ```
+
+Without `--yes` it asks first, saying how many subtasks go and how many of them are done. Scripts and agents have no terminal to answer in, so they need `--yes`.
 
 Dependencies on the cleared subtasks, and `related` / `discovered-from` links to them, are dropped too, as `remove-task` does.
 
