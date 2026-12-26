@@ -18,11 +18,6 @@
 import chalk from 'chalk';
 import { terminalWidth } from '../layout/helpers.js';
 import { theme } from '../theme.js';
-import {
-	HOOKS_PLUGIN_NAME,
-	PLUGIN_MARKETPLACE,
-	PLUGIN_NAME
-} from './init-summary-formatters.js';
 
 export interface HelpRow {
 	/** The command, plus a short hint for subcommands (`tags <add|use|…>`) */
@@ -181,11 +176,7 @@ export function formatHelp(width = terminalWidth(), hasProject = true): string {
 		// `prime` is for agents, not people, so it stays out of the groups (#195)
 		theme.muted('Agents: ') +
 			theme.brand('taskgraph prime') +
-			theme.muted(' prints task context and rules'),
-		theme.muted('The CLI works on its own. For Claude Code slash commands:'),
-		`${INDENT}${theme.brand(`/plugin marketplace add ${PLUGIN_MARKETPLACE}`)}`,
-		`${INDENT}${theme.brand(`/plugin install ${PLUGIN_NAME}`)}`,
-		`${INDENT}${theme.brand(`/plugin install ${HOOKS_PLUGIN_NAME}`)}`
+			theme.muted(' prints task context and rules')
 	);
 
 	return lines.join('\n');

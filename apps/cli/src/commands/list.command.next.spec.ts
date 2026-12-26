@@ -164,13 +164,27 @@ describe('ListTasksCommand summary and next step', () => {
 			expect(tableRows().find((t) => t.id === '2')?.subtasks).toHaveLength(3);
 		});
 
-		it('counts the whole tag when a status filter narrows the table', async () => {
-			await (command as any).executeCommand({ status: 'in-progress' });
+		it.each([
+			[{ status: 'in-progress' }, ['2']],
+			[{ search: 'zzz' }, []]
+		])(
+			'leaves the whole-tag summary out of a list filtered by %j',
+			async (options, ids) => {
+				await (command as any).executeCommand(options);
 
-			// Fetched without the filter, so the summary sees every task
-			expect(list.mock.calls[0][0]).not.toHaveProperty('filter');
+				expect(printed()).not.toMatch(
+					/Tasks .* done|Next: taskgraph (set-status|note)/
+				);
+				if (ids.length > 0) {
+					expect(tableRows().map((t) => t.id)).toEqual(ids);
+				}
+			}
+		);
+
+		it('keeps the summary for --status=all', async () => {
+			await (command as any).executeCommand({ status: 'all' });
+
 			expect(printed()).toMatch(/Tasks .* 0 of 4 done/);
-			expect(tableRows().map((t) => t.id)).toEqual(['2']);
 		});
 	});
 });

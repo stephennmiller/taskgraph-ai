@@ -4,13 +4,14 @@
  */
 
 import { stripVTControlCharacters } from 'node:util';
-import type { PullPlan, PushPlan, PushResult } from '@tm/core';
+import type { PullPlan, PullResult, PushPlan, PushResult } from '@tm/core';
 import { describe, expect, it } from 'vitest';
 import {
 	formatFlush,
 	formatPlan,
 	formatProgressSwitch,
 	formatPullPlan,
+	formatPullResult,
 	formatResult,
 	formatStatus,
 	formatUpToDate,
@@ -138,7 +139,7 @@ describe('plurals in the push and pull plans', () => {
 			formatPullPlan({ repo: 'acme/app', steps: [conflict('2')] })
 		);
 
-		expect(text).toContain('1 conflict,');
+		expect(text).toContain('  1 conflict\n');
 		expect(text).toContain(
 			'1 task changed on both sides and keeps its local status\nRun taskgraph github push to overwrite GitHub with it'
 		);
@@ -152,7 +153,7 @@ describe('plurals in the push and pull plans', () => {
 			})
 		);
 
-		expect(text).toContain('2 conflicts,');
+		expect(text).toContain('  2 conflicts\n');
 		expect(text).toContain(
 			'2 tasks changed on both sides and keep their local status'
 		);
@@ -165,6 +166,69 @@ describe('plurals in the push and pull plans', () => {
 		expect(plain(formatPlan(pushPlan([orphan(9), orphan(10)])))).toContain(
 			'2 open issues have no local task (pass --close-orphans to close them):'
 		);
+	});
+});
+
+describe('counts leave out the zeros', () => {
+	const push: PushResult = {
+		dryRun: false,
+		plan: { repo: 'acme/app', steps: [], orphans: [] },
+		created: 3,
+		updated: 1,
+		skipped: 4,
+		closed: 0,
+		blockedByAdded: 0,
+		blockedByRemoved: 2,
+		orphans: [],
+		warnings: []
+	};
+	const pull: PullResult = {
+		dryRun: false,
+		plan: { repo: 'acme/app', steps: [] },
+		applied: 0,
+		synced: 2,
+		conflicts: 1,
+		skipped: 5,
+		assigned: 0
+	};
+
+	it('says what a push did', () => {
+		expect(plain(formatResult(push))).toBe(
+			'✓ Created 3 issues, updated 1\n  blocked-by relationships: removed 2'
+		);
+	});
+
+	it('says a push was complete when only the board changed', () => {
+		const project = { added: 0, updated: 2, synced: true };
+
+		expect(
+			plain(
+				formatResult({
+					...push,
+					created: 0,
+					updated: 0,
+					blockedByRemoved: 0,
+					project
+				})
+			)
+		).toBe('✓ Push complete\n  project board: fields set 2');
+	});
+
+	it('says what a pull did, and how many tasks conflict', () => {
+		expect(plain(formatPullResult(pull))).toBe('✓ Synced 2 tasks · 1 conflict');
+	});
+
+	it('repeats nothing from the plan after a dry run', () => {
+		expect(plain(formatResult({ ...push, dryRun: true }))).toBe(
+			'Dry run, nothing written'
+		);
+		expect(plain(formatPullResult({ ...pull, dryRun: true }))).toBe(
+			'Dry run, nothing written'
+		);
+	});
+
+	it('says a plan has nothing in it', () => {
+		expect(plain(formatPlan(push.plan))).toContain('  no tasks to sync');
 	});
 });
 
@@ -195,11 +259,7 @@ describe('formatWarnings (#1217)', () => {
 		};
 
 		expect(plain(formatPlan(result.plan))).not.toContain('Warning');
-		expect(plain(formatResult(result))).toBe(
-			['Push complete', '  created 1, updated 0, unchanged 0, closed 0'].join(
-				'\n'
-			)
-		);
+		expect(plain(formatResult(result))).toBe('✓ Created 1 issue');
 	});
 });
 
