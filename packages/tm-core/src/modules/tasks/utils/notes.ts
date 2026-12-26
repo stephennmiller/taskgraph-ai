@@ -87,6 +87,30 @@ export function lastNote(details: string | undefined): string | undefined {
 	return details?.match(new RegExp(`${NOTE_BLOCK}\\s*$`))?.[2];
 }
 
+/** A timestamped block where it stands in `details` */
+export interface NoteBlock {
+	/** Index of the block's opening tag */
+	start: number;
+	/** The whole block, tags included */
+	block: string;
+	/** When it was added, in milliseconds */
+	addedAt: number;
+}
+
+/**
+ * The timestamped blocks in `details` as they appear. A block whose time
+ * doesn't parse is skipped.
+ */
+export function noteBlocks(details: string): NoteBlock[] {
+	return [...details.matchAll(new RegExp(NOTE_BLOCK, 'g'))]
+		.map((match) => ({
+			start: match.index,
+			block: match[0],
+			addedAt: Date.parse(match[1].trim())
+		}))
+		.filter((note) => !Number.isNaN(note.addedAt));
+}
+
 /**
  * `details` split into its timestamped blocks, oldest first as they appear,
  * and the text around them. A block whose time doesn't parse stays in the

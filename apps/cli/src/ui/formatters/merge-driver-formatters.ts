@@ -19,6 +19,10 @@
  *     1.1  title   Ours sub · incoming: Theirs sub
  *   Edit .taskgraph/tasks/tasks.json to choose, then git add it
  *
+ * with a line above the last one when a value was too long to print whole:
+ *
+ *   See the incoming file: git show :3:.taskgraph/tasks/tasks.json
+ *
  * or, when the incoming branch archived an ID this branch reused:
  *
  *   ✗ 1 change to archive.json clashes; kept this branch's value
@@ -170,6 +174,19 @@ const show = (value: unknown): string => {
 	return JSON.stringify(value);
 };
 
+const INCOMING = ' · incoming: ';
+
+/**
+ * `ours` and `theirs` cut to share `width`, each getting what the other
+ * doesn't need, so a long value never pushes the incoming one off the line
+ */
+function fitBoth(ours: string, theirs: string, width: number) {
+	const half = Math.floor(width / 2);
+	const oursWidth = Math.max(half, width - theirs.length);
+	const oursText = fit(ours, oursWidth);
+	return [oursText, fit(theirs, width - oursText.length)];
+}
+
 /**
  * The clash report, for stderr.
  *
@@ -205,6 +222,7 @@ export function formatMergeConflicts(
 			.map((row) => row.field.length)
 	);
 
+	let cut = false;
 	const rows = conflicts.map((row) => {
 		const indent = `  ${label(row).padEnd(idWidth)}  `;
 		if (row.kind === 'removed-ours') {
@@ -217,12 +235,14 @@ export function formatMergeConflicts(
 			return `${indent}archived on the incoming branch; this branch has another task ${row.id}`;
 		}
 		// Cut the plain text, then color it, so ANSI codes never count
-		const plain = `${row.field.padEnd(fieldWidth)}  ${show(row.ours)} · incoming: ${show(row.theirs)}`;
-		const cut = fit(plain, width - indent.length);
-		const mark = cut.lastIndexOf(' · incoming: ');
-		const text =
-			mark === -1 ? cut : cut.slice(0, mark) + theme.muted(cut.slice(mark));
-		return `${indent}${text}`;
+		const field = `${indent}${row.field.padEnd(fieldWidth)}  `;
+		const values = [show(row.ours), show(row.theirs)] as const;
+		const [ours, theirs] = fitBoth(
+			...values,
+			width - field.length - INCOMING.length
+		);
+		if (ours !== values[0] || theirs !== values[1]) cut = true;
+		return `${field}${ours}${theme.muted(INCOMING + theirs)}`;
 	});
 
 	const notes = [
@@ -240,7 +260,11 @@ export function formatMergeConflicts(
 		reused.length > 0
 			? `Run taskgraph move --from=${from} --to=<free ID>${tag}, then git add both files`
 			: `Edit ${tasksFile} to choose, then git add it`;
-	return [head, ...rows, ...notes, theme.muted(fix)].join('\n');
+	// Stage 3 is the incoming side in a merge, a rebase and a cherry-pick
+	const see = cut
+		? [theme.muted(`See the incoming file: git show :3:${tasksFile}`)]
+		: [];
+	return [head, ...rows, ...notes, ...see, theme.muted(fix)].join('\n');
 }
 
 export type MergeDriverSetup = {
