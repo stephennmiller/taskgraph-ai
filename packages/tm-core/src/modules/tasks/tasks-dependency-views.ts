@@ -16,6 +16,7 @@ import {
 } from '../dependencies/index.js';
 import type { TaskService } from './services/task-service.js';
 import { resolveClaimant } from './utils/claim.js';
+import { currentSession } from './utils/claim-session.js';
 import { nextTaskSequence } from './utils/next-task.js';
 import { parentDoneGate } from './utils/parent-status.js';
 import { buildPrimeContext, type PrimeContext } from './utils/prime-context.js';
@@ -100,6 +101,6 @@ export class TaskDependencyViews {
 			return { ...buildPrimeContext([], { tag }), tagMissing: true };
 		}
 		const tasks = await this.taskService.getDependencyView(tag);
-		return buildPrimeContext(tasks, { tag });
+		return buildPrimeContext(tasks, { tag, session: currentSession() });
 	}
 }

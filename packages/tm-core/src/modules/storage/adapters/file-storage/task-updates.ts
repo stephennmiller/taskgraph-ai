@@ -21,6 +21,7 @@ import type {
 } from '../../../../common/types/index.js';
 import { archiveTag, nextTaskId } from '../../../tasks/utils/archive.js';
 import { releaseClaimIfGivenUp } from '../../../tasks/utils/claim.js';
+import { claimOnStart } from '../../../tasks/utils/claim-session.js';
 import {
 	reopensDoneParent,
 	withParentStatus
@@ -80,6 +81,22 @@ function statusErrorFor(error: unknown, taskId: string): Error {
 }
 
 /**
+ * The item with the caller's claim when it was set in-progress for them;
+ * unchanged, with `heldBy` on the result, while someone else holds it
+ */
+function claimStarted<T extends Task | Subtask>(
+	item: T,
+	started: boolean,
+	{ claim }: UpdateStatusOptions,
+	result: UpdateStatusResult
+): T {
+	if (!claim || result.newStatus !== 'in-progress') return item;
+	const { item: claimed, heldBy } = claimOnStart(item, { ...claim, started });
+	if (heldBy) result.heldBy = heldBy;
+	return claimed;
+}
+
+/**
  * Set a task or subtask's status, adjusting a subtask's parent to match
  */
 export function setTaskStatusIn(
@@ -108,7 +125,12 @@ export function setTaskStatusIn(
 		taskId: String(taskId)
 	};
 	if (oldStatus === newStatus) {
-		return { tasks: null, result };
+		const item = tasks[taskIndex];
+		const claimed = claimStarted(item, true, options, result);
+		if (claimed === item) return { tasks: null, result };
+		const updated = [...tasks];
+		updated[taskIndex] = claimed;
+		return { tasks: updated, result };
 	}
 	if (newStatus === 'done') {
 		const refusal = options.guardDone?.(
@@ -120,13 +142,18 @@ export function setTaskStatusIn(
 	}
 
 	const updated = [...tasks];
-	updated[taskIndex] = releaseClaimIfGivenUp(
-		{
-			...tasks[taskIndex],
-			status: newStatus,
-			updatedAt: new Date().toISOString()
-		},
-		newStatus
+	updated[taskIndex] = claimStarted(
+		releaseClaimIfGivenUp(
+			{
+				...tasks[taskIndex],
+				status: newStatus,
+				updatedAt: new Date().toISOString()
+			},
+			newStatus
+		),
+		false,
+		options,
+		result
 	);
 	return { tasks: updated, result };
 }
@@ -192,7 +219,13 @@ function setSubtaskStatusIn(
 		taskId: subtaskId
 	};
 	if (oldStatus === newStatus) {
-		return { tasks: null, result };
+		const item = parentTask.subtasks[subtaskIndex];
+		const claimed = claimStarted(item, true, options, result);
+		if (claimed === item) return { tasks: null, result };
+		parentTask.subtasks[subtaskIndex] = claimed;
+		const updated = [...tasks];
+		updated[parentTaskIndex] = parentTask;
+		return { tasks: updated, result };
 	}
 	if (newStatus === 'done') {
 		const refusal = options.guardDone?.(
@@ -206,13 +239,18 @@ function setSubtaskStatusIn(
 	const now = new Date().toISOString();
 
 	// Update the subtask status
-	parentTask.subtasks[subtaskIndex] = releaseClaimIfGivenUp(
-		{
-			...parentTask.subtasks[subtaskIndex],
-			status: newStatus,
-			updatedAt: now
-		},
-		newStatus
+	parentTask.subtasks[subtaskIndex] = claimStarted(
+		releaseClaimIfGivenUp(
+			{
+				...parentTask.subtasks[subtaskIndex],
+				status: newStatus,
+				updatedAt: now
+			},
+			newStatus
+		),
+		false,
+		options,
+		result
 	);
 
 	// The parent follows its subtasks; one set back can make it pending again.

@@ -246,3 +246,30 @@ describe('set_task_status criteria text (#779)', () => {
 		expect(result.content[0].text).toContain(`  1. ${neutral}`);
 	});
 });
+
+describe('set_task_status on a task another session holds', () => {
+	it('says it stays with that session and how to take it over', async () => {
+		tasks.updateStatuses.mockResolvedValue({
+			updated: [
+				{
+					success: true,
+					oldStatus: 'in-progress',
+					newStatus: 'in-progress',
+					taskId: '3',
+					heldBy: { claimedBy: 'session-a' }
+				}
+			],
+			ready: []
+		});
+
+		const result = await register().execute(
+			{ projectRoot: project, id: '3', status: 'in-progress' },
+			ctx
+		);
+
+		const text = result.content[0].text as string;
+		expect(text).toContain('Another session is already working on 3');
+		expect(text).toContain('force: true to take it over');
+		expect(text).toContain('session-a');
+	});
+});

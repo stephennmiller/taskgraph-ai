@@ -267,6 +267,7 @@ export {
 	todoListNote,
 	type SelectNextTaskOptions,
 	type TaskClaim,
+	type ClaimHolder,
 	type TaskWithBlocks,
 	type InvalidDependency,
 	type BuildBlocksMapResult

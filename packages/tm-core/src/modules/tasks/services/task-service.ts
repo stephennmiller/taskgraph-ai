@@ -21,6 +21,7 @@ import {
 	resolveClaimant,
 	type TaskClaim
 } from '../utils/claim.js';
+import { currentSession } from '../utils/claim-session.js';
 import { appendNote } from '../utils/notes.js';
 import { normalizeTaskIds } from '../utils/task-ids.js';
 import { TaskReader } from './task-reader.js';
@@ -82,11 +83,12 @@ export class TaskService extends TaskReader {
 			);
 		}
 		const activeTag = await this.resolveTag(tag);
-		return this.storage.claimNextTask(
-			claimant?.trim() || resolveClaimant(),
-			activeTag,
-			options
-		);
+		const name = claimant?.trim() || resolveClaimant();
+		const session = currentSession();
+		return this.storage.claimNextTask(name, activeTag, {
+			...options,
+			...(session?.id === name && { session: session.process })
+		});
 	}
 
 	/**

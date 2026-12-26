@@ -14,6 +14,9 @@
  *     5    Build the settings page
  *   </task-data>
  *
+ * with `In another session, leave to it: 4, 6.1` after what's in progress when
+ * other live sessions hold tasks, then
+ *
  *   Rules
  *     1. Claim a task before you start it
  *        taskgraph set-status --id=<id> --status=in-progress
@@ -165,13 +168,18 @@ export function formatPrimeContext(
 }
 
 function formatInProgress(context: PrimeContext, width: number): string[] {
+	const others = (context.heldByOthers ?? []).map((t) => t.id).join(', ');
+	const elsewhere = others
+		? [theme.muted(cut(`In another session, leave to it: ${others}`, width))]
+		: [];
 	if (context.inProgress.length === 0) {
 		return [
 			theme.muted(
 				context.ready.length > 0
 					? 'Nothing in progress. Claim a ready task first.'
 					: 'Nothing in progress.'
-			)
+			),
+			...elsewhere
 		];
 	}
 
@@ -215,7 +223,7 @@ function formatInProgress(context: PrimeContext, width: number): string[] {
 			`${INDENT}${theme.muted(cut(`${notShown} more in progress: taskgraph list --status=in-progress`, width - INDENT.length))}`
 		);
 	}
-	return lines;
+	return [...lines, ...elsewhere];
 }
 
 function formatReady(context: PrimeContext, width: number): string[] {
