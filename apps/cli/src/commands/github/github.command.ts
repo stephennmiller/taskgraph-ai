@@ -82,6 +82,7 @@ interface UnlinkOptions extends CommonOptions {
 
 export class GithubCommand extends Command {
 	private tmCore?: TmCore;
+	private lastLabel?: string;
 
 	constructor(name?: string) {
 		super(name || 'github');
@@ -398,7 +399,10 @@ See https://taskgraph-ai.com/capabilities/github-progress
 		label: string,
 		call: () => Promise<T>
 	): Promise<T> {
-		if (options.json) return call();
+		// On a pipe the spinner is a printed line, so print each label once
+		const printed = !process.stderr.isTTY && this.lastLabel === label;
+		if (options.json || printed) return call();
+		this.lastLabel = label;
 		const spinner = createSpinner(label).start();
 		try {
 			return await call();

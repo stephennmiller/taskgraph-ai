@@ -258,7 +258,9 @@ function describePullStep(step: PullStep): string {
 		);
 	}
 	const change = changes.join(', ');
-	const target = step.issueNumber ? ` (#${step.issueNumber})` : '';
+	// An imported task's title already ends in its issue number
+	const suffix = step.issueNumber ? ` (#${step.issueNumber})` : '';
+	const target = step.title.endsWith(suffix) ? '' : suffix;
 	return `  ${label} [${step.tag}] ${step.taskId} ${step.title}${target}  ${theme.muted(change)}`;
 }
 

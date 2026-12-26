@@ -390,6 +390,27 @@ describe('syncing against the last sync (#1227, #1228)', () => {
 		);
 	});
 
+	it("names an imported task's issue once", () => {
+		const text = plain(
+			formatPullPlan({
+				repo: 'acme/app',
+				steps: [
+					{
+						action: 'apply',
+						tag: 'master',
+						taskId: '4',
+						title: 'Fix login (#4)',
+						issueNumber: 4,
+						from: 'pending',
+						to: 'done'
+					}
+				]
+			})
+		);
+
+		expect(text).toContain('4 Fix login (#4)  pending -> done');
+	});
+
 	it('marks a status taken from a moved board card', () => {
 		const text = plain(
 			formatPullPlan({

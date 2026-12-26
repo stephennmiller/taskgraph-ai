@@ -188,12 +188,13 @@ describe('GithubCommand', () => {
 
 			await (command as any).runPull({ dryRun: true, json: true });
 			const withJson = written();
-			await (command as any).runPull({ dryRun: true });
+			await (command as any).runPull({ yes: true });
 			const withText = written();
 			stderr.mockRestore();
 
 			expect(withJson).toBe('');
-			expect(withText).toContain('Reading issues from GitHub…');
+			// pull reads twice; a pipe gets the line once
+			expect(withText.match(/Reading issues from GitHub…/g)).toHaveLength(1);
 		});
 
 		it('asks before changing an assignee, then pulls', async () => {
