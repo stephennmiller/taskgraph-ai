@@ -4,7 +4,6 @@
  * and the legacy scripts so the CLI, MCP and list view never disagree.
  */
 
-import os from 'node:os';
 import { statusesWhere } from '../../../common/constants/index.js';
 import type { Task, TaskStatus } from '../../../common/types/index.js';
 import { createDependencyState } from '../../dependencies/dependency-check.js';
@@ -14,6 +13,7 @@ import {
 	buildDependencyGraph,
 	resolveSubtaskDependency
 } from '../../dependencies/index.js';
+import { heldByOther } from './claim-session.js';
 import { type ParentDoneGuard, withParentStatus } from './parent-status.js';
 import { subtaskInContext } from './subtask-context.js';
 
@@ -23,47 +23,6 @@ export interface SelectNextTaskOptions {
 	 * by anyone else holds. Unset, claims are ignored.
 	 */
 	claimant?: string;
-}
-
-/** A pid that exists on this host (EPERM: alive, just not ours to signal) */
-function isAlive(pid: unknown): boolean {
-	if (!Number.isInteger(pid) || (pid as number) <= 0) return false;
-	try {
-		process.kill(pid as number, 0);
-		return true;
-	} catch (error) {
-		return (error as NodeJS.ErrnoException).code !== 'ESRCH';
-	}
-}
-
-/**
- * Whether the process holding a claim is gone: it ran on this host, its pid
- * no longer exists, and neither does the worker it spawned
- * (`claimWorkerPid`), which can outlive a killed run (#1051). A claim
- * without a pid (`next --claim`, which exits at once, or an older version)
- * or from another host is never stale.
- */
-export function isStaleClaim(
-	metadata: Record<string, unknown> | undefined
-): boolean {
-	const pid = metadata?.claimPid;
-	if (!Number.isInteger(pid) || (pid as number) <= 0) return false;
-	if (metadata?.claimHost !== os.hostname()) return false;
-	return !isAlive(pid) && !isAlive(metadata?.claimWorkerPid);
-}
-
-/**
- * Held by a claim that isn't stale, of someone other than `claimant` or of
- * another live process (a parallel run in another terminal, same user name)
- */
-function heldByOther(
-	metadata: Record<string, unknown> | undefined,
-	claimant: string
-): boolean {
-	const owner = metadata?.claimedBy;
-	if (typeof owner !== 'string' || isStaleClaim(metadata)) return false;
-	const pid = metadata?.claimPid;
-	return owner !== claimant || (Number.isInteger(pid) && pid !== process.pid);
 }
 
 /**

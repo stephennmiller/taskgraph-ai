@@ -43,6 +43,8 @@ describe('--json contract', () => {
 				// Signed out of gh, so next --claim assigns nobody wherever this runs
 				GH_TOKEN: '',
 				GITHUB_TOKEN: '',
+				// Inside Claude Code a claim would also record its process
+				CLAUDE_PID: '',
 				FORCE_COLOR: '0',
 				COLUMNS: '80',
 				TASKGRAPH_SKIP_AUTO_UPDATE: '1'

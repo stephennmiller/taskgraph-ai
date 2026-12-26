@@ -11,9 +11,18 @@
  *     Ready now  3  Write the login page
  *                5  Add logout endpoint
  *   Next: taskgraph next
+ *
+ * A task someone else is working on stays theirs:
+ *
+ *   ✓ Task 1  ▶ in-progress (unchanged)
+ *   Another session is working on task 1 (claimed 5 minutes ago)
+ *   Pick another with taskgraph next --claim, or take it over with
+ *   taskgraph set-status 1 in-progress --force
  */
 
 import {
+	type ClaimHolder,
+	formatRelativeTime,
 	type ReadyTask,
 	sanitizeForTerminal,
 	TAG_NAME_PATTERN,
@@ -22,6 +31,7 @@ import {
 import chalk from 'chalk';
 import { terminalWidth } from '../layout/helpers.js';
 import { theme } from '../theme.js';
+import { claimHolderName } from './claim-formatters.js';
 import { fit, terminalSafe } from './markdown-formatters.js';
 import { getStatusWithColor } from './status-formatters.js';
 
@@ -30,6 +40,8 @@ export interface StatusChange {
 	taskId: string;
 	oldStatus: TaskStatus;
 	newStatus: TaskStatus;
+	/** Who is working on it, when set-status left it with them */
+	heldBy?: ClaimHolder;
 }
 
 const transition = (change: StatusChange) =>
@@ -61,6 +73,40 @@ export function formatStatusChanges(changes: StatusChange[]): string {
 }
 
 /**
+ * Who holds each task that set-status in-progress left with them, and how to
+ * go on; empty when there are none
+ */
+export function formatHeldTasks(changes: StatusChange[], tag?: string): string {
+	const held = changes.flatMap(({ taskId, heldBy }) =>
+		heldBy ? [{ taskId: terminalSafe(taskId), ...heldBy }] : []
+	);
+	if (held.length === 0) return '';
+	const since = (at?: string) =>
+		at && !Number.isNaN(Date.parse(at))
+			? theme.muted(` (claimed ${formatRelativeTime(at)})`)
+			: '';
+	const flag = tagFlag(tag);
+	return [
+		...held.map(
+			(h) =>
+				chalk.yellow(
+					`${claimHolderName(h.claimedBy)} is working on task ${h.taskId}`
+				) + since(h.claimedAt)
+		),
+		`Pick another with ${theme.brand(`taskgraph next --claim${flag}`)}, or take ${held.length === 1 ? 'it' : 'them'} over with`,
+		theme.brand(
+			`taskgraph set-status ${held.map((h) => h.taskId).join(',')} in-progress --force${flag}`
+		)
+	].join('\n');
+}
+
+/** ` --tag <name>` for a command that must act on the tag this one did */
+const tagFlag = (tag?: string) =>
+	tag === undefined
+		? ''
+		: ` --tag ${TAG_NAME_PATTERN.test(tag) ? tag : '<tag>'}`;
+
+/**
  * The lines after a task reached done: the tasks and subtasks it made ready,
  * IDs aligned and titles cut to the width, then the next step. A `--tag`
  * write gets `next --tag` so the step reads the same tag.
@@ -79,13 +125,9 @@ export function formatReadyAfterDone(
 			`${theme.brand(terminalSafe(task.id).padEnd(idWidth))}  ` +
 			fit(terminalSafe(task.title), Math.max(10, room))
 	);
-	const tagFlag =
-		tag === undefined
-			? ''
-			: ` --tag ${TAG_NAME_PATTERN.test(tag) ? tag : '<tag>'}`;
 	return [
 		...rows,
-		theme.muted('Next: ') + theme.brand(`taskgraph next${tagFlag}`)
+		theme.muted('Next: ') + theme.brand(`taskgraph next${tagFlag(tag)}`)
 	].join('\n');
 }
 

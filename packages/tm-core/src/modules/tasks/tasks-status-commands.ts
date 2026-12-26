@@ -10,6 +10,7 @@ import type { TaskStatus } from '../../common/types/index.js';
 import type { ConfigManager } from '../config/managers/config-manager.js';
 import type { TaskService } from './services/task-service.js';
 import { checkDoneGate } from './utils/acceptance-criteria.js';
+import { currentSession } from './utils/claim-session.js';
 import { newlyReadyTasks } from './utils/next-task.js';
 import { runSmokeCheck, smokeCommandFor } from './utils/smoke-gate.js';
 import { normalizeTaskId } from './validation/task-id.js';
@@ -48,7 +49,10 @@ export class TaskStatusCommands {
 
 	/**
 	 * `updateStatus` for several ids in one write: a missing id or a refused
-	 * done leaves every id unchanged. `ready`: what a done unblocked, in next order
+	 * done leaves every id unchanged. `ready`: what a done unblocked, in next order.
+	 * In-progress also claims each id for the session running this; one that
+	 * someone else holds keeps their claim and comes back with `heldBy`,
+	 * unless `force` takes it over.
 	 */
 	async updateStatuses(
 		taskIds: string[],
@@ -63,7 +67,10 @@ export class TaskStatusCommands {
 			taskIds.map(normalizeTaskId),
 			status,
 			tag,
-			this.statusWriteOptions(options.force)
+			{
+				...this.statusWriteOptions(options.force),
+				claim: { session: currentSession(), force: options.force }
+			}
 		);
 		const ready = before ? newlyReadyTasks(before, await view()) : [];
 		return { updated, ready };

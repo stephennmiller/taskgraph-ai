@@ -8,6 +8,10 @@ import type {
 	TaskClaim
 } from '../../modules/tasks/utils/claim.js';
 import type {
+	ClaimHolder,
+	ClaimSession
+} from '../../modules/tasks/utils/claim-session.js';
+import type {
 	Subtask,
 	Task,
 	TaskMetadata,
@@ -32,6 +36,8 @@ export interface UpdateStatusResult {
 	oldStatus: TaskStatus;
 	newStatus: TaskStatus;
 	taskId: string;
+	/** Set to in-progress while someone else holds it: their claim stays */
+	heldBy?: ClaimHolder;
 }
 
 /**
@@ -49,6 +55,12 @@ export interface UpdateStatusOptions {
 		taskId: string,
 		auto: boolean
 	) => Error | undefined;
+	/**
+	 * A person or agent asked for the change: in-progress records `session`
+	 * as the claimant, or reports who holds the task (see claimOnStart).
+	 * Unset for changes TaskGraph makes itself (a loop, a GitHub pull).
+	 */
+	claim?: { session?: ClaimSession; force?: boolean };
 }
 
 /**

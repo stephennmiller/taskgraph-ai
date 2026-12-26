@@ -9,7 +9,8 @@ import {
 	explainBlockers,
 	parallelWaves
 } from '../../dependencies/index.js';
-import { isStaleClaim, nextTaskSequence, selectNextTask } from './next-task.js';
+import { isStaleClaim } from './claim-session.js';
+import { nextTaskSequence, selectNextTask } from './next-task.js';
 import { parentDoneGate } from './parent-status.js';
 
 /** A pid that was in use and has exited */

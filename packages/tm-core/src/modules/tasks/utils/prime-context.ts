@@ -11,6 +11,11 @@
 import { isTaskComplete } from '../../../common/constants/index.js';
 import type { AcceptanceCriterion, Task } from '../../../common/types/index.js';
 import { normalizeAcceptanceCriteria } from './acceptance-criteria.js';
+import {
+	type ClaimSession,
+	heldByOtherSession,
+	subtaskHeldByOther
+} from './claim-session.js';
 import { rankNextTasks } from './next-task.js';
 import { hasNoteSince } from './notes.js';
 import { withTagMarker } from './task-commits.js';
@@ -85,6 +90,11 @@ export interface PrimeContext {
 	counts: { total: number; done: number };
 	/** In-progress subtasks, then in-progress tasks with none of their own */
 	inProgress: PrimeInProgressTask[];
+	/**
+	 * In-progress ones another live session or parallel run holds, left out of
+	 * `inProgress`; unset when there are none
+	 */
+	heldByOthers?: PrimeTask[];
 	/** Up to `readyLimit` pending tasks or subtasks, in `next` order */
 	ready: PrimeTask[];
 	rules: readonly PrimeRule[];
@@ -96,6 +106,8 @@ export interface BuildPrimeContextOptions {
 	tag: string;
 	/** How many ready tasks to include (default 3) */
 	readyLimit?: number;
+	/** Who is asking; without a session every task shows */
+	session?: ClaimSession;
 }
 
 /** Acceptance criteria if any, else the test strategy, else nothing */
@@ -124,11 +136,18 @@ export function buildPrimeContext(
 
 	const inProgressSubtasks: PrimeInProgressTask[] = [];
 	const inProgressTasks: PrimeInProgressTask[] = [];
+	const held = new Set<string>();
 	for (const task of tasks) {
 		const subtasks = (task.subtasks ?? []).filter(
 			(st) => st.status === 'in-progress'
 		);
+		if (heldByOtherSession(task.metadata, options.session)) {
+			held.add(String(task.id));
+		}
 		for (const st of subtasks) {
+			if (subtaskHeldByOther(task.metadata, st.metadata, options.session)) {
+				held.add(`${task.id}.${st.id}`);
+			}
 			inProgressSubtasks.push({
 				id: `${task.id}.${st.id}`,
 				title: st.title,
@@ -158,7 +177,10 @@ export function buildPrimeContext(
 	);
 	const ready = rankNextTasks(tasks)
 		.filter(
-			(t) => (t.status || 'pending') === 'pending' && !working.has(String(t.id))
+			(t) =>
+				(t.status || 'pending') === 'pending' &&
+				!working.has(String(t.id)) &&
+				!held.has(String((t as Task & { parentId?: string }).parentId))
 		)
 		.slice(0, readyLimit)
 		.map((t): PrimeTask => {
@@ -172,13 +194,18 @@ export function buildPrimeContext(
 			};
 		});
 
+	const inProgress = [...inProgressSubtasks, ...inProgressTasks];
+	const heldByOthers = inProgress
+		.filter((t) => held.has(t.id))
+		.map(({ doneWhen: _doneWhen, criteria: _criteria, ...task }) => task);
 	return {
 		tag: options.tag,
 		counts: {
 			total: tasks.length,
 			done: tasks.filter((t) => isTaskComplete(t.status)).length
 		},
-		inProgress: [...inProgressSubtasks, ...inProgressTasks],
+		inProgress: inProgress.filter((t) => !held.has(t.id)),
+		...(heldByOthers.length > 0 && { heldByOthers }),
 		ready,
 		rules: rulesForTag(options.tag)
 	};
@@ -216,8 +243,13 @@ export function findUnmetCriteria(
  *
  * A note counts for both a subtask and its parent: a note on task 3 covers
  * in-progress subtask 3.2, and a note on 3.1 covers in-progress task 3.
+ * What another live session holds is left out.
  */
-export function findUnnotedInProgress(tasks: Task[], since: Date): PrimeTask[] {
+export function findUnnotedInProgress(
+	tasks: Task[],
+	since: Date,
+	session?: ClaimSession
+): PrimeTask[] {
 	const unnoted: PrimeTask[] = [];
 	for (const task of tasks) {
 		const subtasks = task.subtasks ?? [];
@@ -225,6 +257,7 @@ export function findUnnotedInProgress(tasks: Task[], since: Date): PrimeTask[] {
 		const inProgress = subtasks.filter((st) => st.status === 'in-progress');
 		for (const st of inProgress) {
 			if (taskNoted || hasNoteSince(st.details, since)) continue;
+			if (subtaskHeldByOther(task.metadata, st.metadata, session)) continue;
 			unnoted.push({
 				id: `${task.id}.${st.id}`,
 				title: st.title,
@@ -234,6 +267,7 @@ export function findUnnotedInProgress(tasks: Task[], since: Date): PrimeTask[] {
 			});
 		}
 		if (task.status !== 'in-progress' || inProgress.length > 0) continue;
+		if (heldByOtherSession(task.metadata, session)) continue;
 		const noted =
 			taskNoted || subtasks.some((st) => hasNoteSince(st.details, since));
 		if (!noted) {

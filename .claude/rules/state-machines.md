@@ -165,10 +165,19 @@ A claim marks who is working on an in-progress task:
 A parallel run also records its own `claimPid` and `claimHost`, and the
 worker it spawned as `claimWorkerPid` (with `--container`, the docker
 client). The claim is stale once the run and the worker are both gone.
+A Claude Code session's claim (`next --claim`, or `set-status in-progress`,
+which adds `claimVia: "set-status"`) records that Claude Code as
+`claimSession`, `<CLAUDE_PID>@<host hash>`, and is stale once it is gone
+(#1286). `tasks/utils/claim-session.ts` decides who holds what.
 
 | From      | Event                                | To                   |
 | --------- | ------------------------------------ | -------------------- |
 | unclaimed | `next --claim`, parallel runner      | claimed, in-progress |
+| unclaimed | session's `set-status in-progress`   | claimed, in-progress |
+| claimed   | another session's `in-progress`      | kept, `heldBy` told  |
+| claimed   | `set-status in-progress --force`     | taken over           |
+| stale     | session's `set-status in-progress`   | taken over           |
+| stale     | the resumed session's `prime`        | claimed, new process |
 | claimed   | parallel runner spawns the worker    | worker recorded      |
 | stale     | `next --claim`, parallel runner      | taken over           |
 | claimed   | status to pending, blocked, deferred | unclaimed            |
@@ -181,11 +190,29 @@ Invariants:
   when its claim is stale (resumed first). It never takes a live one.
 - `next` (`getNext`) and the serial loop skip a task, and its subtasks,
   that a live claim holds for another claimant or another live process.
-- Any status change drops `claimPid`/`claimHost`/`claimWorkerPid`, so a
-  reopened task never looks like a dead run's.
+- Any status change drops `claimPid`/`claimHost`/`claimWorkerPid`/
+  `claimSession`, so a reopened task never looks like a dead run's.
 - The worker is recorded in one locked write, only while the task is still
   in-progress under the same `claimedBy` and `claimPid`.
-- A claim without a pid (`next --claim`) is never stale.
+- A `next --claim` that names no process, or one on another host, is never
+  stale.
+- A `set-status` claim is made only when `CLAUDE_PID` is known (not at a
+  terminal, over MCP or in an older Claude Code), and holds only while that
+  process is seen alive on this host. Anything uncertain counts as free: a
+  wrong claim would hide work someone left.
+- `prime` and the hooks leave out only what another session or parallel run
+  is seen to hold, and only when a session asks. A person, and a session a
+  loop started, sees every task.
+- Same `CLAUDE_PID`, new session ID (`/clear`): still the same holder.
+- Same session ID, new `CLAUDE_PID` (`claude --resume`): `prime`, which the
+  hooks run, puts the new process on the session's stale claims
+  (`renewClaimsIn`). Until then another session can take them over.
+- The merge driver merges a claim as one value: the later one, or none when
+  either branch gave the task up.
+- A claim never blocks a status change, and a session a loop started never
+  replaces its run's claim.
+- Only `updateStatuses` (the CLI and MCP tool) claims; the loop's and GitHub
+  pull's own status changes don't.
 
 Known limits: a container can outlive its docker client; a rerun that
 takes the claim over then stops at the leftover container (`docker rm -f`

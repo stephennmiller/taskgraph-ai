@@ -23,8 +23,10 @@ import {
 } from '../ui/formatters/checklist-formatters.js';
 import {
 	formatGitHubQueued,
+	formatHeldTasks,
 	formatReadyAfterDone,
-	formatStatusChanges
+	formatStatusChanges,
+	type StatusChange
 } from '../ui/formatters/status-change-formatters.js';
 import { displayError, printError } from '../utils/error-handler.js';
 import { jsonOption, printJson } from '../utils/json-output.js';
@@ -45,7 +47,7 @@ export interface SetStatusCommandOptions {
 	check?: string[];
 	/** Checklist numbers to clear again */
 	uncheck?: string[];
-	/** Mark done even with unchecked criteria */
+	/** Mark done even with unchecked criteria, or take over a held task */
 	force?: boolean;
 }
 
@@ -70,11 +72,7 @@ function failedStatusId(error: unknown): string | undefined {
  */
 export interface SetStatusResult {
 	success: boolean;
-	updatedTasks: Array<{
-		taskId: string;
-		oldStatus: TaskStatus;
-		newStatus: TaskStatus;
-	}>;
+	updatedTasks: StatusChange[];
 	/** The task's checklist after --check/--uncheck */
 	checklist?: TaskChecklist & { taskId: string };
 	/** Tasks and subtasks that marking done made ready, in `next` order */
@@ -109,7 +107,10 @@ export class SetStatusCommand extends Command {
 				'Clear checked criteria by number',
 				collect
 			)
-			.option('--force', 'Mark done even with unchecked criteria')
+			.option(
+				'--force',
+				'Mark done even with unchecked criteria, or take over a task another session is working on'
+			)
 			.addOption(tagOption())
 			.option('-f, --format <format>', 'Output format: text or json', 'text')
 			.addOption(jsonOption())
@@ -226,11 +227,7 @@ export class SetStatusCommand extends Command {
 			}
 
 			// Every id in one write: a missing id or a refused done saves none
-			const updatedTasks: Array<{
-				taskId: string;
-				oldStatus: TaskStatus;
-				newStatus: TaskStatus;
-			}> = [];
+			const updatedTasks: StatusChange[] = [];
 			let ready: ReadyTask[] = [];
 			let failure: unknown;
 			let sync: ProgressSyncResult = {};
@@ -245,11 +242,14 @@ export class SetStatusCommand extends Command {
 					);
 					ready = result.ready;
 					updatedTasks.push(
-						...result.updated.map(({ taskId, oldStatus, newStatus }) => ({
-							taskId,
-							oldStatus,
-							newStatus
-						}))
+						...result.updated.map(
+							({ taskId, oldStatus, newStatus, heldBy }) => ({
+								taskId,
+								oldStatus,
+								newStatus,
+								...(heldBy && { heldBy })
+							})
+						)
 					);
 					// github.progress "github": the change goes straight to GitHub
 					sync = await this.tmCore.github.progress.afterChange(
@@ -379,6 +379,8 @@ export class SetStatusCommand extends Command {
 		if (result.updatedTasks.length > 0) {
 			// One line per change: set-status runs many times a day
 			lines.push(formatStatusChanges(result.updatedTasks));
+			const held = formatHeldTasks(result.updatedTasks, tag);
+			if (held) lines.push(held);
 		}
 		const finished = result.updatedTasks.some(
 			(change) => change.newStatus === 'done' && change.oldStatus !== 'done'

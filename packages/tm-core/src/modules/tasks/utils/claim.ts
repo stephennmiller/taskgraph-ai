@@ -6,6 +6,9 @@
  * and when in its metadata, under `claimedBy` and `claimedAt`, plus the
  * holding process as `claimPid` and `claimHost` when a long-lived process
  * (`loop --parallel`) holds it, and that run's worker as `claimWorkerPid`.
+ * A Claude Code session's claim records its process as `claimSession`, and
+ * `claimVia: "set-status"` when `set-status in-progress` made it.
+ * claim-session.ts says which claims still hold.
  * A move that gives the work up (pending, blocked, deferred) clears them;
  * done, review and cancelled keep who and when as a record of who did it.
  */
@@ -19,12 +22,39 @@ export interface TaskClaim {
 	task: Task;
 	claimedBy: string;
 	claimedAt: string;
-	/** Who held the stale claim this one took over; unset for a fresh claim */
+	/** Whose dead parallel run's claim this one took over; unset otherwise */
 	resumedFrom?: string;
 }
 
-const HOLDER_KEYS = ['claimPid', 'claimHost', 'claimWorkerPid'] as const;
-export const CLAIM_KEYS = ['claimedBy', 'claimedAt', ...HOLDER_KEYS] as const;
+const HOLDER_KEYS = [
+	'claimPid',
+	'claimHost',
+	'claimWorkerPid',
+	'claimSession'
+] as const;
+export const CLAIM_KEYS = [
+	'claimedBy',
+	'claimedAt',
+	'claimVia',
+	...HOLDER_KEYS
+] as const;
+
+/** The agent session's ID, from TASKGRAPH_SESSION_ID or Claude Code's own */
+export function sessionIdFrom(env: NodeJS.ProcessEnv): string | undefined {
+	return [env.TASKGRAPH_SESSION_ID, env.CLAUDE_CODE_SESSION_ID]
+		.find((value) => value?.trim())
+		?.trim();
+}
+
+export function userName(env: NodeJS.ProcessEnv = process.env): string {
+	const fromEnv = [env.USER, env.USERNAME].find((value) => value?.trim());
+	if (fromEnv) return fromEnv.trim();
+	try {
+		return os.userInfo().username || 'unknown';
+	} catch {
+		return 'unknown';
+	}
+}
 
 /**
  * The name a claim is recorded under: the session ID when one is set
@@ -32,18 +62,7 @@ export const CLAIM_KEYS = ['claimedBy', 'claimedAt', ...HOLDER_KEYS] as const;
  * the user name.
  */
 export function resolveClaimant(env: NodeJS.ProcessEnv = process.env): string {
-	const fromEnv = [
-		env.TASKGRAPH_SESSION_ID,
-		env.CLAUDE_CODE_SESSION_ID,
-		env.USER,
-		env.USERNAME
-	].find((value) => value?.trim());
-	if (fromEnv) return fromEnv.trim();
-	try {
-		return os.userInfo().username || 'unknown';
-	} catch {
-		return 'unknown';
-	}
+	return sessionIdFrom(env) ?? userName(env);
 }
 
 /**
@@ -108,6 +127,8 @@ export interface ClaimNextOptions {
 	 * process that exits right after claiming: the claim then never goes stale.
 	 */
 	pid?: number;
+	/** The claiming session's process (ClaimSession.process), when known */
+	session?: string;
 }
 
 /**
