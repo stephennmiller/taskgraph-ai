@@ -79,6 +79,20 @@ describe('formatPrimeContext', () => {
 		);
 	});
 
+	it('names the tasks other sessions hold in one line', () => {
+		const held = context({
+			inProgress: [],
+			heldByOthers: [
+				{ id: '4', title: 'Theirs', status: 'in-progress', priority: 'high' },
+				{ id: '6.1', title: 'Too', status: 'in-progress', priority: 'high' }
+			]
+		});
+
+		expect(render(held)).toContain('In another session, leave to it: 4, 6.1');
+		expect(render(held)).not.toContain('Theirs');
+		expect(render(context())).not.toContain('another session');
+	});
+
 	it('prints all five rules with their commands', () => {
 		const text = render(context());
 

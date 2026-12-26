@@ -28,7 +28,9 @@ describe('next --claim', () => {
 		...process.env,
 		TASKGRAPH_SKIP_AUTO_UPDATE: '1',
 		FORCE_COLOR: '0',
-		TASKGRAPH_SESSION_ID: ''
+		TASKGRAPH_SESSION_ID: '',
+		// Sessions of one Claude Code share its claims
+		CLAUDE_PID: ''
 	};
 
 	const run = (args: string[], env: NodeJS.ProcessEnv = {}) =>

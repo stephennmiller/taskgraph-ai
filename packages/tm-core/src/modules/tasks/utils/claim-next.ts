@@ -12,7 +12,8 @@ import {
 	type TaskClaim,
 	withoutClaim
 } from './claim.js';
-import { isStaleClaim, rankNextTasks } from './next-task.js';
+import { isStaleClaim } from './claim-session.js';
+import { rankNextTasks } from './next-task.js';
 
 /** The claimed task with IDs as loadTasks returns them, whatever the file holds */
 const asLoaded = (task: Task): Task => ({
@@ -23,7 +24,8 @@ const asLoaded = (task: Task): Task => ({
 
 /**
  * Claim the next task nobody has started, by the same order as `next`. A
- * task whose claim is stale (its process died) comes first: it is resumed.
+ * task whose claim is stale (its run or session died) comes first: it is
+ * resumed.
  *
  * @param archivedIds - Tasks in the archive; dependencies on them count as done
  * @returns The changed tasks and the claim, or null when nothing is ready
@@ -58,12 +60,17 @@ export function claimNextInTasks(
 	if (!next) return null;
 
 	const claim = { claimedBy, claimedAt };
-	const previous = started(next) ? next.metadata?.claimedBy : undefined;
+	const previous =
+		started(next) && Number.isInteger(next.metadata?.claimPid)
+			? next.metadata?.claimedBy
+			: undefined;
 	const resumed = typeof previous === 'string' ? { resumedFrom: previous } : {};
 	const holder =
-		options.pid === undefined
-			? {}
-			: { claimPid: options.pid, claimHost: os.hostname() };
+		options.pid !== undefined
+			? { claimPid: options.pid, claimHost: os.hostname() }
+			: options.session
+				? { claimSession: options.session }
+				: {};
 	// A stale claim's pid goes too, so a claim without one never inherits it
 	const start = <T extends Task | Subtask>(item: T): T => ({
 		...item,

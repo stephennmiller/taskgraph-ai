@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
 	formatGitHubQueued,
+	formatHeldTasks,
 	formatReadyAfterDone,
 	formatStatusChanges
 } from './status-change-formatters.js';
@@ -36,6 +37,49 @@ describe('formatStatusChanges', () => {
 		]);
 
 		expect(plain(text)).toBe('✓ Task 4  ✓ done (unchanged)');
+	});
+});
+
+describe('formatHeldTasks', () => {
+	const change = (taskId: string, claimedBy: string) => ({
+		taskId,
+		oldStatus: 'in-progress' as const,
+		newStatus: 'in-progress' as const,
+		heldBy: { claimedBy, claimedAt: new Date(Date.now() - 3e5).toISOString() }
+	});
+
+	it('says who has the task, and how to go on', () => {
+		const text = formatHeldTasks([
+			change('1', '0f8fad5b-d9cb-469f-a165-70867728950e')
+		]);
+
+		expect(plain(text).split('\n')).toEqual([
+			'Another session is working on task 1 (claimed 5 minutes ago)',
+			'Pick another with taskgraph next --claim, or take it over with',
+			'taskgraph set-status 1 in-progress --force'
+		]);
+	});
+
+	it('names a person, keeps the tag and drops control characters', () => {
+		const text = plain(
+			formatHeldTasks(
+				[change('1', 'al\u001b[2Jice'), change('2.1', 'bo')],
+				'feat'
+			)
+		);
+
+		expect(text).toContain('alice is working on task 1 (');
+		expect(text).toContain(
+			'taskgraph set-status 1,2.1 in-progress --force --tag feat'
+		);
+	});
+
+	it('is empty when nobody holds a task', () => {
+		expect(
+			formatHeldTasks([
+				{ taskId: '1', oldStatus: 'pending', newStatus: 'in-progress' }
+			])
+		).toBe('');
 	});
 });
 

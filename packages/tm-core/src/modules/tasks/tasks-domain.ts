@@ -52,6 +52,7 @@ import { TaskEditCommands } from './tasks-edit-commands.js';
 import { TaskStatusCommands } from './tasks-status-commands.js';
 import { TaskTagCommands } from './tasks-tag-commands.js';
 import { normalizeAssignee } from './utils/assignee.js';
+import { currentSession } from './utils/claim-session.js';
 import { parseNoteSince } from './utils/notes.js';
 import {
 	findUnnotedInProgress,
@@ -317,7 +318,7 @@ export class TasksDomain {
 		const since = parseNoteSince(options.since);
 		const tag = options.tag || this.configManager.getActiveTag();
 		const { tasks } = await this.list({ tag });
-		return findUnnotedInProgress(tasks, since);
+		return findUnnotedInProgress(tasks, since, currentSession());
 	}
 
 	/**
