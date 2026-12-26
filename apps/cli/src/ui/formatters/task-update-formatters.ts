@@ -187,18 +187,40 @@ export function formatTasksUpdated(
 	}
 	if (tasks.length === 1) return formatTaskUpdated(tasks[0], width);
 
-	const ids = tasks.map((task) => String(task.id));
-	const idWidth = Math.max(...ids.map((id) => id.length));
+	return [
+		`${chalk.green('✓')} Updated ${tasks.length} tasks`,
+		taskRows(tasks, width),
+		showHint('<id>', width)
+	].join('\n');
+}
+
+/** One row per task, already safe to print: its ID and title, cut to fit */
+function taskRows(tasks: UpdatedTaskRef[], width: number): string {
+	const idWidth = Math.max(...tasks.map(({ id }) => String(id).length));
 	// 2-space indent, the ID, then a 2-space gap
 	const titleWidth = Math.max(10, width - idWidth - 4);
-	const lines = [`${chalk.green('✓')} Updated ${tasks.length} tasks`];
-	tasks.forEach((task, index) => {
-		lines.push(
-			`  ${theme.brand(ids[index].padEnd(idWidth))}  ${fit(task.title, titleWidth)}`
-		);
-	});
-	lines.push(showHint('<id>', width));
-	return lines.join('\n');
+	return tasks
+		.map(
+			({ id, title }) =>
+				`  ${theme.brand(String(id).padEnd(idWidth))}  ${fit(title, titleWidth)}`
+		)
+		.join('\n');
+}
+
+/**
+ * The rows above the question `update` asks without an ID or --from.
+ *
+ * @param tasks - The tasks the AI would rewrite, in order
+ * @param width - Terminal width; titles are cut to fit on one line
+ */
+export function formatTasksToUpdate(
+	tasks: UpdatedTaskRef[],
+	width = terminalWidth()
+): string {
+	return taskRows(
+		tasks.map(({ id, title }) => sanitizeForTerminal({ id, title })),
+		width
+	);
 }
 
 /**

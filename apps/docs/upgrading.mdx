@@ -204,6 +204,14 @@ Before 0.64.0 a short flag changed meaning by command: `-t` was `--tag` in `list
 
 **Update `.taskgraph/CLAUDE.md`.** Every project set up with Claude Code has this file, and before 0.64.0 it told agents to run `taskgraph add-task -t '<title>' -d '…'`. Re-run `taskgraph init --yes` in the project: it rewrites `.taskgraph/CLAUDE.md` with the new spelling and leaves your tasks and settings as they are. Or change that one line by hand to `taskgraph add-task --title='<title>' -d '…'`. Check your own `CLAUDE.md`, `AGENTS.md`, scripts and CI for the old spellings too. The long forms work in every release, so a file that uses them is right before and after the upgrade.
 
+## 13. Bulk changes ask first
+
+These ask for confirmation, and stop with exit code 1 where there is no terminal (scripts, CI, agents):
+
+- `clear-subtasks`, when there are subtasks to clear: add `--yes`.
+- `update --prompt='…'` with neither a task ID nor `--from`: name the task, or write `--from=1` to rewrite every unfinished one.
+- `tags remove` on a tag whose tasks are all archived, as it already did for other tasks: add `--yes`.
+
 ## Credit
 
 TaskGraph is based on [Task Master](https://github.com/eyaltoledano/claude-task-master) by Eyal Toledano and Ralph Khreish, and keeps the original license and copyright notices. See [Licensing](/licensing).

@@ -12,6 +12,7 @@ export type {
 	LoopConfig,
 	LoopIteration,
 	LoopResult,
+	LoopOutage,
 	LoopOutputCallbacks,
 	LoopPlan,
 	LoopPlanTask

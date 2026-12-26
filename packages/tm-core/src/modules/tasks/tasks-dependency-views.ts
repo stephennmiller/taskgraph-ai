@@ -12,12 +12,14 @@ import {
 	buildDependencyTree,
 	type DependencyAnalysis,
 	type DependencyTree,
-	explainBlockers
+	explainBlockers,
+	explainNothingReady,
+	type NothingReady
 } from '../dependencies/index.js';
 import type { TaskService } from './services/task-service.js';
 import { resolveClaimant } from './utils/claim.js';
 import { currentSession } from './utils/claim-session.js';
-import { nextTaskSequence } from './utils/next-task.js';
+import { nextTaskSequence, selectNextTask } from './utils/next-task.js';
 import { parentDoneGate } from './utils/parent-status.js';
 import { buildPrimeContext, type PrimeContext } from './utils/prime-context.js';
 import { normalizeTaskId } from './validation/task-id.js';
@@ -69,6 +71,20 @@ export class TaskDependencyViews {
 	): Promise<BlockerExplanation> {
 		const tasks = await this.taskService.getDependencyView(options.tag);
 		return explainBlockers(tasks, normalizeTaskId(taskId));
+	}
+
+	/**
+	 * Why `next` has nothing to offer in a tag, and the task to act on;
+	 * undefined when it has a pick. Skips what someone else's claim holds, as
+	 * getNext does
+	 */
+	async whyNothingReady(
+		options: { tag?: string } = {}
+	): Promise<NothingReady | undefined> {
+		const tasks = await this.taskService.getDependencyView(options.tag);
+		return selectNextTask(tasks, { claimant: resolveClaimant() })
+			? undefined
+			: explainNothingReady(tasks);
 	}
 
 	/**

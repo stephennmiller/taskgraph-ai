@@ -34,7 +34,7 @@
 			"mcp": "remove_task",
 			"input": { "projectRoot": "<project>", "id": "4", "confirm": true }
 		},
-		["clear-subtasks", "--id=2"],
+		["clear-subtasks", "--id=2", "--yes"],
 		{
 			"args": ["list", "--format", "json"],
 			"capture": "stdout"

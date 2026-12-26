@@ -87,6 +87,14 @@ export interface UpdateHooks {
 	onAiCall?: (tasks: Task[]) => void;
 }
 
+export interface UpdateFromHooks extends UpdateHooks {
+	/**
+	 * Asked with the tasks the AI would rewrite, before it is called; false
+	 * changes nothing. The caller owns the question; omit it not to ask.
+	 */
+	confirm?: (tasks: Task[]) => Promise<boolean>;
+}
+
 export interface UpdateTaskResult {
 	/** The task as saved (as found, when skipped) */
 	task: Task;
@@ -104,6 +112,8 @@ export interface UpdateFromResult {
 	tag: string;
 	/** Tasks sent to the AI: from `from` on, not done; 0 makes no call */
 	sentCount: number;
+	/** `confirm` said no: no call was made and nothing changed */
+	cancelled?: true;
 	/** The rewritten tasks as saved, in file order */
 	updatedTasks: Task[];
 	telemetryData: AiTelemetryData | null;
@@ -379,7 +389,7 @@ export class UpdateTaskService {
 	 */
 	async updateFrom(
 		input: UpdateFromInput,
-		hooks: UpdateHooks = {}
+		hooks: UpdateFromHooks = {}
 	): Promise<UpdateFromResult> {
 		// 0 updates every task, as the legacy command did
 		const from = Number(
@@ -404,6 +414,9 @@ export class UpdateTaskService {
 			tagInfo: null
 		};
 		if (toUpdate.length === 0) return result;
+		if (hooks.confirm && !(await hooks.confirm(toUpdate))) {
+			return { ...result, sentCount: 0, cancelled: true };
+		}
 
 		const warn = (message: string) => hooks.onWarning?.(message);
 		const aiConfig = new AiConfig(this.configManager, (level, message) =>

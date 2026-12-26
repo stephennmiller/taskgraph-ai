@@ -158,7 +158,7 @@ describe('LoopService cost and caps', () => {
 		expect(onOutput).toHaveBeenCalledWith('plain text\n');
 		expect(result.iterations[0]).toMatchObject({
 			status: 'error',
-			message: 'Exit code 1'
+			message: 'Exit code 1: plain text'
 		});
 	});
 

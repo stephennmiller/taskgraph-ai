@@ -4,9 +4,43 @@ import {
 	sgrFree,
 	UNSAFE
 } from '../../../tests/helpers/hostile-text.js';
-import { formatClearedSubtasks } from './clear-subtasks-formatters.js';
+import {
+	formatClearedSubtasks,
+	formatClearPlan,
+	formatClearQuestion
+} from './clear-subtasks-formatters.js';
 
 const plain = (text: string) => text.replace(/\x1b\[[0-9;]*m/g, '');
+
+describe('the clear-subtasks question (#1284)', () => {
+	const preview = {
+		cleared: [
+			{ id: 1, title: `Set up the ${HOSTILE} database`, count: 3 },
+			{ id: 12, title: 'Build the login API '.repeat(8), count: 1 }
+		],
+		empty: [{ id: 3, title: 'Write docs' }],
+		doneCount: 2
+	};
+
+	it('counts the subtasks and the done ones', () => {
+		expect(formatClearQuestion(preview)).toBe(
+			"Delete 4 subtasks of 2 tasks (2 done)? This can't be undone."
+		);
+		expect(formatClearQuestion({ ...preview, doneCount: 0 })).toBe(
+			"Delete 4 subtasks of 2 tasks? This can't be undone."
+		);
+	});
+
+	it('lists each task that loses subtasks, safe and cut to the width', () => {
+		const output = formatClearPlan(preview, 80);
+
+		expect(sgrFree(output)).not.toMatch(UNSAFE);
+		const rows = plain(output).split('\n');
+		expect(rows).toHaveLength(2);
+		expect(rows[1]).toMatch(/^  12  1 subtask   Build the login API/);
+		expect(rows[1].length).toBeLessThanOrEqual(80);
+	});
+});
 
 describe('formatClearedSubtasks', () => {
 	it('names the task when one was cleared', () => {

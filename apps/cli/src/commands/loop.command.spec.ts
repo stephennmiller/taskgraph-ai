@@ -112,7 +112,7 @@ describe('LoopCommand', () => {
 					title: 'Pinned Task'
 				})),
 				isPreset: vi.fn().mockReturnValue(true),
-				nothingLeft: async () => false,
+				nothingToRun: async () => undefined,
 				plan: vi.fn().mockResolvedValue({
 					prompt: 'default',
 					iterations: 1,

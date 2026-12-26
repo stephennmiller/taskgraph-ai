@@ -146,47 +146,26 @@ function getTurndownService(): TurndownService {
 	return turndownService;
 }
 
-/**
- * Undo escaped newlines, tabs and quotes in task text stored escaped: a
- * whole field on one line with literal `\n` for its line breaks (the removed
- * cloud storage sent text like this). Text with a real newline is left as
- * written, so `"a\nb"` and `/\\d+/` in its code print as typed (#909).
- */
-function unescapeStored(content: string): string {
-	if (content.includes('\n') || !content.includes('\\n')) return content;
-	// Order matters: handle escaped backslashes first
-	return content
-		.replace(/\\\\/g, '\\')
-		.replace(/\\n/g, '\n')
-		.replace(/\\t/g, '\t')
-		.replace(/\\"/g, '"');
-}
-
 // Tags tiptap writes. Anything else in angle brackets (`Promise<void>`, JSX,
 // `<id>` placeholders) is markdown, which turndown would flatten (#983).
 const HTML_TAG =
 	/<\/?(?:p|h[1-6]|ul|ol|li|pre|code|br|div|blockquote|strong|em)(?=[\s/>])[^>]*>/i;
 
 /** Whether text is HTML, ignoring code fences and code spans. */
-function isHtml(text: string): boolean {
+export function isHtml(text: string): boolean {
 	return HTML_TAG.test(
 		text.replace(/(`{3,}|~{3,})[\s\S]*?(?:\1|$)/g, '').replace(/`[^`\n]*`/g, '')
 	);
 }
 
-/**
- * Turn stored task text into markdown: undo escaped newlines, tabs and
- * quotes, and convert HTML (tiptap) to markdown.
- */
+/** Turn stored task text into markdown: HTML (tiptap) is converted. */
 export function toMarkdown(content: string): string {
 	if (!content) return '';
 
-	const cleaned = unescapeStored(content);
-
 	// turndown decodes entities, so `&#27;[2J` becomes an escape sequence here
-	return isHtml(cleaned)
-		? terminalSafe(getTurndownService().turndown(cleaned))
-		: cleaned;
+	return isHtml(content)
+		? terminalSafe(getTurndownService().turndown(content))
+		: content;
 }
 
 /**
@@ -201,7 +180,7 @@ export function formatRawText(content: string, columns: number): string {
 	// The open fence's marker: only a bare fence line of the same character,
 	// as long or longer, closes it (CommonMark), so ```js inside ``` is code
 	let fence = '';
-	return terminalSafe(unescapeStored(content))
+	return terminalSafe(content)
 		.replace(/^\s*\n/, '')
 		.trimEnd()
 		.split('\n')
@@ -220,6 +199,11 @@ export function formatRawText(content: string, columns: number): string {
 		.join('\n');
 }
 
+interface MarkdownOptions {
+	breaks?: boolean;
+	keepBackslashes?: boolean;
+}
+
 /**
  * Render markdown for the terminal, with every line at most `columns` wide.
  *
@@ -228,11 +212,14 @@ export function formatRawText(content: string, columns: number): string {
  *
  * @param options.breaks - Keep single newlines as line breaks, as task text
  *   written one item per line expects (markdown joins them by default)
+ * @param options.keepBackslashes - Print `\\`, `\"`, `\.` and a line's last `\` as
+ *   written, for task text that holds paths, regexes and shell commands
+ *   (markdown drops the first backslash)
  */
 export function formatMarkdown(
 	markdown: string,
 	columns: number,
-	options: { breaks?: boolean } = {}
+	options: MarkdownOptions = {}
 ): string {
 	if (isPlainProse(markdown, columns)) {
 		return formatPlainProse(markdown, columns, options.breaks ?? false);
@@ -247,7 +234,7 @@ export function formatMarkdown(
 export function renderMarkdown(
 	markdown: string,
 	columns: number,
-	options: { breaks?: boolean } = {}
+	options: MarkdownOptions = {}
 ): string {
 	const { Marked } = require('marked') as typeof import('marked');
 	const { markedTerminal } =
@@ -282,6 +269,19 @@ export function renderMarkdown(
 			reflowText: true
 		}) as MarkedExtension
 	);
+
+	if (options.keepBackslashes) {
+		renderer.use({
+			tokenizer: {
+				// Also one that ends a line, such as a shell command's: markdown
+				// reads it as a line break and drops it
+				escape(src) {
+					const raw = /^\\(?:[!-/:-@[-`{-~]|(?=\n))/.exec(src)?.[0];
+					return raw ? { type: 'escape', raw, text: raw } : undefined;
+				}
+			}
+		});
+	}
 
 	const rendered = renderer.parse(markdown.trim(), { async: false }) as string;
 	return wrapListItems(rendered.trimEnd(), columns);
