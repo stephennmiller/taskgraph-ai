@@ -8,6 +8,10 @@ import { createTmCore, getProjectPaths, neutralizeTaskData } from '@tm/core';
 import chalk from 'chalk';
 import { Command } from 'commander';
 import {
+	type TagWithTasks,
+	tagWithTasks
+} from '../ui/formatters/tag-formatters.js';
+import {
 	formatTagCopied,
 	formatTagCreated,
 	formatTagDeleted,
@@ -55,8 +59,8 @@ function warnDeprecated(alias: string, replacement: string): void {
  * Ask before deleting a tag and its tasks. Without a terminal a prompt would
  * wait forever, so that needs --yes instead.
  */
-async function confirmDelete(tagName: string, taskCount: number) {
-	const what = `tag ${terminalSafe(tagName)} and its ${taskCount === 1 ? 'task' : `${taskCount} tasks`}`;
+async function confirmDelete(tag: TagWithTasks) {
+	const what = tagWithTasks(tag);
 	if (!(process.stdin.isTTY && process.stdout.isTTY)) {
 		throw withHint(
 			`Deleting ${what} needs confirmation`,
@@ -211,7 +215,7 @@ Examples:
   $ taskgraph tags remove old-feature      # Remove tag with confirmation
   $ taskgraph tags remove old-feature -y   # Remove without confirmation
 
-Warning: This will delete all tasks in the tag!
+Warning: This will delete all tasks in the tag, archived ones too!
 `
 			)
 			.action(async (name, options) => {
@@ -411,7 +415,7 @@ Examples:
 			const result = await (await this.initTmCore()).tasks.deleteTag(name, {
 				confirm: options?.yes
 					? undefined
-					: (taskCount) => confirmDelete(name, taskCount)
+					: (counts) => confirmDelete({ tagName: name, ...counts })
 			});
 			if (!result.deleted) {
 				return { message: `Cancelled; tag ${name} was not removed` };

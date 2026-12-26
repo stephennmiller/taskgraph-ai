@@ -7,7 +7,11 @@
 
 import { splitIds, type TmCore } from '@tm/core';
 import { Command, Option } from 'commander';
-import { formatClearedSubtasks } from '../ui/formatters/clear-subtasks-formatters.js';
+import {
+	formatClearedSubtasks,
+	formatClearPlan,
+	formatClearQuestion
+} from '../ui/formatters/clear-subtasks-formatters.js';
 import { terminalSafe } from '../ui/formatters/markdown-formatters.js';
 import {
 	formatRemovalPlan,
@@ -57,6 +61,26 @@ function removalCommand(name: string, description: string): Command {
 		});
 }
 
+/**
+ * Show what goes, then ask. Without a terminal, where a prompt would hang
+ * scripts and agents, print that it needs --yes and set exit code 1.
+ */
+async function confirmRemoval(ask: {
+	needs: string;
+	yes: string;
+	plan: () => string;
+	question: string;
+	cancelled: string;
+}): Promise<boolean> {
+	if (!(process.stdin.isTTY && process.stdout.isTTY)) {
+		printError(ask.needs, ask.yes);
+		process.exitCode = 1;
+		return false;
+	}
+	console.log(ask.plan());
+	return confirm(ask.question, ask.cancelled);
+}
+
 async function removeTasks(
 	tmCore: TmCore,
 	options: RemovalOptions
@@ -76,25 +100,17 @@ async function removeTasks(
 		return;
 	}
 
-	if (!options.yes) {
-		// A prompt without a terminal hangs scripts and agents
-		if (!(process.stdin.isTTY && process.stdout.isTTY)) {
-			printError(
-				'Removing tasks needs confirmation',
-				'Pass `--yes` to remove them without asking'
-			);
-			process.exitCode = 1;
-			return;
-		}
-		console.log(formatRemovalPlan(preview));
-		if (
-			!(await confirm(
-				formatRemovalQuestion(preview),
-				'Cancelled; nothing was removed'
-			))
-		) {
-			return;
-		}
+	if (
+		!options.yes &&
+		!(await confirmRemoval({
+			needs: 'Removing tasks needs confirmation',
+			yes: 'Pass `--yes` to remove them without asking',
+			plan: () => formatRemovalPlan(preview),
+			question: formatRemovalQuestion(preview),
+			cancelled: 'Cancelled; nothing was removed'
+		}))
+	) {
+		return;
 	}
 
 	const ids = found.map(({ id }) => id);
@@ -225,6 +241,7 @@ export class ClearSubtasksCommand {
 		)
 			.option('-i, --id <ids>', 'The same as the [ids] argument')
 			.option('--all', 'Clear every task')
+			.option('-y, --yes', 'Clear without asking', false)
 			.action((ids: string | undefined, options: RemovalOptions) => {
 				// Read as "all of task 3's", `3 --all` would clear every task
 				if (ids !== undefined && options.all) {
@@ -242,11 +259,26 @@ export class ClearSubtasksCommand {
 					process.exit(1);
 				}
 				return withTmCore(options, async (tmCore) => {
+					const ids = options.all ? 'all' : (options.id as string);
+					const tag = { tag: options.tag };
 					try {
-						const result = await tmCore.tasks.clearSubtasks(
-							options.all ? 'all' : (options.id as string),
-							{ tag: options.tag }
-						);
+						if (!options.yes) {
+							const preview = await tmCore.tasks.previewClearSubtasks(ids, tag);
+							// With no subtasks to lose there is nothing to ask
+							if (
+								preview.cleared.length > 0 &&
+								!(await confirmRemoval({
+									needs: 'Clearing subtasks needs confirmation',
+									yes: 'Pass `--yes` to clear them without asking',
+									plan: () => formatClearPlan(preview),
+									question: formatClearQuestion(preview),
+									cancelled: 'Cancelled; nothing was cleared'
+								}))
+							) {
+								return;
+							}
+						}
+						const result = await tmCore.tasks.clearSubtasks(ids, tag);
 						console.log(formatClearedSubtasks(result));
 					} catch (error: unknown) {
 						const { message, hint } = describeError(error);

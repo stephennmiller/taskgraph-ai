@@ -283,6 +283,8 @@ export class TasksDomain {
 		this.removalService.removeTasks(...a);
 	removeSubtasks: TaskRemovalService['removeSubtasks'] = (...a) =>
 		this.removalService.removeSubtasks(...a);
+	previewClearSubtasks: TaskRemovalService['previewClear'] = (...a) =>
+		this.removalService.previewClear(...a);
 	clearSubtasks: TaskRemovalService['clearSubtasks'] = (...a) =>
 		this.removalService.clearSubtasks(...a);
 

@@ -108,6 +108,28 @@ describe('tasks removal commands', () => {
 		expect(raw()).toBe(before);
 	});
 
+	it('previews clear-subtasks without writing (#1284)', async () => {
+		const data = read();
+		const [first] = data.other.tasks[0].subtasks;
+		first.status = 'done';
+		fs.writeFileSync(tasksPath, JSON.stringify(data));
+		const before = raw();
+
+		const preview = await tmCore.tasks.previewClearSubtasks('all', {
+			tag: 'other'
+		});
+
+		expect(preview).toMatchObject({
+			tag: 'other',
+			cleared: [{ id: 1, count: 1 }],
+			doneCount: 1
+		});
+		await expect(tmCore.tasks.previewClearSubtasks('1,9')).rejects.toThrow(
+			'Task 9 not found'
+		);
+		expect(raw()).toBe(before);
+	});
+
 	it('writes to the tag it is given, leaving the active tag alone', async () => {
 		const before = read().master;
 

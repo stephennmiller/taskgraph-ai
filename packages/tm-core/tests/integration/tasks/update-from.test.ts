@@ -92,6 +92,25 @@ describe('tasks.updateFrom', () => {
 		fs.rmSync(projectDir, { recursive: true, force: true });
 	});
 
+	it('calls no AI and changes nothing when confirm says no (#1284)', async () => {
+		const before = fs.readFileSync(tasksPath, 'utf8');
+		const confirm = vi.fn().mockResolvedValue(false);
+
+		const result = await tmCore.tasks.updateFrom(
+			{ from: 1, prompt: 'New direction' },
+			{ confirm }
+		);
+
+		expect(confirm.mock.calls[0][0].map((t: any) => String(t.id))).toEqual([
+			'1',
+			'2',
+			'3'
+		]);
+		expect(result).toMatchObject({ cancelled: true, updatedTasks: [] });
+		expect(generateObject).not.toHaveBeenCalled();
+		expect(fs.readFileSync(tasksPath, 'utf8')).toBe(before);
+	});
+
 	it('rewrites the unfinished tasks from the ID on, and only those', async () => {
 		// The AI also returns tasks it wasn't sent: the done one and one before --from
 		answer(

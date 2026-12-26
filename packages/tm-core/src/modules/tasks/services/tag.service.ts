@@ -37,10 +37,19 @@ export interface CreateTagOptions {
  */
 export interface DeleteTagOptions {
 	/**
-	 * Asked before deleting a tag that has tasks; false keeps the tag. The
-	 * caller owns the question (a CLI prompt); omit it to delete without asking.
+	 * Asked before deleting a tag that has tasks, archived ones included;
+	 * false keeps the tag. The caller owns the question (a CLI prompt); omit
+	 * it to delete without asking.
 	 */
-	confirm?: (taskCount: number) => Promise<boolean>;
+	confirm?: (counts: TagTaskCounts) => Promise<boolean>;
+}
+
+/** The tasks that go with a deleted tag */
+interface TagTaskCounts {
+	/** Tasks in tasks.json */
+	tasksDeleted: number;
+	/** Tasks in archive.json */
+	archivedTasksDeleted: number;
 }
 
 /**
@@ -62,14 +71,13 @@ export interface CreateTagResult {
 }
 
 export type DeleteTagResult =
-	| {
+	| (TagTaskCounts & {
 			tagName: string;
 			deleted: true;
-			tasksDeleted: number;
 			wasCurrentTag: boolean;
 			/** The current tag was deleted, so master is current now */
 			switchedToMaster: boolean;
-	  }
+	  })
 	| { tagName: string; deleted: false; cancelled: true };
 
 export interface UseTagResult {
@@ -227,7 +235,7 @@ export class TagService {
 	}
 
 	/**
-	 * Delete a tag and its tasks. Deleting the current tag makes master
+	 * Delete a tag and its tasks, archived ones too. Deleting the current tag makes master
 	 * current. Cannot delete master.
 	 */
 	async deleteTag(
@@ -241,11 +249,16 @@ export class TagService {
 		await this.requireTag(name);
 
 		const wasCurrentTag = this.context.getActiveTag() === name;
+		// tasks.json first: archive writes archive.json before it, so a task
+		// being archived now is counted at least once
 		const tasksDeleted = (await this.storage.loadTasks(name)).length;
+		const archivedTasksDeleted = (await this.storage.loadArchivedTaskIds(name))
+			.size;
+		const counts = { tasksDeleted, archivedTasksDeleted };
 		if (
 			options.confirm &&
-			tasksDeleted > 0 &&
-			!(await options.confirm(tasksDeleted))
+			tasksDeleted + archivedTasksDeleted > 0 &&
+			!(await options.confirm(counts))
 		) {
 			return { tagName: name, deleted: false, cancelled: true };
 		}
@@ -261,7 +274,7 @@ export class TagService {
 		return {
 			tagName: name,
 			deleted: true,
-			tasksDeleted,
+			...counts,
 			wasCurrentTag,
 			switchedToMaster: wasCurrentTag
 		};

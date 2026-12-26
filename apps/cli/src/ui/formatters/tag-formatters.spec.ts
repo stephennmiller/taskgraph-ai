@@ -13,7 +13,8 @@ import {
 	formatTagList,
 	formatTagRenamed,
 	formatTagSwitched,
-	type TagSummary
+	type TagSummary,
+	tagWithTasks
 } from './tag-formatters.js';
 
 const lines = (text: string) => plain(text).split('\n');
@@ -158,21 +159,45 @@ describe('tag result lines', () => {
 
 	it('deletes, saying what went with the tag', () => {
 		expect(
-			plain(formatTagDeleted({ tagName: 'backup', tasksDeleted: 4 }))
+			plain(
+				formatTagDeleted({
+					tagName: 'backup',
+					tasksDeleted: 4,
+					archivedTasksDeleted: 0
+				})
+			)
 		).toBe('✓ Deleted tag backup and its 4 tasks');
-		expect(plain(formatTagDeleted({ tagName: 'one', tasksDeleted: 1 }))).toBe(
-			'✓ Deleted tag one and its task'
-		);
 		expect(
 			plain(
 				formatTagDeleted({
 					tagName: 'empty',
 					tasksDeleted: 0,
+					archivedTasksDeleted: 0,
 					switchedToMaster: true
 				})
 			)
 		).toBe('✓ Deleted tag empty · switched to master');
 	});
+
+	it.each([
+		[0, 0, 'tag old'],
+		[1, 0, 'tag old and its task'],
+		[0, 1, 'tag old and its archived task'],
+		[0, 3, 'tag old and its 3 archived tasks'],
+		[1, 1, 'tag old, its task and 1 archived'],
+		[2, 3, 'tag old, its 2 tasks and 3 archived']
+	])(
+		'names %i tasks and %i archived (#1283)',
+		(tasksDeleted, archived, text) => {
+			expect(
+				tagWithTasks({
+					tagName: 'old',
+					tasksDeleted,
+					archivedTasksDeleted: archived
+				})
+			).toBe(text);
+		}
+	);
 });
 
 describe('formatTagList', () => {

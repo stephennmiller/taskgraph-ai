@@ -320,6 +320,7 @@ export {
 // remove-task, remove-subtask and clear-subtasks (tasks.removeTasks and others)
 export {
 	splitIds,
+	type ClearSubtasksPreview,
 	type ClearSubtasksResult,
 	type TaskRemovalPreview
 } from './modules/tasks/utils/task-removal.js';
