@@ -43,7 +43,9 @@ const PushSchema = z.object({
 	closeOrphans: z
 		.boolean()
 		.optional()
-		.describe('Close open issues whose task no longer exists')
+		.describe(
+			'Close open issues whose task no longer exists in any tag or the archive'
+		)
 });
 
 type PushArgs = z.infer<typeof PushSchema>;

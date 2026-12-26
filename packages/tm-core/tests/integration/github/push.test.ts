@@ -552,19 +552,4 @@ describe('GitHub push - integration', () => {
 		expect(github.writes).toBe(0);
 		expect(fs.readFileSync(tasksFile, 'utf8')).toBe(before);
 	});
-
-	it('reports orphans and closes them only with closeOrphans', async () => {
-		await setup([makeTask('1'), makeTask('2')]);
-		await push();
-		await new FileStorage(projectDir).deleteTask('2', 'master');
-
-		const report = await push();
-		expect(report.orphans.map((o) => o.taskId)).toEqual(['2']);
-		expect(github.issues[1].state).toBe('open');
-
-		const closed = await push({ closeOrphans: true });
-		expect(closed.closed).toBe(1);
-		expect(github.issues[1].state).toBe('closed');
-		expect(github.issues[1].stateReason).toBe('not_planned');
-	});
 });

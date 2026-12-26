@@ -106,7 +106,7 @@ export interface PlanStep {
 	pullRequest?: number;
 }
 
-/** An open issue that no local task claims any more */
+/** An open issue that no task in any tag, archived ones included, claims any more */
 export interface OrphanIssue {
 	issueNumber: number;
 	url: string;
