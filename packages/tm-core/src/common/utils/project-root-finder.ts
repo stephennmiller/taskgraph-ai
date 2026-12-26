@@ -37,7 +37,8 @@ export function foldersToTop(root: string): string[] | undefined {
 	}
 }
 
-function realpathOr(p: string): string {
+/** The real path of `p`, or `p` itself when it can't be resolved */
+export function realpathOr(p: string): string {
 	try {
 		return fs.realpathSync(p);
 	} catch {

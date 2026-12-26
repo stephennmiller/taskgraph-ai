@@ -1,14 +1,16 @@
 /**
  * @fileoverview `taskgraph init`: set up TaskGraph in the current folder
- * through tm-core's initializeProject. Asks only whether to store tasks in
- * Git (unless --yes or --git-tasks/--no-git-tasks answer it); everything
- * else takes its default or a flag, then it prints a summary.
+ * through tm-core's initializeProject. Asks whether to store tasks in Git
+ * (unless --yes or --git-tasks/--no-git-tasks answer it) and, inside another
+ * project, whether to make a separate one (unless --separate does);
+ * everything else takes its default or a flag, then it prints a summary.
  * `init --merge-driver` only sets up the tasks.json merge driver.
  */
 
 import path from 'node:path';
 import {
 	checkUpstreamImport,
+	findInitFolderIssue,
 	findInvalidRulesProfiles,
 	findProjectRoot,
 	type InitProblem,
@@ -36,8 +38,10 @@ import { terminalSafe } from '../ui/formatters/markdown-formatters.js';
 import { formatMergeDriverSetup } from '../ui/formatters/merge-driver-formatters.js';
 import { formatUpstreamImport } from '../ui/formatters/upstream-import-formatters.js';
 import { theme } from '../ui/theme.js';
+import { confirm } from '../utils/confirm.js';
 import { displayError, printError } from '../utils/error-handler.js';
 import { isGoStep } from '../utils/go-step.js';
+import { describeInitFolderIssue } from '../utils/init-folder.js';
 
 interface InitCommandOptions {
 	yes?: boolean;
@@ -47,6 +51,7 @@ interface InitCommandOptions {
 	claude?: boolean;
 	mcp?: boolean;
 	dryRun?: boolean;
+	separate?: boolean;
 	aliases?: boolean;
 	git?: boolean;
 	gitTasks?: boolean;
@@ -106,6 +111,10 @@ export class InitCommand extends Command {
 			.option('-d, --description <description>', 'Project description')
 			.option('--aliases', 'Add the tm alias to your shell startup file')
 			.option('--no-aliases', "Don't add the tm alias (the default)")
+			.option(
+				'--separate',
+				'Set up a project of its own inside another TaskGraph project'
+			)
 			.option('--dry-run', 'Show what would change, then change nothing')
 			.option(
 				UPSTREAM_IMPORT_FLAG,
@@ -163,6 +172,19 @@ export class InitCommand extends Command {
 		}
 
 		const projectRoot = process.cwd();
+		const skipPrompts = Boolean(
+			options.yes || (options.name && options.description)
+		);
+		const hasTerminal = Boolean(process.stdin.isTTY && process.stdout.isTTY);
+		if (
+			!(await this.checkFolder(
+				projectRoot,
+				options.separate === true,
+				hasTerminal && !skipPrompts
+			))
+		) {
+			return;
+		}
 		const importUpstream = Boolean(options[UPSTREAM_IMPORT_OPTION]);
 		if (importUpstream) {
 			try {
@@ -174,11 +196,8 @@ export class InitCommand extends Command {
 			}
 		}
 
-		const skipPrompts = Boolean(
-			options.yes || (options.name && options.description)
-		);
 		const askGitTasks = !skipPrompts && options.gitTasks === undefined;
-		if (askGitTasks && !(process.stdin.isTTY && process.stdout.isTTY)) {
+		if (askGitTasks && !hasTerminal) {
 			printError(
 				'init needs a terminal to ask whether to store tasks in Git',
 				'Run `taskgraph init --yes`, or answer it with `--git-tasks` or `--no-git-tasks`'
@@ -278,6 +297,32 @@ export class InitCommand extends Command {
 				resultOnly: goStep
 			})
 		);
+	}
+
+	/**
+	 * Whether to set up a project in `projectRoot`. Inside another project
+	 * that takes --separate or a yes; in the home folder or the filesystem
+	 * root it exits 1.
+	 */
+	private async checkFolder(
+		projectRoot: string,
+		separate: boolean,
+		canAsk: boolean
+	): Promise<boolean> {
+		const issue = findInitFolderIssue(projectRoot);
+		if (!issue) return true;
+		const inside = issue.reason === 'inside-project';
+		if (inside && separate) return true;
+		const { message, hint } = describeInitFolderIssue(issue);
+		if (inside && canAsk) {
+			console.log(message);
+			return confirm(
+				'Make a separate project here?',
+				'Cancelled; nothing changed'
+			);
+		}
+		printError(message, hint);
+		process.exit(1);
 	}
 
 	private setUpMergeDriverOnly(): void {
