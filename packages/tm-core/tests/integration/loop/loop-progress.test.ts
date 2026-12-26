@@ -91,7 +91,7 @@ describe.skipIf(process.platform === 'win32')('loop progress', () => {
 		expect(result).toMatchObject({
 			totalIterations: 2,
 			tasksCompleted: 2,
-			finalStatus: 'max_iterations'
+			finalStatus: 'all_complete'
 		});
 	}, 20_000);
 

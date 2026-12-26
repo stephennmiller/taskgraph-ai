@@ -2,6 +2,7 @@
  * @fileoverview Type definitions for the loop module
  */
 
+import type { NothingReady } from '../dependencies/index.js';
 import type { LoopTask } from './loop-task.js';
 import type { LoopBand, LoopEffort, ModelChoice } from './model-bands.js';
 
@@ -110,6 +111,13 @@ export interface LoopConfig {
 }
 
 /**
+ * What stopped Claude Code when it wasn't the task: it isn't signed in, the
+ * account can't be used (billing, a hold), a usage limit, or the API is down,
+ * overloaded or out of reach
+ */
+export type LoopOutage = 'sign-in' | 'account' | 'limit' | 'unavailable';
+
+/**
  * Result of a single loop iteration
  */
 export interface LoopIteration {
@@ -121,6 +129,8 @@ export interface LoopIteration {
 	status: 'success' | 'blocked' | 'error' | 'complete';
 	/** Optional message describing the result */
 	message?: string;
+	/** It failed for a reason that isn't the task's, so the run stops; `message` is what Claude said (#1280) */
+	outage?: LoopOutage;
 	/** Duration of this iteration in milliseconds */
 	duration?: number;
 	/** What Claude Code reported spending, in US dollars */
@@ -163,7 +173,13 @@ export interface LoopResult {
 		| 'max_iterations'
 		| 'budget_reached'
 		| 'blocked'
+		/** No task is ready, and not all are finished; `nothingReady` says why */
+		| 'nothing_ready'
 		| 'error';
+	/** With `nothing_ready`, or `error` when the last iteration failed too: what the open tasks wait on (#1281) */
+	nothingReady?: NothingReady;
+	/** With `error`: what stopped Claude Code, when it wasn't the task (#1280) */
+	outage?: LoopOutage;
 	/** Sum of the iterations' costUsd, when any reported one */
 	totalCostUsd?: number;
 	/** An iteration's cost is unknown and not in totalCostUsd, so the run spent at least that */

@@ -40,16 +40,21 @@ if (mode === 'commit' || mode === 'commit-fail') {
 	process.exit(mode === 'commit' ? 0 : 1);
 }
 // --merge: both tasks commit the same file, so the second conflicts. Asked to
-// resolve it, commit the merge but leave the fix it made uncommitted (#1026)
-if (mode === 'merge-conflict-uncommitted') {
+// resolve it, commit the merge, and by mode leave the fix it made uncommitted
+// (#1026) or hit a usage limit before that commit (#1280)
+if (mode.startsWith('merge-conflict')) {
 	const id = name.slice('task-'.length);
 	if (resolving) {
 		try {
 			execFileSync('git', ['merge', '--no-edit', resolving], { stdio: 'ignore' });
 		} catch {}
 		fs.writeFileSync('shared.txt', 'both\\n');
+		if (mode === 'merge-conflict-limit') {
+			console.log(JSON.stringify({ type: 'result', is_error: true, api_error_status: 429, result: 'Limit', total_cost_usd: 0.5 }));
+			process.exit(1);
+		}
 		execFileSync('git', ['commit', '-q', '-am', 'merge']);
-		fs.writeFileSync('shared.txt', 'both, fixed\\n');
+		if (mode === 'merge-conflict-uncommitted') fs.writeFileSync('shared.txt', 'both, fixed\\n');
 		console.log(JSON.stringify({ type: 'result', total_cost_usd: 0.5 }));
 		process.exit(0);
 	}

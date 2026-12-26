@@ -238,23 +238,14 @@ export class LoopCommand extends Command {
 				return;
 			}
 
-			// Every task is finished: say so once, before the sign-in, the approval
-			// question and the intro, none of which lead anywhere (#1160)
-			if (
-				!pinned &&
-				(await this.tmCore.loop.nothingLeft(prompt, options.tag))
-			) {
+			// No task is ready: say why once, before the sign-in, the approval
+			// question and the intro, none of which lead anywhere (#1160, #1281)
+			const idle = pinned
+				? undefined
+				: await this.tmCore.loop.nothingToRun(prompt, options.tag);
+			if (idle) {
 				console.log(
-					formatLoopSummary(
-						{
-							iterations: [],
-							totalIterations: 0,
-							tasksCompleted: 0,
-							finalStatus: 'all_complete'
-						},
-						undefined,
-						terminalWidth()
-					)
+					formatLoopSummary(idle, undefined, terminalWidth(), options)
 				);
 				return;
 			}
@@ -273,10 +264,10 @@ export class LoopCommand extends Command {
 			}
 
 			// The task the run starts on, for presets that work on tasks
-			let next: LoopTask | null | undefined;
+			let next: LoopTask | undefined;
 			if (!pinned && this.tmCore.loop.isTaskPreset(prompt)) {
 				const task = await this.tmCore.tasks.getNext(options.tag);
-				next = task ? { id: String(task.id), title: task.title } : null;
+				if (task) next = { id: String(task.id), title: task.title };
 			}
 			for (const line of formatLoopIntro(
 				{
@@ -315,7 +306,7 @@ export class LoopCommand extends Command {
 
 			const result = await this.tmCore.loop.run(config);
 			console.log();
-			console.log(formatLoopSummary(result, shown, terminalWidth()));
+			console.log(formatLoopSummary(result, shown, terminalWidth(), options));
 			// Scripts and CI read the exit code; a stuck or failed loop is a failure
 			if (result.finalStatus === 'error' || result.finalStatus === 'blocked') {
 				process.exitCode = 1;

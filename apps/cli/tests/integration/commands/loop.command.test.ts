@@ -218,6 +218,32 @@ describe('loop command', () => {
 		});
 	});
 
+	describe('a project with no task ready (#1281)', () => {
+		it('says what the tasks wait on, without asking for approval', () => {
+			const waiting = createTasksFile({
+				tasks: [
+					createTask({ id: 1, title: 'First', status: 'review' }),
+					createTask({
+						id: 2,
+						title: 'Second',
+						status: 'pending',
+						dependencies: ['1']
+					})
+				]
+			});
+			fs.writeFileSync(tasksPath, JSON.stringify(waiting, null, 2));
+
+			const { output, exitCode } = runLoop('-n 2');
+
+			expect(exitCode).toBe(0);
+			expect(output.trim().split('\n')).toEqual([
+				'No task is ready to work on',
+				'Task 1 is in review; task 2 waits on it',
+				'Next: check it, then taskgraph set-status --id=1 --status=done'
+			]);
+		});
+	});
+
 	describe('error messages', () => {
 		it('should show helpful error for invalid iterations', () => {
 			const { output, exitCode } = runLoop('-n invalid');

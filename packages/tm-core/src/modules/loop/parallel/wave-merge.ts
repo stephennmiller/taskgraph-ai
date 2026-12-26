@@ -12,8 +12,9 @@
  * A finished task with no changes is marked done; one with uncommitted
  * work, or whose Claude Code failed after finishing it, is left unmerged
  * and reported. Stops too when a wave merges nothing, the run is aborted
- * (before the next merge or resolve), the budget is spent, or the run's
- * approval was withdrawn (#1039).
+ * (before the next merge or resolve), the budget is spent, the run's
+ * approval was withdrawn (#1039), or Claude Code failed for a reason that
+ * isn't the task's (#1280); that attempt doesn't count against the task.
  * Before the first wave, tasks an interrupted run left in review with their
  * branch go through the same merge step, without a second Claude Code
  * session (#1124).
@@ -21,6 +22,7 @@
 
 import { getLogger } from '../../../common/logger/index.js';
 import { TRUST_LOST } from '../loop-trust.js';
+import type { ClaudeFailure } from '../services/claude-failure.js';
 import {
 	MAX_CONSECUTIVE_ERRORS,
 	MAX_STALLED_ITERATIONS
@@ -45,7 +47,13 @@ export interface WaveMergeDeps {
 	resolve: (
 		task: ParallelTask,
 		budgetUsd?: number
-	) => Promise<{ ok: boolean; costUsd: number; uncommitted?: boolean }>;
+	) => Promise<{
+		ok: boolean;
+		costUsd: number;
+		uncommitted?: boolean;
+		/** Set when an outage stopped it (#1280) */
+		failure?: ClaudeFailure;
+	}>;
 	/** Remove a merged task's worktree and branch; false when git kept the worktree */
 	remove: (worktree: string, branch: string) => Promise<boolean>;
 	/** Mark a merged task done; throws when done is refused (unchecked criteria, smoke check) */
@@ -98,9 +106,17 @@ export async function runMergingWaves(
 			options.maxBudgetUsd === undefined
 				? undefined
 				: Math.max(0, options.maxBudgetUsd - spent) / options.parallel;
-		const { ok, costUsd, uncommitted } = await deps.resolve(task, share);
+		const { ok, costUsd, uncommitted, failure } = await deps.resolve(
+			task,
+			share
+		);
 		spent += costUsd;
 		if (costUsd) total.totalCostUsd = spent;
+		if (failure?.outage) {
+			total.outage = failure.outage;
+			total.errorMessage = failure.text;
+			return uncommitted ? 'uncommitted' : false;
+		}
 		// Fixes it left uncommitted wouldn't merge, and remove() would fail (#1026)
 		if (ok && uncommitted) return 'uncommitted';
 		return ok && (await deps.merge(task.branch));
@@ -134,7 +150,9 @@ export async function runMergingWaves(
 			// No new Claude Code session to resolve once the run is aborted
 			const resolved =
 				(await deps.merge(task.branch)) ||
-				(!options.signal?.aborted && (await resolveAndMerge(task)));
+				(!options.signal?.aborted &&
+					!total.outage &&
+					(await resolveAndMerge(task)));
 			if (resolved === 'uncommitted') {
 				task.uncommitted = true;
 				task.outcome = 'unmerged';
@@ -144,6 +162,8 @@ export async function runMergingWaves(
 			if (!resolved) {
 				// Stopped mid-merge: the branch and its task stay as they are
 				if (options.signal?.aborted) break;
+				// Nothing wrong with the work: it stays in review for the next run
+				if (total.outage) continue;
 				const kept =
 					!conflicted.has(task.id) &&
 					(await deps.setAside(task.id, task.worktree, task.branch));
@@ -191,7 +211,8 @@ export async function runMergingWaves(
 			if (inReview.leftIds.length) total.leftInReviewIds = inReview.leftIds;
 			total.tasks = inReview.tasks;
 			await mergeFinished(inReview.tasks);
-			if (options.signal?.aborted || total.conflictBranch) break;
+			if (options.signal?.aborted || total.conflictBranch || total.outage)
+				break;
 			// What resolving their conflicts cost comes off the first wave's budget
 			left = budgetLeft();
 			if (tooLittle(left)) break;
@@ -209,6 +230,7 @@ export async function runMergingWaves(
 		total.skippedIds = wave.skippedIds;
 		total.heldBackIds = wave.heldBackIds;
 		total.aborted = wave.aborted;
+		if (wave.outage) total.outage = wave.outage;
 		if (wave.costPartial) total.costPartial = true;
 		// Killed or crashed before reporting a cost: charge the share it was capped at (#855)
 		const unknown =
@@ -225,7 +247,7 @@ export async function runMergingWaves(
 		const merged = await mergeFinished(wave.tasks);
 		if (options.signal?.aborted) break;
 		await blockStuck(wave.tasks, attempts, setAside, deps.block);
-		if (total.conflictBranch || merged === 0) break;
+		if (total.conflictBranch || total.outage || merged === 0) break;
 	}
 	// However late the abort landed, the run stopped early
 	if (options.signal?.aborted) total.aborted = true;
@@ -253,6 +275,8 @@ async function blockStuck(
 	for (const task of tasks) {
 		// Claimed or finished: no later wave claims it again
 		if (task.claimed || task.finished || task.state === 'stopped') continue;
+		// Nor did the task fail
+		if (task.outage) continue;
 		const n = attempts.get(task.id) ?? {
 			errors: 0,
 			stalled: 0,

@@ -4,11 +4,14 @@
  */
 
 import type { TaskStatus } from '../../../common/types/index.js';
+import type { NothingReady } from '../../dependencies/index.js';
 
 export interface LoopServiceOptions {
 	projectRoot: string;
 	/** The task `taskgraph next` would pick in a tag, checked before a run ends as all_complete */
 	findReadyTask?: (tag?: string) => Promise<string | undefined>;
+	/** Why no task is ready in a tag, undefined when one is: checked before every session (#1281) */
+	whyNothingReady?: (tag?: string) => Promise<NothingReady | undefined>;
 	/** Each task's and subtask's status in a tag, compared around every iteration */
 	taskStatuses?: (tag?: string) => Promise<Map<string, TaskStatus>>;
 	/** The commit HEAD points at (null if none), so a commit counts as progress on a task that takes several iterations */
