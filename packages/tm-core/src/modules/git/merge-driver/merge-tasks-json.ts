@@ -36,9 +36,9 @@
  *   `lastModified`) take the later one, `created`/`createdAt`/`archivedAt`
  *   the earlier, `schemaVersion` and `highestId` (a tag's or the archive's)
  *   the higher one, lists of plain values (dependencies, tags) take both
- *   sides' additions and removals, `details` that both sides appended to
- *   keeps both appendices, and a tag's `taskCount`/`completedCount` are
- *   recounted.
+ *   sides' additions and removals, `details` keeps both sides' notes and
+ *   appended text (merge-details.ts), and a tag's `taskCount`/
+ *   `completedCount` are recounted.
  * - A task removed on one side and changed on the other is kept, as a
  *   conflict. Removed on one side and untouched on the other, it goes.
  *
@@ -53,6 +53,7 @@ import {
 	type ParentDoneGuard,
 	parentDoneGate
 } from '../../tasks/utils/parent-status.js';
+import { mergeDetails } from './merge-details.js';
 import {
 	byKey,
 	type Item,
@@ -112,8 +113,6 @@ const EARLIEST_FIELDS = new Set(['createdAt', 'created', 'archivedAt']);
 const HIGHEST_FIELDS = new Set(['schemaVersion', 'highestId']);
 /** Tag metadata counts that are recomputed from the merged tasks */
 const DERIVED_COUNT_FIELDS = new Set(['taskCount', 'completedCount']);
-/** Text fields that commands append notes to (update-subtask) */
-const APPEND_FIELDS = new Set(['details']);
 /** The tag a legacy `{ "tasks": [...] }` file is read as */
 const LEGACY_TAG = 'master';
 
@@ -323,16 +322,18 @@ function mergeField(
 	if (isPrimitiveList(ours) && isPrimitiveList(theirs)) {
 		return mergePrimitiveList(isPrimitiveList(base) ? base : [], ours, theirs);
 	}
+	let result = ours;
 	if (
-		APPEND_FIELDS.has(field) &&
-		typeof base === 'string' &&
-		base !== '' &&
+		field === 'details' &&
+		(base === undefined || typeof base === 'string') &&
 		typeof ours === 'string' &&
-		typeof theirs === 'string' &&
-		ours.startsWith(base) &&
-		theirs.startsWith(base)
+		typeof theirs === 'string'
 	) {
-		return ours + theirs.slice(base.length);
+		const { merged, clash } = mergeDetails(base, ours, theirs);
+		if (!clash) return merged;
+		result = merged;
+		// Only the text clashes: the notes of both sides are in `merged`
+		({ ours, theirs } = clash);
 	}
 
 	ctx.conflicts.push({
@@ -344,7 +345,7 @@ function mergeField(
 		theirs
 	});
 	// A field ours removed and theirs changed keeps theirs' value
-	return ours === undefined ? theirs : ours;
+	return result === undefined ? theirs : result;
 }
 
 function mergeObject(

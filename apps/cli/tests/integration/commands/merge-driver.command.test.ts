@@ -286,6 +286,31 @@ describe('merge driver with git merge', () => {
 		]);
 	});
 
+	it.each(['merge', 'rebase'])(
+		'keeps the first note of both branches in a %s (#1282)',
+		(how) => {
+			writeTasks([createTask({ id: 1, title: 'Set up', details: '' })]);
+			commitAll('base');
+			gitOk('checkout', '-q', '-b', 'feature');
+			expect(cli('note', '1', 'feature note').status).toBe(0);
+			commitAll('feature');
+			gitOk('checkout', '-q', 'main');
+			expect(cli('note', '1', 'main note').status).toBe(0);
+			commitAll('main');
+
+			const result =
+				how === 'merge'
+					? git('merge', '--no-edit', 'feature')
+					: git('rebase', 'main', 'feature');
+
+			expect(result.status, result.stdout + result.stderr).toBe(0);
+			expect(readTasks()[0].details).toMatch(
+				/^<info added on (\S+)>\nfeature note\n<\/info added on \1>\n<info added on (\S+)>\nmain note\n<\/info added on \2>$/
+			);
+		},
+		60000
+	);
+
 	describe('when a branch archives', () => {
 		const done = (id: number, title: string) =>
 			createTask({ id, title, status: 'done' });
