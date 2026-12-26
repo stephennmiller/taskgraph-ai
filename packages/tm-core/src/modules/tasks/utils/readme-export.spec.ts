@@ -28,32 +28,35 @@ describe('renderReadmeTasks', () => {
 	it('counts every task and lists each one with its score', () => {
 		const markdown = renderReadmeTasks(tasks());
 
-		expect(markdown).toContain(
-			'| Task Progress     | ██████████░░░░░░░░░░ 50% |'
+		expect(markdown).toBe(
+			[
+				'1 of 2 tasks done',
+				'',
+				'| ID | Title | Status | Priority | Dependencies | Complexity |',
+				'| :- | :- | :- | :- | :- | :- |',
+				'| 1 | Set up | ✓&nbsp;done | high |  |  |',
+				'| 2 | Parser | ○&nbsp;pending | medium | 1 | 6 |',
+				''
+			].join('\n')
 		);
-		expect(markdown).toContain(
-			'| Subtask Progress | ██████████░░░░░░░░░░ 50% |'
-		);
-		expect(markdown).toContain(
-			'| 1 | Set up | ✓&nbsp;done | high | None | N/A |'
-		);
-		expect(markdown).toContain(
-			'| 2 | Parser | ○&nbsp;pending | medium | 1 | ● 6 |'
-		);
-		expect(markdown).not.toContain('| 2.1 |');
 	});
 
-	it('keeps the counts but shows only the tasks a status list names', () => {
+	it('has no Complexity column when no task has a score', () => {
+		const markdown = renderReadmeTasks([createTask({ id: 1, title: 'A' })]);
+
+		expect(markdown).not.toContain('Complexity');
+		expect(markdown).toContain('| 1 | A | ○&nbsp;pending | medium |  |\n');
+	});
+
+	it('counts every task but shows only the tasks a status list names', () => {
 		const markdown = renderReadmeTasks(tasks(), {
 			status: 'Pending, review',
 			withSubtasks: true
 		});
 
-		expect(markdown).toContain('| Done | 1 |');
+		expect(markdown).toContain('1 of 2 tasks done · showing pending, review\n');
 		expect(markdown).not.toContain('| 1 | Set up');
-		expect(markdown).toContain(
-			'| 2.1 | Read | ✓&nbsp;done | -            | None | N/A |'
-		);
+		expect(markdown).toContain('| 2.1 | Read | ✓&nbsp;done |  |  |  |');
 	});
 
 	it('keeps a title in its cell and out of the export markers', () => {
@@ -130,6 +133,8 @@ describe('writeReadmeExport', () => {
 		const readme = fs.readFileSync(readmePath, 'utf8');
 		expect(readme.startsWith('# App\n')).toBe(true);
 		expect(readme.match(/TASKGRAPH_EXPORT_START/g)).toHaveLength(1);
+		// A blank line, or the marker would become a table row
+		expect(readme).toMatch(/\|\n\n<!-- TASKGRAPH_EXPORT_END -->/);
 		expect(readme).toContain('| 2 | Parser |');
 	});
 
