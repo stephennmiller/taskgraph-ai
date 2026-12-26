@@ -4,10 +4,6 @@ sidebarTitle: "Introduction"
 description: "TaskGraph turns a PRD into a dependency-aware task list for Claude Code, then works it one task at a time through slash commands, a CLI or an MCP server."
 ---
 
-<Tip>
-Welcome to v1 of the TaskGraph Docs. Expect weekly updates as we expand and refine each section.
-</Tip>
-
 TaskGraph turns your PRD into a task graph stored in `.taskgraph/tasks/tasks.json` in your repo. Each Claude Code session reads and updates that file, so a new session picks up the next task and the notes from the last one.
 
 <Frame>
@@ -45,17 +41,16 @@ TaskGraph turns your PRD into a task graph stored in `.taskgraph/tasks/tasks.jso
   </Tab>
 </Tabs>
 
-We've organized the docs into three sections depending on your experience level and goals:
+## Where to go next
 
-### Getting Started - Jump in to [Quick Start](/getting-started/quick-start)
-Designed for first-time users. Get set up, create your first PRD, and run your first task.
-
-### Best Practices
-Covers common workflows, strategic usage of commands, model configuration tips, and real-world usage patterns. Recommended for active users.
-
-### Technical Capabilities
-A detailed glossary of every root command and available capability — meant for power users and contributors.
-
----
-
-Thanks for being here early. If you spot something broken or want to contribute, check out the [GitHub repo](https://github.com/stephennmiller/taskgraph-ai).
+<CardGroup cols={3}>
+  <Card title="Getting Started" icon="rocket" href="/getting-started/quick-start">
+    Install TaskGraph, write a PRD and run your first task.
+  </Card>
+  <Card title="Guides" icon="book" href="/best-practices/advanced-tasks">
+    The day-to-day workflow, configuration and working with teammates.
+  </Card>
+  <Card title="Reference" icon="terminal" href="/capabilities/cli-root-commands">
+    Every command, the MCP server and the task file format.
+  </Card>
+</CardGroup>

@@ -53,28 +53,22 @@ taskgraph graph --format json    # machine-readable
 Each task is drawn once, under the dependency it waits on longest. Its other dependencies follow the title (`needs 4`). The task `next` would pick is marked `← next`; when `next` picks a subtask, its parent is marked `← next: 3.2`. Tasks in a dependency loop and dependency IDs that match no task are called out. Piped, the tree and the `why` output below sit between `<task-data>` and `</task-data>` lines, as `show` and `next` print task text, so an agent can tell titles from instructions (see [JSON output](/capabilities/json-output#plain-lines-from-list-in-a-pipe)); the samples here leave those lines out.
 
 ```
-○ 1  Set up the database · wave 1 · blocks 3 ◆  ← next
-└─ ○ 2*  Build the login API · wave 2 · blocks 2 ◆
-   └─ ○ 3  Add the dashboard · wave 3 · needs 4* · blocks 1 ◆
-      └─ ○ 5  Write docs · wave 4 ◆
+○ 1  Set up the database · blocks 3 ◆  ← next
+└─ ○ 2*  Build the login API · blocks 2 ◆
+   └─ ○ 3  Add the dashboard · needs 4* · blocks 1 ◆
+      └─ ○ 5  Write docs ◆
 
-○ 4  Design the schema · wave 1 · blocks 2
-
-Bottlenecks
-  1  blocks 3  Set up the database
-  2  blocks 2  Build the login API
-  4  blocks 2  Design the schema
-  3  blocks 1  Add the dashboard
+○ 4  Design the schema · blocks 2
 
 Critical path: 1 → 2 → 3 → 5
-4 waves · 2 tasks can run now: 1, 4
+2 tasks can run now: 1, 4
 
 ○ pending
 ◆ critical path  * dependency inferred by AI
 ```
 
-- **`blocks N`** marks a bottleneck: an unfinished task that N unfinished top-level tasks wait on, directly, through other tasks, or through a subtask. A parent and its subtasks count as one, as in [`next`](#how-next-orders-tasks). The list shows the top five, most first, ties to the lowest ID. Tasks that block nothing are left out.
-- **`wave N`** is the task's parallel wave. Wave 1 is every task that can run now: `pending` or `in-progress` with all its dependencies finished. Wave N holds the tasks whose dependencies are all finished or in earlier waves, so everything in one wave can run side by side. The line under the critical path counts the waves and names wave 1; `N can't be scheduled` counts the unfinished tasks with no wave (see [Parallel waves](#parallel-waves)).
+- **`blocks N`** marks a bottleneck: an unfinished task that N unfinished top-level tasks wait on, directly, through other tasks, or through a subtask. A parent and its subtasks count as one, as in [`next`](#how-next-orders-tasks). Only the top five are marked; a subtask among them shows on its parent's line (`2.1 blocks 1`).
+- **`N tasks can run now`** names every task that can start: `pending` or `in-progress` with all its dependencies finished. After it comes the number of unfinished tasks that can't start even once those are done, such as `3 blocked, deferred or in review`. `--format json` groups the tasks after them into waves (see [Parallel waves](#parallel-waves)).
 - **`◆`** marks the critical path: the longest chain of unfinished work, dependencies first, through parents and subtasks as [described above](#parents-and-subtasks). Ties go to the lowest IDs.
 - **`needs 2.1`**: a dependency on a subtask places the task under the subtask's parent (task 2), and the subtask is always listed after the title, since the parent is not what the task waits on.
 - **`*`** marks a dependency the AI chose rather than you (see [Dependency provenance](#dependency-provenance)). After an ID in a `needs` list, it marks that dependency. After a task's own ID (`2*`), it marks that task's edge to the task drawn above it.
@@ -104,7 +98,7 @@ Critical path: 1 → 2 → 3 → 5
 
 ### Parallel waves
 
-`parallelWaves(tasks)` in `@tm/core` (`parallel-waves.ts`) groups unfinished tasks into waves. It is what `graph` shows and what a runner that starts several tasks at once should read.
+`parallelWaves(tasks)` in `@tm/core` (`parallel-waves.ts`) groups unfinished tasks into waves. `graph` prints the first wave as the tasks that can run now, and `graph --format json` returns every wave. It is also what a runner that starts several tasks at once should read.
 
 - **Top-level tasks only.** A task is the unit of parallel work; its subtasks run inside it. This matches the tree `graph` draws.
 - **Finished tasks** (`done`, `cancelled`) get no wave and satisfy whatever waits on them.
