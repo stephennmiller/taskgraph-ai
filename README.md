@@ -4,7 +4,7 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="./images/taskgraph-logo-dark.png">
-    <img src="./images/taskgraph-logo.png" alt="TaskGraph logo" width="640" height="160">
+    <img src="./images/taskgraph-logo.png" alt="TaskGraph logo" width="640">
   </picture>
 </p>
 
@@ -191,7 +191,7 @@ the shared `.mcp.json` setup, and [MCP tool tiers][mcp-tiers] the others.
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="images/how-it-works-dark.svg">
     <!-- markdownlint-disable-next-line MD013 -->
-    <img src="images/how-it-works.svg" alt="parse-prd turns your PRD into a task graph stored in .taskgraph/tasks/tasks.json in your repo. Each Claude Code session reads and updates that file, so a new session picks up the next task and the notes from the last one." width="820" height="278">
+    <img src="images/how-it-works.svg" alt="parse-prd turns your PRD into a task graph stored in .taskgraph/tasks/tasks.json in your repo. Each Claude Code session reads and updates that file, so a new session picks up the next task and the notes from the last one." width="820">
   </picture>
 </p>
 
