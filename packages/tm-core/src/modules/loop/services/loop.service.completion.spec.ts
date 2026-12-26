@@ -218,6 +218,48 @@ describe('LoopService completion', () => {
 			});
 		});
 
+		it('says what is left when Claude says all done but a task is blocked (#1281)', async () => {
+			const why = {
+				reason: 'waiting' as const,
+				blocker: { id: '2', kind: 'stalled' as const, waiting: [] }
+			};
+			spawn.mockImplementation(reply(MARKER));
+
+			const result = await new LoopService({
+				projectRoot: '/p',
+				whyNothingReady: vi
+					.fn()
+					.mockResolvedValueOnce(undefined)
+					.mockResolvedValue(why)
+			}).run(config);
+
+			expect(result).toMatchObject({
+				totalIterations: 1,
+				finalStatus: 'nothing_ready',
+				nothingReady: why
+			});
+		});
+
+		it('ends as an error when nothing is ready after a failed iteration (#861)', async () => {
+			spawn.mockImplementation(
+				() => fakeClaude({ stdout: '', status: 1 }) as never
+			);
+
+			const result = await new LoopService({
+				projectRoot: '/p',
+				whyNothingReady: vi
+					.fn()
+					.mockResolvedValueOnce(undefined)
+					.mockResolvedValue({ reason: 'empty' })
+			}).run(config);
+
+			expect(result).toMatchObject({
+				totalIterations: 1,
+				finalStatus: 'error',
+				errorMessage: 'Exit code 1'
+			});
+		});
+
 		it('still runs when it cannot tell whether a task is ready', async () => {
 			spawn.mockImplementation(reply(MARKER));
 

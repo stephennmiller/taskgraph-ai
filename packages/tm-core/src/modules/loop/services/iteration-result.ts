@@ -137,10 +137,10 @@ export function loopResult(
 	finalStatus: LoopResult['finalStatus'],
 	errorMessage?: string
 ): LoopResult {
-	// Ran out right after a failed iteration: the run failed (#861), unless Claude stopped at the budget itself
+	// Ended right after a failed iteration: the run failed (#861), unless Claude stopped at the budget itself
 	const last = iterations.at(-1);
 	if (
-		(finalStatus === 'max_iterations' || finalStatus === 'budget_reached') &&
+		finalStatus !== 'error' &&
 		last?.status === 'error' &&
 		last.message !== BUDGET_CAP_HIT
 	) {

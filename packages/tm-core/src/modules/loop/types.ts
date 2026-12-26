@@ -176,7 +176,7 @@ export interface LoopResult {
 		/** No task is ready, and not all are finished; `nothingReady` says why */
 		| 'nothing_ready'
 		| 'error';
-	/** With `nothing_ready`: what the open tasks wait on (#1281) */
+	/** With `nothing_ready`, or `error` when the last iteration failed too: what the open tasks wait on (#1281) */
 	nothingReady?: NothingReady;
 	/** With `error`: what stopped Claude Code, when it wasn't the task (#1280) */
 	outage?: LoopOutage;

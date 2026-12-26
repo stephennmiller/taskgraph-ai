@@ -284,11 +284,14 @@ export class LoopService {
 			}
 			// Check for early exit conditions
 			if (iteration.status === 'complete') {
-				return this.finalize(
+				// Claude says so once `next` finds nothing, which can also mean the
+				// rest are blocked or in review (#1281)
+				const idle = await this.nothingReady(config);
+				return this.finalizeIdle(
 					config,
 					iterations,
 					tasksCompleted,
-					'all_complete'
+					idle ?? { reason: 'complete' }
 				);
 			}
 			if (iteration.status === 'blocked') {
@@ -351,13 +354,10 @@ export class LoopService {
 				return this.finalize(config, iterations, tasksCompleted, 'error', msg);
 			}
 
-			// The last ready task is done (#1281). A run that ends on a failed
-			// iteration is still a failure (#861)
-			if (iteration.status !== 'error' || i < config.iterations) {
-				const idle = await this.nothingReady(config);
-				if (idle) {
-					return this.finalizeIdle(config, iterations, tasksCompleted, idle);
-				}
+			// The last ready task is done (#1281)
+			const idle = await this.nothingReady(config);
+			if (idle) {
+				return this.finalizeIdle(config, iterations, tasksCompleted, idle);
 			}
 
 			// Sleep between iterations (except last)

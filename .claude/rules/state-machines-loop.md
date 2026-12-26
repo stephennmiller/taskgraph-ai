@@ -23,7 +23,7 @@ Iteration result: `success`, `blocked`, `error`, `complete`. Final status:
 | start     | no task ready                  | nothing_ready, no run   |
 | iterating | last ready task done           | the two above           |
 | iterating | outage (limit, sign-in, API)   | error, no task blocked  |
-| iterating | `complete`, nothing ready      | all_complete            |
+| iterating | `complete`, nothing ready      | as the start rows end   |
 | iterating | `complete`, a task still ready | iterating (as success)  |
 | iterating | `blocked`, a task ready        | iterating               |
 | iterating | 3 errors or 2 stalls in a row  | task blocked, iterating |

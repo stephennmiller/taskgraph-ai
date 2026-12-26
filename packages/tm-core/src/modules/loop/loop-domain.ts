@@ -32,6 +32,7 @@ import type {
 	ParallelLoopOptions,
 	ParallelLoopResult
 } from './parallel/types.js';
+import { undoResolve } from './parallel/undo-resolve.js';
 import { runMergingWaves } from './parallel/wave-merge.js';
 import {
 	isPreset as checkIsPreset,
@@ -338,6 +339,7 @@ export class LoopDomain {
 				resolve: async (task, budgetUsd) => {
 					if (options.container) return { ok: false, costUsd: 0 };
 					const commit = await git.head();
+					const tip = await git.tip(task.branch);
 					const started = Date.now();
 					const resolved = await resolveConflict({
 						projectRoot: this.projectRoot,
@@ -366,6 +368,9 @@ export class LoopDomain {
 								error
 							)
 						);
+					if (resolved.failure && tip) {
+						await undoResolve(task.worktree, task.branch, tip);
+					}
 					const { uncommitted } = await git.work(
 						task.worktree,
 						task.branch,

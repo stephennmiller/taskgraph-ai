@@ -183,4 +183,21 @@ describe('runMergingWaves', () => {
 		expect(result).toMatchObject({ outage: 'limit', errorMessage: LIMIT });
 		expect(result.conflictBranch).toBeUndefined();
 	});
+
+	it('reports work a stopped resolve left uncommitted as unmerged', async () => {
+		const d = deps({
+			runWave: vi.fn(async () => wave([task('1')])),
+			merge: vi.fn(async () => false),
+			resolve: vi.fn(async () => ({
+				ok: false,
+				costUsd: 0,
+				uncommitted: true,
+				failure: { outage: 'limit' as const, text: LIMIT }
+			}))
+		});
+
+		const result = await runMergingWaves({ parallel: 1 }, d);
+
+		expect(result).toMatchObject({ outage: 'limit', unmergedIds: ['1'] });
+	});
 });

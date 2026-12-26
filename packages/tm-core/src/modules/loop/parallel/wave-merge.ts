@@ -115,7 +115,7 @@ export async function runMergingWaves(
 		if (failure?.outage) {
 			total.outage = failure.outage;
 			total.errorMessage = failure.text;
-			return false;
+			return uncommitted ? 'uncommitted' : false;
 		}
 		// Fixes it left uncommitted wouldn't merge, and remove() would fail (#1026)
 		if (ok && uncommitted) return 'uncommitted';
