@@ -1,8 +1,8 @@
 # TaskGraph - Claude Code Plugin
 
-This repository is a Claude Code plugin marketplace. The marketplace manifest is `.claude-plugin/marketplace.json`, and it lists one plugin, `taskgraph`, whose source is `packages/claude-code-plugin`.
+This repository is a Claude Code plugin marketplace. The marketplace manifest is `.claude-plugin/marketplace.json`, and it lists two plugins: `taskgraph`, whose source is `packages/claude-code-plugin`, and `taskgraph-hooks`, whose source is `packages/claude-code-hooks`.
 
-The plugin adds TaskGraph's slash commands and agents to Claude Code. It needs the `taskgraph` CLI on your `PATH` (`npm install -g taskgraph-ai`) and a signed-in Claude Code. No API keys are required.
+The `taskgraph` plugin adds TaskGraph's slash commands, agents and skills to Claude Code. It needs the `taskgraph` CLI on your `PATH` (`npm install -g taskgraph-ai`) and a signed-in Claude Code. No API keys are required.
 
 ## Installation
 
@@ -32,7 +32,8 @@ taskgraph-ai/
 │   └── marketplace.json        # Marketplace manifest (repo root)
 └── packages/claude-code-plugin/
     ├── commands/               # 15 slash commands
-    └── agents/                 # 2 agents
+    ├── agents/                 # 2 agents
+    └── skills/                 # 2 skills
 ```
 
 ### Slash commands
@@ -57,7 +58,7 @@ The plugin does not register an MCP server. To add one, see the [README](README.
 
 ## For contributors
 
-To change the plugin, edit the files under `packages/claude-code-plugin/commands/` or `agents/`, then commit and push. Users get the update with:
+To change the plugin, edit the files under `packages/claude-code-plugin/commands/`, `agents/` or `skills/`, then commit and push. Users get the update with:
 
 ```txt
 /plugin marketplace update taskgraph

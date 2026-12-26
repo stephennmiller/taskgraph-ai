@@ -153,7 +153,7 @@ already set up and adds only what is missing.
 
 ### 3. Install the plugin
 
-The plugin lets Claude act on plain requests about your tasks. It also adds 17
+The plugin lets Claude act on plain requests about your tasks. It also adds 15
 slash commands (as `/taskgraph:<name>`) and two agents (`task-executor`,
 `task-checker`). In Claude Code, run:
 
