@@ -65,7 +65,8 @@ export function installPaths(
 
 /** Show a path the way people type it: ~/.zshrc rather than /Users/me/.zshrc */
 export function displayPath(file: string, home = os.homedir()): string {
-	return file === home || file.startsWith(home + path.sep)
+	// HOME can be set but empty, which every absolute path would start with
+	return home && (file === home || file.startsWith(home + path.sep))
 		? `~${file.slice(home.length)}`
 		: file;
 }

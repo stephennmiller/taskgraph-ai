@@ -201,7 +201,7 @@ export class GoCommand extends Command {
 			? undefined
 			: findInitFolderIssue(options.project ? projectRoot : process.cwd());
 		if (issue) {
-			const { message, hint } = describeInitFolderIssue(issue);
+			const { message, hint } = describeInitFolderIssue(issue, 'go');
 			printError(message, hint);
 			process.exitCode = 1;
 			return;

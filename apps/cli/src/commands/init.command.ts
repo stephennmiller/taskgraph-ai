@@ -200,7 +200,7 @@ export class InitCommand extends Command {
 		if (askGitTasks && !hasTerminal) {
 			printError(
 				'init needs a terminal to ask whether to store tasks in Git',
-				'Run `taskgraph init --yes`, or answer it with `--git-tasks` or `--no-git-tasks`'
+				`Run \`taskgraph init${options.separate ? ' --separate' : ''} --yes\`, or add \`--git-tasks\` or \`--no-git-tasks\``
 			);
 			process.exit(1);
 		}
@@ -313,7 +313,7 @@ export class InitCommand extends Command {
 		if (!issue) return true;
 		const inside = issue.reason === 'inside-project';
 		if (inside && separate) return true;
-		const { message, hint } = describeInitFolderIssue(issue);
+		const { message, hint } = describeInitFolderIssue(issue, 'init');
 		if (inside && canAsk) {
 			console.log(message);
 			return confirm(

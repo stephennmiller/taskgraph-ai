@@ -30,7 +30,7 @@ taskgraph init --separate --yes
 taskgraph init --file-size-hook
 ```
 
-`init` sets up the folder you run it in. When a folder above already holds a project, `init` names it and asks before making another. Without a terminal, or with `--yes`, it stops instead: run `taskgraph` from the folder it names to use those tasks, or pass `--separate` to make a separate project on purpose, such as one for a monorepo package. A Git repository nested inside a project counts as separate already. `init` also stops in your home folder and at the top of the filesystem, where every folder below would share one project.
+`init` sets up the folder you run it in. When a folder above already holds a project, `init` names it and asks before making another. Without a terminal, or with `--yes`, it stops instead: run `taskgraph` from the folder it names to use those tasks, or pass `--separate` to make a separate project on purpose, such as one for a monorepo package. A Git repository nested inside a project counts as separate already. `init` also stops in your home folder and at the top of the filesystem, where every folder below would share one project. In a container whose `HOME` is the project folder itself, run `HOME=/tmp taskgraph init --yes` there once; later runs need no `HOME`.
 
 `init` sets up the Claude Code integration by default: it copies TaskGraph's agent guide to `.taskgraph/CLAUDE.md` and imports it from your `CLAUDE.md`. `--no-claude` skips it. Slash commands and session hooks come from the plugin.
 

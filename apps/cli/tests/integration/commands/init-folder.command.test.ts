@@ -58,7 +58,11 @@ describe('init in a folder that should not get a project', () => {
 		expect(result.stderr).toContain(
 			'✗ This folder is inside the TaskGraph project at ~/app'
 		);
-		expect(result.stderr).toContain('taskgraph init --separate');
+		// Not a whole command: that would drop --from-taskmaster and the rest
+		expect(result.stderr).toContain('add --separate to this command');
+		for (const line of result.stderr.split('\n')) {
+			expect(line.length).toBeLessThanOrEqual(80);
+		}
 		expect(fs.readdirSync(deep)).toEqual([]);
 	});
 
@@ -69,6 +73,16 @@ describe('init in a folder that should not get a project', () => {
 		const again = run(deep, 'init', '--yes');
 		expect(again.status).toBe(0);
 		expect(again.stdout).toContain('already set up');
+	});
+
+	it('keeps --separate in the hint when it needs an answer about Git', () => {
+		const result = run(deep, 'init', '--separate');
+
+		expect(result.status).toBe(1);
+		expect(result.stderr).toContain('Run taskgraph init --separate --yes');
+		for (const line of result.stderr.split('\n')) {
+			expect(line.length).toBeLessThanOrEqual(80);
+		}
 	});
 
 	it('refuses the home folder, even with --separate', () => {
@@ -89,6 +103,7 @@ describe('init in a folder that should not get a project', () => {
 
 		expect(result.status).toBe(1);
 		expect(result.stderr).toContain('inside the TaskGraph project at ~/app');
+		expect(result.stderr).toContain('run taskgraph init --separate first');
 		expect(result.stderr).not.toContain('--trust');
 		expect(fs.readdirSync(deep)).toEqual(['package.json']);
 	});

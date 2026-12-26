@@ -3,14 +3,19 @@
  * up a project (#1287), e.g.
  *
  *   ✗ This folder is inside the TaskGraph project at ~/app
- *     Work from ~/app to use it, or run `taskgraph init --separate` for a second one here
+ *     To use its tasks, run taskgraph from that folder
+ *     To make a second project here, add --separate to this command
  */
 
 import type { InitFolderIssue } from '@tm/core';
 import { displayPath } from '../completion/install.js';
 import { terminalSafe } from '../ui/formatters/markdown-formatters.js';
 
-export function describeInitFolderIssue(issue: InitFolderIssue): {
+/** `command` is the one that stopped; `go` has no --separate of its own */
+export function describeInitFolderIssue(
+	issue: InitFolderIssue,
+	command: 'init' | 'go'
+): {
 	message: string;
 	hint: string;
 } {
@@ -18,7 +23,12 @@ export function describeInitFolderIssue(issue: InitFolderIssue): {
 		const project = terminalSafe(displayPath(issue.project));
 		return {
 			message: `This folder is inside the TaskGraph project at ${project}`,
-			hint: `Work from ${project} to use it, or run \`taskgraph init --separate\` for a second one here`
+			hint: [
+				'To use its tasks, run `taskgraph` from that folder',
+				command === 'init'
+					? 'To make a second project here, add `--separate` to this command'
+					: 'To make a second project here, run `taskgraph init --separate` first'
+			].join('\n  ')
 		};
 	}
 	return {
