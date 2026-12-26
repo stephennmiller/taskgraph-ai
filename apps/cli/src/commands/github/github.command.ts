@@ -13,6 +13,7 @@ import {
 	type TmCore
 } from '@tm/core';
 import { Argument, Command, Option } from 'commander';
+import { createSpinner } from '../../ui/spinner.js';
 import { confirm } from '../../utils/confirm.js';
 import { displayError } from '../../utils/error-handler.js';
 import { formatJson } from '../../utils/json-output.js';
@@ -34,6 +35,8 @@ import {
 	hasTaskChanges,
 	hasWrites
 } from './github-format.js';
+
+const READING = 'Reading issues from GitHub…';
 
 interface CommonOptions {
 	project?: string;
@@ -322,7 +325,9 @@ See https://taskgraph-ai.com/capabilities/github-progress
 	): Promise<PushResult | undefined> {
 		const core = this.core();
 		if (options.dryRun) {
-			const result = await core.github.push({ ...pushOptions, dryRun: true });
+			const result = await this.spin(options, READING, () =>
+				core.github.push({ ...pushOptions, dryRun: true })
+			);
 			this.print(options, result, [
 				formatPlan(result.plan),
 				formatResult(result)
@@ -332,7 +337,9 @@ See https://taskgraph-ai.com/capabilities/github-progress
 		}
 
 		// push runs this plan, so GitHub and the board are read once (#1218)
-		const plan = await core.github.planPush(pushOptions);
+		const plan = await this.spin(options, READING, () =>
+			core.github.planPush(pushOptions)
+		);
 		if (!hasWrites(plan)) {
 			const result = await core.github.push(
 				{ ...pushOptions, dryRun: true },
@@ -368,9 +375,8 @@ See https://taskgraph-ai.com/capabilities/github-progress
 			if (!yes) return undefined;
 		}
 
-		const result = await core.github.push(
-			{ ...pushOptions, dryRun: false },
-			plan
+		const result = await this.spin(options, 'Writing to GitHub…', () =>
+			core.github.push({ ...pushOptions, dryRun: false }, plan)
 		);
 		this.print(options, result, [
 			...(options.yes ? [formatPlan(result.plan)] : []),
@@ -384,6 +390,21 @@ See https://taskgraph-ai.com/capabilities/github-progress
 				: result.warnings.filter((w) => !plan.warnings?.includes(w))
 		);
 		return result;
+	}
+
+	/** Runs a call to GitHub under a spinner, on stderr; --json shows none */
+	private async spin<T>(
+		options: CommonOptions,
+		label: string,
+		call: () => Promise<T>
+	): Promise<T> {
+		if (options.json) return call();
+		const spinner = createSpinner(label).start();
+		try {
+			return await call();
+		} finally {
+			spinner.stop();
+		}
 	}
 
 	/** Warnings on stderr, so piped stdout stays the plan and counts (#1217) */
@@ -403,7 +424,9 @@ See https://taskgraph-ai.com/capabilities/github-progress
 		};
 
 		if (options.dryRun) {
-			const result = await core.github.pull({ ...pullOptions, dryRun: true });
+			const result = await this.spin(options, READING, () =>
+				core.github.pull({ ...pullOptions, dryRun: true })
+			);
 			this.print(options, result, [
 				formatPullPlan(result.plan),
 				formatPullResult(result)
@@ -412,10 +435,14 @@ See https://taskgraph-ai.com/capabilities/github-progress
 			return;
 		}
 
-		const plan = await core.github.planPull(pullOptions);
+		const plan = await this.spin(options, READING, () =>
+			core.github.planPull(pullOptions)
+		);
 		this.warn(options, plan.warnings ?? []);
 		if (!hasPullChanges(plan)) {
-			const result = await core.github.pull({ ...pullOptions, dryRun: true });
+			const result = await this.spin(options, READING, () =>
+				core.github.pull({ ...pullOptions, dryRun: true })
+			);
 			this.print(options, { ...result, dryRun: false }, [
 				formatPullPlan(plan),
 				'Task statuses are already up to date.'
@@ -438,7 +465,9 @@ See https://taskgraph-ai.com/capabilities/github-progress
 			if (!yes) return;
 		}
 
-		const result = await core.github.pull({ ...pullOptions, dryRun: false });
+		const result = await this.spin(options, READING, () =>
+			core.github.pull({ ...pullOptions, dryRun: false })
+		);
 		this.print(options, result, [
 			...(options.yes ? [formatPullPlan(result.plan)] : []),
 			formatPullResult(result)
@@ -446,12 +475,14 @@ See https://taskgraph-ai.com/capabilities/github-progress
 	}
 
 	private async runImport(options: ImportCommandOptions): Promise<void> {
-		const result = await this.core().github.import({
-			repo: options.repo,
-			tag: options.tag,
-			label: options.label,
-			dryRun: options.dryRun
-		});
+		const result = await this.spin(options, READING, () =>
+			this.core().github.import({
+				repo: options.repo,
+				tag: options.tag,
+				label: options.label,
+				dryRun: options.dryRun
+			})
+		);
 		this.print(options, result, [formatImport(result)]);
 	}
 

@@ -1,6 +1,6 @@
 /**
- * @fileoverview The task list `sync-readme` writes into README.md: a
- * progress table and one row per task, between export markers, so a later
+ * @fileoverview The task list `sync-readme` writes into README.md: how many
+ * tasks are done and one row per task, between export markers, so a later
  * sync replaces the section and leaves the rest of the README alone.
  */
 
@@ -28,7 +28,7 @@ const STATUS_LABELS: Record<string, string> = {
 	done: '✓&nbsp;done',
 	'in-progress': '►&nbsp;in-progress',
 	pending: '○&nbsp;pending',
-	blocked: '⭕&nbsp;blocked',
+	blocked: '!&nbsp;blocked',
 	deferred: 'x&nbsp;deferred',
 	cancelled: 'x&nbsp;cancelled',
 	review: '?&nbsp;review'
@@ -37,24 +37,25 @@ const STATUS_LABELS: Record<string, string> = {
 const statusLabel = (status: string | undefined) =>
 	(status && STATUS_LABELS[status]) || status || 'pending';
 
-const progressBar = (percentage: number, width = 20) => {
-	const filled = Math.round((percentage / 100) * width);
-	return '█'.repeat(filled) + '░'.repeat(width - filled);
-};
-
-const percent = (part: number, total: number) =>
-	total > 0 ? (part / total) * 100 : 0;
-
 // A title is one table cell: no row breaks, no column breaks, no export markers
 const cell = (text: string) =>
 	text.replace(/\r?\n/g, ' ').replace(/\|/g, '\\|').replace(/<!--/g, '&lt;!--');
 
-const dependencyList = (deps: unknown[] | undefined) =>
-	deps && deps.length > 0 ? deps.join(', ') : 'None';
+const dependencyList = (deps: unknown[] | undefined) => deps?.join(', ') ?? '';
+
+/** tm-core gives the report's score as `complexity`; older files stored complexityScore */
+const scoreOf = (task: object): number | undefined => {
+	const { complexity, complexityScore } = task as {
+		complexity?: number;
+		complexityScore?: number;
+	};
+	return complexity ?? complexityScore;
+};
 
 /**
- * The markdown table for README.md: counts over every task in the tag, rows
- * for the tasks the status filter keeps
+ * The markdown for README.md: the done count over every task in the tag, then
+ * a row for each task the status filter keeps. Complexity is a column only when
+ * a listed task has a score.
  */
 export function renderReadmeTasks(
 	tasks: Task[],
@@ -73,75 +74,51 @@ export function renderReadmeTasks(
 			)
 		: tasks;
 
-	const count = (items: { status?: string }[], wanted: string) =>
-		items.filter((item) => item.status === wanted).length;
-	const subtasks = tasks.flatMap((task) => task.subtasks ?? []);
-	const done = count(tasks, 'done');
-	const subtasksDone = count(subtasks, 'done');
-	const taskPercentage = percent(done, tasks.length);
-	const subtaskPercentage = percent(subtasksDone, subtasks.length);
+	const done = tasks.filter((task) => task.status === 'done').length;
+	const showing = allowed ? ` · showing ${cell(allowed.join(', '))}` : '';
+	const rows = shown.flatMap((task) => [
+		{
+			id: String(task.id),
+			title: task.title,
+			status: task.status,
+			priority: task.priority || 'medium',
+			dependencies: task.dependencies,
+			score: scoreOf(task)
+		},
+		...(withSubtasks ? (task.subtasks ?? []) : []).map((subtask) => ({
+			id: `${task.id}.${subtask.id}`,
+			title: subtask.title,
+			status: subtask.status,
+			priority: '',
+			dependencies: subtask.dependencies,
+			score: scoreOf(subtask)
+		}))
+	]);
+	const showComplexity = rows.some((row) => row.score);
 
-	let markdown = '';
-	markdown += '| Project Dashboard |  |\n';
-	markdown += '| :-                |:-|\n';
-	markdown += `| Task Progress     | ${progressBar(taskPercentage)} ${Math.round(taskPercentage)}% |\n`;
-	markdown += `| Done | ${done} |\n`;
-	markdown += `| In Progress | ${count(tasks, 'in-progress')} |\n`;
-	markdown += `| Pending | ${count(tasks, 'pending')} |\n`;
-	markdown += `| Deferred | ${count(tasks, 'deferred')} |\n`;
-	markdown += `| Cancelled | ${count(tasks, 'cancelled')} |\n`;
-	markdown += '|-|-|\n';
-	markdown += `| Subtask Progress | ${progressBar(subtaskPercentage)} ${Math.round(subtaskPercentage)}% |\n`;
-	markdown += `| Completed | ${subtasksDone} |\n`;
-	markdown += `| In Progress | ${count(subtasks, 'in-progress')} |\n`;
-	markdown += `| Pending | ${count(subtasks, 'pending')} |\n`;
-	markdown += '\n\n';
-	markdown +=
-		'| ID | Title | Status | Priority | Dependencies | Complexity |\n';
-	markdown +=
-		'| :- | :-    | :-     | :-       | :-           | :-         |\n';
-
-	for (const task of shown) {
-		// tm-core gives the report's score as `complexity`; older files stored complexityScore
-		const score =
-			task.complexity ?? (task as { complexityScore?: number }).complexityScore;
-		const complexity = score ? `● ${score}` : 'N/A';
-		markdown += `| ${task.id} | ${cell(task.title)} | ${statusLabel(task.status)} | ${task.priority || 'medium'} | ${dependencyList(task.dependencies)} | ${complexity} |\n`;
-
-		if (!withSubtasks) continue;
-		for (const subtask of task.subtasks ?? []) {
-			const subtaskScore = (subtask as { complexityScore?: number })
-				.complexityScore;
-			markdown += `| ${task.id}.${subtask.id} | ${cell(subtask.title)} | ${statusLabel(subtask.status)} | -            | ${dependencyList(subtask.dependencies)} | ${subtaskScore ? String(subtaskScore) : 'N/A'} |\n`;
-		}
-	}
-
-	return markdown;
-}
-
-/**
- * The export section, markers included, around a rendered task list
- * @param timestamp - When the export ran, as shown in the section
- */
-function readmeSection(
-	tasksMarkdown: string,
-	{
-		timestamp,
-		withSubtasks = false,
-		status,
-		projectRoot
-	}: ReadmeExportOptions & { timestamp: string; projectRoot: string }
-): string {
-	const info =
-		`🎯 **TaskGraph Export** - ${timestamp}\n` +
-		`📋 Export: ${withSubtasks ? 'with subtasks' : 'without subtasks'} • ${status ? `Status filter: ${status}` : 'Status filter: none'}\n` +
-		`🔗 Powered by [TaskGraph](${taskGraphUrl(projectRoot)})`;
-	return (
-		`${START}\n> ${info.split('\n').join('\n> ')}\n\n` +
-		tasksMarkdown +
-		'\n> 📋 **End of TaskGraph Export** - Tasks are synced from your project using the `sync-readme` command.\n' +
-		`${END}\n`
-	);
+	const tableRow = (cells: string[], complexity: string) =>
+		`| ${(showComplexity ? [...cells, complexity] : cells).join(' | ')} |`;
+	return `${[
+		`${done} of ${tasks.length} tasks done${showing}`,
+		'',
+		tableRow(
+			['ID', 'Title', 'Status', 'Priority', 'Dependencies'],
+			'Complexity'
+		),
+		tableRow([':-', ':-', ':-', ':-', ':-'], ':-'),
+		...rows.map((row) =>
+			tableRow(
+				[
+					row.id,
+					cell(row.title),
+					statusLabel(row.status),
+					row.priority,
+					dependencyList(row.dependencies)
+				],
+				row.score ? String(row.score) : ''
+			)
+		)
+	].join('\n')}\n`;
 }
 
 /**
@@ -203,11 +180,7 @@ export function writeReadmeExport(
 	} catch (error) {
 		if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
 	}
-	const section = readmeSection(renderReadmeTasks(tasks, options), {
-		...options,
-		timestamp: `${new Date().toISOString().replace('T', ' ').substring(0, 19)} UTC`,
-		projectRoot
-	});
+	const section = `${START}\n${renderReadmeTasks(tasks, options)}\n${END}\n`;
 	writeProjectFile(
 		realRoot,
 		target,
@@ -215,21 +188,4 @@ export function writeReadmeExport(
 		{ atomic: true }
 	);
 	return readmePath;
-}
-
-/** The product link, tagged with the project's folder name */
-function taskGraphUrl(projectRoot: string): string {
-	const campaign = path
-		.basename(projectRoot)
-		.toLowerCase()
-		.replace(/[^a-z0-9]/g, '-')
-		.replace(/-+/g, '-')
-		.replace(/^-|-$/g, '');
-	const params = new URLSearchParams({
-		utm_source: 'github-readme',
-		utm_medium: 'readme-export',
-		utm_campaign: campaign || 'task-sync',
-		utm_content: 'task-export-link'
-	});
-	return `https://github.com/stephennmiller/taskgraph-ai?${params.toString()}`;
 }

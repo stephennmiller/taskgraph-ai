@@ -27,7 +27,7 @@ const navPages = (entries: NavEntry[]): string[] =>
 		typeof entry === 'string' ? [entry] : navPages(entry.pages)
 	);
 const groups: Array<{ group: string; pages: NavEntry[] }> =
-	config.navigation.tabs.flatMap((tab: { groups: unknown[] }) => tab.groups);
+	config.navigation.groups;
 const redirects: Array<{ source: string; destination: string }> =
 	config.redirects;
 
@@ -93,6 +93,15 @@ describe('docs redirects', () => {
 			`/getting-started/quick-start/${page}`
 		);
 	});
+});
+
+describe('docs redirects from removed pages', () => {
+	it.each(['/best-practices', '/capabilities', '/whats-new'])(
+		'cover %s',
+		(page) => {
+			expect(redirects.map(({ source }) => source)).toContain(page);
+		}
+	);
 });
 
 describe('links to docs pages', () => {

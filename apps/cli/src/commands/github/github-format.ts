@@ -33,6 +33,34 @@ import { theme, withCode } from '../../ui/theme.js';
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
+/** `1 to create, 3 unchanged`: the counts above zero, or `none` without any */
+const nonzero = (counts: Array<[count: number, text: string]>, none = '') =>
+	counts
+		.filter(([count]) => count > 0)
+		.map(([, text]) => text)
+		.join(', ') || none;
+
+/**
+ * `✓ Created 3 issues, updated 1`: what was done, naming the thing counted
+ * once; `none` when nothing was
+ */
+function doneLine(
+	done: Array<[verb: string, count: number]>,
+	word: string,
+	none: string
+): string {
+	const [first, ...rest] = done.filter(([, count]) => count > 0);
+	const text = first
+		? [
+				`${first[0]} ${plural(first[1], word)}`,
+				...rest.map(([verb, count]) => `${verb} ${count}`)
+			].join(', ')
+		: none;
+	return `${chalk.green('✓')} ${text[0].toUpperCase()}${text.slice(1)}`;
+}
+
+const DRY_RUN = 'Dry run, nothing written';
+
 const ACTION_LABEL: Record<PlanStep['action'], (text: string) => string> = {
 	create: chalk.green,
 	update: chalk.yellow,
@@ -112,7 +140,15 @@ export function formatPlan(plan: PushPlan): string {
 	const counts = countSteps(plan);
 	const lines = [
 		chalk.bold(`Plan for ${plan.repo}`),
-		`  ${counts.create} to create, ${counts.update} to update, ${counts.skip} unchanged, ${counts.close} to close`
+		`  ${nonzero(
+			[
+				[counts.create, `${counts.create} to create`],
+				[counts.update, `${counts.update} to update`],
+				[counts.close, `${counts.close} to close`],
+				[counts.skip, `${counts.skip} unchanged`]
+			],
+			'no tasks to sync'
+		)}`
 	];
 	// Unchanged tasks are only counted, not listed, unless held open (#1227)
 	for (const step of plan.steps.filter(
@@ -137,19 +173,27 @@ export function formatPlan(plan: PushPlan): string {
 	return lines.join('\n');
 }
 
+/** What a push did. A dry run did nothing, and its plan is printed above this. */
 export function formatResult(result: PushResult): string {
+	if (result.dryRun) return chalk.bold(DRY_RUN);
 	result = sanitizeForTerminal(result);
-	const prefix = result.dryRun ? 'would be ' : '';
-	const relations = result.blockedByAdded + result.blockedByRemoved > 0;
+	const { created, updated, closed, blockedByAdded, blockedByRemoved } = result;
+	const relations = nonzero([
+		[blockedByAdded, `added ${blockedByAdded}`],
+		[blockedByRemoved, `removed ${blockedByRemoved}`]
+	]);
 	const board = result.project;
 	return [
-		chalk.bold(result.dryRun ? 'Dry run, nothing written' : 'Push complete'),
-		`  ${prefix}created ${result.created}, ${prefix}updated ${result.updated}, unchanged ${result.skipped}, ${prefix}closed ${result.closed}`,
-		...(relations
-			? [
-					`  blocked-by relationships: ${prefix}added ${result.blockedByAdded}, ${prefix}removed ${result.blockedByRemoved}`
-				]
-			: []),
+		doneLine(
+			[
+				['created', created],
+				['updated', updated],
+				['closed', closed]
+			],
+			'issue',
+			'push complete'
+		),
+		...(relations ? [`  blocked-by relationships: ${relations}`] : []),
 		...(board ? [`  project board: ${describeBoardCounts(board)}`] : [])
 	].join('\n');
 }
@@ -158,11 +202,12 @@ export function formatResult(result: PushResult): string {
 function describeBoardCounts(
 	board: NonNullable<PushResult['project']>
 ): string {
-	const counts = `added ${board.added}, fields set ${board.updated}`;
-	if (board.synced) return counts;
-	return board.added + board.updated === 0
-		? NOT_SYNCED
-		: `${counts}, not fully synced (see warning)`;
+	const counts = nonzero([
+		[board.added, `added ${board.added}`],
+		[board.updated, `fields set ${board.updated}`]
+	]);
+	if (board.synced) return counts || 'up to date';
+	return counts ? `${counts}, not fully synced (see warning)` : NOT_SYNCED;
 }
 
 const PULL_LABEL: Record<PullStep['action'], (text: string) => string> = {
@@ -222,7 +267,15 @@ export function formatPullPlan(plan: PullPlan): string {
 	const counts = countPullSteps(plan);
 	const lines = [
 		chalk.bold(`Pull plan for ${plan.repo}`),
-		`  ${counts.apply} to update, ${counts.sync} already in sync, ${plural(counts.conflict, 'conflict')}, ${counts.skip} unchanged or skipped`
+		`  ${nonzero(
+			[
+				[counts.apply, `${counts.apply} to update`],
+				[counts.sync, `${counts.sync} already in sync`],
+				[counts.conflict, plural(counts.conflict, 'conflict')],
+				[counts.skip, `${counts.skip} unchanged or skipped`]
+			],
+			'no tasks to sync'
+		)}`
 	];
 	// Skipped tasks are only counted, not listed, unless their assignee changes
 	for (const step of plan.steps.filter(
@@ -247,13 +300,21 @@ export function formatPullPlan(plan: PullPlan): string {
 	return lines.join('\n');
 }
 
+/** What a pull did. A dry run did nothing, and its plan is printed above this. */
 export function formatPullResult(result: PullResult): string {
-	const prefix = result.dryRun ? 'would be ' : '';
-	return [
-		chalk.bold(result.dryRun ? 'Dry run, nothing written' : 'Pull complete'),
-		`  ${prefix}updated ${result.applied}, ${prefix}marked in sync ${result.synced}, conflicts ${result.conflicts}, skipped ${result.skipped}`,
-		...(result.assigned > 0 ? [`  ${prefix}reassigned ${result.assigned}`] : [])
-	].join('\n');
+	if (result.dryRun) return chalk.bold(DRY_RUN);
+	const done = doneLine(
+		[
+			['updated', result.applied],
+			['reassigned', result.assigned],
+			['synced', result.synced]
+		],
+		'task',
+		'pull complete'
+	);
+	return result.conflicts > 0
+		? `${done} · ${plural(result.conflicts, 'conflict')}`
+		: done;
 }
 
 export function formatStatus(status: GitHubStatus): string {

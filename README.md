@@ -25,7 +25,7 @@ what to build, TaskGraph plans the work, and Claude Code implements it, with the
 plan and progress stored in your repo.
 
 <p align="center">
-  <img src="images/taskgraph-flow.svg" alt="Eight tasks from scaffold to launch. Each unlocks when its dependencies are done, and taskgraph next always points at the next unblocked task." width="720">
+  <img src="images/taskgraph-flow.svg" alt="Eight tasks from scaffold to launch. Each unlocks when its dependencies are done, and taskgraph next always points at the next unblocked task." width="720" height="285">
 </p>
 
 - **Plan from a PRD:** generate tasks and subtasks, with dependencies,
@@ -41,42 +41,36 @@ plan and progress stored in your repo.
   costs.
 
 <p align="center">
-  <a href="images/demo/03-pick-up-where-you-left-off.mp4"><img src="images/demo/03-pick-up-where-you-left-off.svg" alt="A new Claude Code session running /taskgraph:next and resuming from the notes logged last time" width="820"></a>
+  <a href="images/demo/03-pick-up-where-you-left-off.mp4"><img src="images/demo/03-pick-up-where-you-left-off.svg" alt="A new Claude Code session running /taskgraph:next and resuming from the notes logged last time" width="820" height="582"></a>
   <br>
   <sub>Pick up where you left off · <a href="images/demo/03-pick-up-where-you-left-off.mp4">MP4</a></sub>
 </p>
 
 <details>
-<summary><b>See the full workflow</b> (5 short clips)</summary>
+<summary><b>See the full workflow</b> (4 short clips)</summary>
 
 <p align="center">
-  <a href="images/demo/01-setup.mp4"><img src="images/demo/01-setup.svg" alt="Running taskgraph init in a project" width="820"></a>
+  <a href="images/demo/01-setup.mp4"><img src="images/demo/01-setup.svg" alt="Running taskgraph init in a project" width="820" height="582"></a>
   <br>
   <sub>1. Set it up in your project · <a href="images/demo/01-setup.mp4">MP4</a></sub>
 </p>
 
 <p align="center">
-  <a href="images/demo/02-prd-to-tasks.mp4"><img src="images/demo/02-prd-to-tasks.svg" alt="Claude Code running /taskgraph:parse-prd to turn a PRD into 8 dependent tasks" width="820"></a>
+  <a href="images/demo/02-prd-to-tasks.mp4"><img src="images/demo/02-prd-to-tasks.svg" alt="Claude Code running /taskgraph:parse-prd to turn a PRD into 8 dependent tasks" width="820" height="582"></a>
   <br>
   <sub>2. Turn your PRD into a plan · <a href="images/demo/02-prd-to-tasks.mp4">MP4</a></sub>
 </p>
 
 <p align="center">
-  <a href="images/demo/03-pick-up-where-you-left-off.mp4"><img src="images/demo/03-pick-up-where-you-left-off.svg" alt="A new Claude Code session running /taskgraph:next and resuming from the notes logged last time" width="820"></a>
+  <a href="images/demo/04-terminal.mp4"><img src="images/demo/04-terminal.svg" alt="taskgraph list in a terminal: progress, what is ready, the next task and the task table" width="820" height="582"></a>
   <br>
-  <sub>3. Pick up where you left off · <a href="images/demo/03-pick-up-where-you-left-off.mp4">MP4</a></sub>
+  <sub>3. Or drive it from your terminal · <a href="images/demo/04-terminal.mp4">MP4</a></sub>
 </p>
 
 <p align="center">
-  <a href="images/demo/04-terminal.mp4"><img src="images/demo/04-terminal.svg" alt="taskgraph list in a terminal: progress, what is ready, the next task and the task table" width="820"></a>
+  <a href="images/demo/05-go.mp4"><img src="images/demo/05-go.svg" alt="taskgraph go on a PRD: it plans four tasks, then Claude Code builds and commits each one in its own session until all tasks are complete" width="820" height="582"></a>
   <br>
-  <sub>4. Or drive it from your terminal · <a href="images/demo/04-terminal.mp4">MP4</a></sub>
-</p>
-
-<p align="center">
-  <a href="images/demo/05-go.mp4"><img src="images/demo/05-go.svg" alt="taskgraph go on a PRD: it plans four tasks, then Claude Code builds and commits each one in its own session until all tasks are complete" width="820"></a>
-  <br>
-  <sub>5. Or hand it the whole PRD · <a href="images/demo/05-go.mp4">MP4</a></sub>
+  <sub>4. Or hand it the whole PRD · <a href="images/demo/05-go.mp4">MP4</a></sub>
 </p>
 
 </details>

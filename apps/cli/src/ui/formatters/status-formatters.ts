@@ -8,19 +8,20 @@ import chalk from 'chalk';
 import { theme } from '../theme.js';
 
 /**
- * Module-level task status configuration to avoid recreating on every call
+ * Module-level task status configuration to avoid recreating on every call.
+ * Only a status that needs a look gets a color; most tasks are pending or done.
  */
 const TASK_STATUS_CONFIG: Record<
 	TaskStatus,
 	{ color: (text: string) => string; icon: string; tableIcon: string }
 > = {
 	done: {
-		color: chalk.green,
+		color: theme.muted,
 		icon: '✓',
 		tableIcon: '✓'
 	},
 	pending: {
-		color: chalk.yellow,
+		color: theme.muted,
 		icon: '○',
 		tableIcon: '○'
 	},
@@ -52,7 +53,7 @@ const TASK_STATUS_CONFIG: Record<
 };
 
 /**
- * Colored status icon on its own, e.g. a green ✓ for done
+ * Colored status icon on its own, e.g. a red ! for blocked
  */
 export function getStatusIcon(status: TaskStatus): string {
 	const config = TASK_STATUS_CONFIG[status];
