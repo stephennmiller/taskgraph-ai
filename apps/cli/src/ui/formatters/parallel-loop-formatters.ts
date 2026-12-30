@@ -283,6 +283,13 @@ export function formatParallelSummary(
 		if (t?.uncommitted) {
 			return `uncommitted changes in ${rel(projectRoot, t.worktree)}`;
 		}
+		if (t?.reviewFiles) {
+			// The container named the files
+			const files = t.reviewFiles;
+			const shown = files.slice(0, 5).map((file) => fit(file, 80));
+			const more = files.length > 5 ? ` and ${files.length - 5} more` : '';
+			return `${plain(t.branch)} changes ${files.length ? `${shown.join(', ')}${more}` : "files that couldn't be checked"}; read them first`;
+		}
 		// A second branch in the wave that still conflicted after a redo (#1025)
 		return t?.state === 'failed'
 			? `Claude Code failed after setting it to ${t.status}`

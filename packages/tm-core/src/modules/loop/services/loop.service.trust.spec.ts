@@ -10,7 +10,12 @@ import * as fsPromises from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { isLoopTrusted, trustLoop, untrustLoop } from '../loop-trust.js';
+import {
+	isLoopTrusted,
+	isProgressApproved,
+	trustLoop,
+	untrustLoop
+} from '../loop-trust.js';
 import type { LoopConfig } from '../types.js';
 import { fakeClaude } from './fake-claude.js';
 import { LoopService } from './loop.service.js';
@@ -85,5 +90,75 @@ describe('LoopService trust', () => {
 		});
 
 		expect(isLoopTrusted(project, home)).toBe(true);
+	});
+
+	describe('progress file', () => {
+		const file = '.taskgraph/progress.txt';
+		const full = () => path.join(project, file);
+		const run = (fields: Partial<LoopConfig> = {}) =>
+			new LoopService({ projectRoot: project }).run({
+				...config,
+				prompt: 'tdd',
+				iterations: 1,
+				progressFile: full(),
+				...fields
+			});
+
+		beforeEach(() => {
+			fs.mkdirSync(path.join(project, '.taskgraph'));
+			vi.mocked(fsPromises.appendFile).mockImplementation(async (to, text) =>
+				fs.appendFileSync(String(to), String(text))
+			);
+			spawn.mockImplementation(() => {
+				fs.appendFileSync(full(), 'note from the session\n');
+				return fakeClaude({ stdout: 'Done' }) as never;
+			});
+			fs.writeFileSync(full(), 'old notes\n');
+			trustLoop(project, home);
+		});
+
+		it("stays approved after the run's own writes", async () => {
+			await run();
+
+			expect(fs.readFileSync(full(), 'utf8')).toContain('# Loop Complete');
+			expect(isProgressApproved(project, file, home)).toBe(true);
+			expect(isLoopTrusted(project, home)).toBe(true);
+		});
+
+		it('stays approved when a run finds nothing to do', async () => {
+			await new LoopService({
+				projectRoot: project,
+				taskStatuses: async () => new Map([['1', 'done']]),
+				whyNothingReady: async () => ({ reason: 'complete' })
+			}).run({ ...config, progressFile: full() });
+
+			expect(spawn).not.toHaveBeenCalled();
+			expect(isProgressApproved(project, file, home)).toBe(true);
+		});
+
+		it('is not approved after an outside change, nor by a later run that does not attach it', async () => {
+			fs.appendFileSync(full(), 'from a pull\n');
+			expect(isProgressApproved(project, file, home)).toBe(false);
+
+			await run({ prompt: 'default' });
+
+			expect(isLoopTrusted(project, home)).toBe(true);
+			expect(isProgressApproved(project, file, home)).toBe(false);
+		});
+
+		it('is not approved by a sandboxed run', async () => {
+			await run({ sandbox: true });
+
+			expect(isProgressApproved(project, file, home)).toBe(false);
+		});
+
+		it('is approved while missing or empty, and per file', () => {
+			expect(isProgressApproved(project, 'other.txt', home)).toBe(true);
+			fs.writeFileSync(path.join(project, 'other.txt'), 'x');
+			expect(isProgressApproved(project, 'other.txt', home)).toBe(false);
+			trustLoop(project, home, 'other.txt');
+			expect(isProgressApproved(project, 'other.txt', home)).toBe(true);
+			expect(isProgressApproved(project, file, home)).toBe(true);
+		});
 	});
 });

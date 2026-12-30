@@ -6,7 +6,12 @@ import { getLogger } from '../../../common/logger/index.js';
 import type { TaskStatus } from '../../../common/types/index.js';
 import type { NothingReady } from '../../dependencies/index.js';
 import { isTaskPreset } from '../loop-task.js';
-import { isLoopTrusted, keepLoopTrust, TRUST_LOST } from '../loop-trust.js';
+import {
+	isLoopTrusted,
+	isProgressApproved,
+	keepLoopTrust,
+	TRUST_LOST
+} from '../loop-trust.js';
 import {
 	type ModelChoice,
 	modelArgs,
@@ -82,6 +87,8 @@ export class LoopService {
 	private _isRunning = false;
 	/** Approved via the trust file; re-stamped each iteration */
 	private approved = false;
+	/** The progress file, when it was approved before this run wrote to it */
+	private approvedProgress?: string;
 
 	constructor(options: LoopServiceOptions) {
 		this.projectRoot = options.projectRoot;
@@ -146,16 +153,21 @@ export class LoopService {
 		// Only a run that works on tasks can be stuck on one
 		const watchesTasks = !!config.taskId || isTaskPreset(config.prompt);
 
+		// Before the run writes to the progress file
+		this.approved = !config.sandbox && isLoopTrusted(this.projectRoot);
+		this.approvedProgress =
+			this.approved && isProgressApproved(this.projectRoot, config.progressFile)
+				? config.progressFile
+				: undefined;
 		await initProgressFile(this.projectRoot, config);
 		let statuses = await this.readStatuses(config);
 		// Nothing for a task preset to work on: don't pay for an iteration to find that out
 		const idle = await this.nothingReady(config);
 		if (idle) return this.finalizeIdle(config, iterations, 0, idle);
 		let head = await this.readHead();
-		this.approved = !config.sandbox && isLoopTrusted(this.projectRoot);
 
 		for (let i = 1; i <= config.iterations && this._isRunning; i++) {
-			if (this.approved && !keepLoopTrust(this.projectRoot)) {
+			if (!this.keepTrust()) {
 				const msg = TRUST_LOST;
 				this.reportError(config.callbacks, msg);
 				return this.finalize(config, iterations, tasksCompleted, 'error', msg);
@@ -271,6 +283,8 @@ export class LoopService {
 				config.progressFile,
 				iteration
 			);
+			// Now too, so stopping the run in the sleep below doesn't ask again
+			this.keepTrust();
 
 			// Not the task's failure, and the next session would fail the same way (#1280)
 			if (iteration.outage) {
@@ -503,7 +517,6 @@ export class LoopService {
 		nothingReady?: NothingReady
 	): Promise<LoopResult> {
 		this._isRunning = false;
-		if (this.approved) keepLoopTrust(this.projectRoot);
 		const result = loopResult(
 			iterations,
 			tasksCompleted,
@@ -513,8 +526,22 @@ export class LoopService {
 		if (nothingReady) result.nothingReady = nothingReady;
 		const setAside = this.stuck?.tasks;
 		if (setAside) result.setAside = setAside;
-		await appendFinalSummary(this.projectRoot, config.progressFile, result);
+		try {
+			await appendFinalSummary(this.projectRoot, config.progressFile, result);
+		} finally {
+			this.keepTrust();
+		}
 		return result;
+	}
+
+	/** keepLoopTrust for an approved run: false when the approval was withdrawn */
+	private keepTrust(): boolean {
+		return (
+			!this.approved ||
+			keepLoopTrust(this.projectRoot, undefined, {
+				progressFile: this.approvedProgress
+			})
+		);
 	}
 
 	/**

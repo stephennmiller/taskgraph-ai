@@ -27,7 +27,7 @@ export type ParallelTaskOutcome =
 	| 'set-aside'
 	/** --merge: its branch conflicted and couldn't be set aside, which ends the run */
 	| 'conflict'
-	/** --merge: not merged, as its worktree has uncommitted work */
+	/** --merge: not merged, as its worktree has uncommitted work or its branch needs a review first */
 	| 'unmerged';
 
 /** Outcomes that leave a worktree or branch for someone to review */

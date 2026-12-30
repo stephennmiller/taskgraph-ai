@@ -82,7 +82,7 @@ When either marker is detected, the loop exits early. The reason text is capture
 
 1. **Be specific**: Clearly define what "done" means for your workflow
 2. **One task per iteration**: Instruct agents to complete exactly one unit of work
-3. **Use the progress file**: It is attached to every prompt; tell agents to append a note to it so the next iteration sees what was done
+3. **Use the progress file**: It is attached to every custom prompt; tell agents to append a note to it so the next iteration sees what was done
 4. **Include quality checks**: Add steps for running tests or type checks before completing
 5. **Define completion criteria**: Tell agents exactly when to output `<loop-complete>`
 6. **Handle edge cases**: Define when to output `<loop-blocked>` to avoid infinite loops

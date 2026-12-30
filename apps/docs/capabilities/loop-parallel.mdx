@@ -79,9 +79,15 @@ Set aside 1 stuck task as blocked
 Next: taskgraph show 9, then taskgraph set-status --id=9 --status=pending
 ```
 
+With `--container`, the note names the task's log instead of the error.
+
 A finished task that changed nothing is marked `done` with nothing to merge. One Claude marked `review` but left changes uncommitted in its worktree isn't merged, since merging the branch would leave those changes behind; neither is one whose Claude Code failed after marking it. Both stay as they are, their dependents wait, and the summary names them (with the worktree path for uncommitted changes) and the run exits 1. Commit or check the work, merge the branch, and mark the task done.
 
 A task whose acceptance criteria aren't all checked off is still merged but stays in `review`, since `done` refuses it; the summary lists it. Its dependents wait until you check the criteria (`taskgraph set-status --check`) and mark it done.
+
+With `--container`, a branch that changes a file git, Claude Code or `loop` would act on by itself, such as a git hook or `CLAUDE.md`, isn't merged ([the full list](/capabilities/loop-trust#container-branches-you-merge-yourself)). Its task stays in `review`, the summary names the branch and the files, and the run exits 1. Read them with `git diff HEAD...taskgraph/task-1`, merge the branch and mark the task done. Such a run also runs none of your git hooks, the merge included.
+
+`--merge` merges work nobody has read: source, tests and `package.json` scripts are merged, and run on your machine when you or a later `loop` build or test. Leave it out to read each branch first.
 
 With `--merge`, tasks that edit the same file run side by side: a conflict between them is resolved when the second one merges, so a plan where every feature registers itself in one entry file isn't held to one task per wave.
 
@@ -106,7 +112,7 @@ export CLAUDE_CODE_OAUTH_TOKEN=<token>   # from `claude setup-token`
 taskgraph loop --parallel 3 --container --trust
 ```
 
-Use it when you want parallel tasks without giving each Claude Code process your user account. Permission prompts are still off inside the container, but a task can only change the two folders it gets. Claims, branches, logs and the summary work as above.
+Use it when you want parallel tasks without giving each Claude Code process your user account. Permission prompts are still off inside the container, but a task can only change the two folders it gets. Claims, branches, logs and the summary work as above, but `--merge` leaves [some branches](#merge-and-run-the-next-wave) to you.
 
 **What a task's container gets.** Before starting it, TaskGraph makes two folders for the task. The container mounts only those, read-write:
 

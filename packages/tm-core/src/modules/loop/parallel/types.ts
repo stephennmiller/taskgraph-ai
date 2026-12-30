@@ -60,6 +60,11 @@ export interface ParallelTask extends ModelChoice {
 	outcome?: ParallelTaskOutcome;
 	/** --merge: the branch its work was kept under, with outcome `set-aside` */
 	setAsideAs?: string;
+	/**
+	 * --container --merge: not merged, with outcome `unmerged`, as its branch
+	 * changes these files (see filesToReview); empty when that couldn't be checked
+	 */
+	reviewFiles?: string[];
 	/** The task is still claimed (in-progress) after the run (set at the end) */
 	claimed?: boolean;
 	/** The task's status after the run, if readable (set at the end) */
@@ -147,7 +152,8 @@ export interface ParallelLoopResult {
 	worktreeLeftIds?: string[];
 	/**
 	 * --merge: finished tasks not merged because their worktree has
-	 * uncommitted work, or Claude Code failed after setting review or done
+	 * uncommitted work, Claude Code failed after setting review or done, or
+	 * their branch needs a review first (`reviewFiles`)
 	 */
 	unmergedIds?: string[];
 	/**

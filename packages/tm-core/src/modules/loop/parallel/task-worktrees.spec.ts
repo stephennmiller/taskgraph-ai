@@ -1,9 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import {
-	isTaskGraphState,
-	parsePorcelainPaths,
-	parseWorktreeList
-} from './task-worktrees.js';
+import { isTaskGraphState } from './own-state.js';
+import { parsePorcelainPaths, parseWorktreeList } from './task-worktrees.js';
 
 describe('parsePorcelainPaths', () => {
 	it('lists each changed path, skipping the source of a rename', () => {

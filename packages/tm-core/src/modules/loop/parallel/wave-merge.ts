@@ -18,6 +18,8 @@
  * Before the first wave, tasks an interrupted run left in review with their
  * branch go through the same merge step, without a second Claude Code
  * session (#1124).
+ * With --container, a branch that changes files the host would act on
+ * (filesToReview) is left unmerged and reported too.
  */
 
 import { getLogger } from '../../../common/logger/index.js';
@@ -40,6 +42,8 @@ import type {
 export interface WaveMergeDeps {
 	runWave: (options: ParallelLoopOptions) => Promise<ParallelLoopResult>;
 	merge: (branch: string) => Promise<boolean>;
+	/** --container: the files that keep a branch from merging, or undefined */
+	filesToReview?: (branch: string) => Promise<string[] | undefined>;
 	/**
 	 * Have Claude Code resolve a conflicting branch in its worktree, within
 	 * this budget; `uncommitted` when it left changes there uncommitted
@@ -145,6 +149,13 @@ export async function runMergingWaves(
 				// No changes, so nothing to merge: done, so its dependents run
 				merged++;
 				await deps.markDone(task.id).catch(() => notDone.push(task.id));
+				continue;
+			}
+			const reviewFiles = await deps.filesToReview?.(task.branch);
+			if (reviewFiles) {
+				task.reviewFiles = reviewFiles;
+				task.outcome = 'unmerged';
+				unmerged.push(task.id);
 				continue;
 			}
 			// No new Claude Code session to resolve once the run is aborted

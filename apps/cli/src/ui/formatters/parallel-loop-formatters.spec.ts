@@ -359,6 +359,28 @@ describe('formatParallelSummary', () => {
 		);
 	});
 
+	it('with --container --merge, names the branch and the files to read first', () => {
+		const out = summary(
+			result(
+				[
+					task('1', {
+						finished: true,
+						outcome: 'unmerged',
+						commits: 1,
+						reviewFiles: ['CLAUDE.md', 'a\x1b[2Jb', 'c', 'd', 'e', 'f', 'g']
+					}),
+					task('2', { finished: true, outcome: 'unmerged', reviewFiles: [] })
+				],
+				{ waves: 1, unmergedIds: ['1', '2'] }
+			)
+		);
+
+		expect(out).toContain(
+			"1 (taskgraph/task-1 changes CLAUDE.md, ab, c, d, e and 2 more; read them first), 2 (taskgraph/task-2 changes files that couldn't be checked; read them first)"
+		);
+		expect(out).not.toContain('\x1b');
+	});
+
 	it('with --merge, lists the stuck tasks it set aside and how to retry them (#1002)', () => {
 		const reason = 'stuck: 3 failed sessions in a row. Last error: exit 1';
 		const out = summary(

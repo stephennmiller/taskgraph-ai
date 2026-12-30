@@ -111,7 +111,7 @@ export class ParallelLoopRunner {
 						: options.maxBudgetUsd / limit
 			})
 		];
-		const git = new TaskWorktrees(this.projectRoot);
+		const git = new TaskWorktrees(this.projectRoot, !options.container);
 		// Checked before anything is claimed, so a missing runtime or token
 		// costs nothing
 		const workers =

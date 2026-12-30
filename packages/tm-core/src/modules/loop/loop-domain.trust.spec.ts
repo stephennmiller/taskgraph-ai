@@ -131,4 +131,15 @@ describe('LoopDomain.runParallel trust', () => {
 		expect(waves).toBe(1);
 		expect(result.errorMessage).toBe(TRUST_LOST);
 	});
+
+	it('checks the progress file only for a prompt that attaches it', async () => {
+		fs.writeFileSync(path.join(project, '.taskgraph/progress.txt'), 'notes');
+
+		expect(domain.isTrusted()).toBe(true);
+		expect(domain.isTrusted({ prompt: 'default' })).toBe(true);
+		expect(domain.isTrusted({ prompt: 'tdd' })).toBe(false);
+		await expect(domain.run({ prompt: 'tdd' })).rejects.toThrow(/Approve it/);
+		domain.trust();
+		expect(domain.isTrusted({ prompt: 'tdd' })).toBe(true);
+	});
 });

@@ -75,14 +75,17 @@ export interface LoopCommandOptions {
  * since the approval: `loop` turns Claude's permission prompts off, so it
  * asks first. `go` asks the same before its first step.
  * With --parallel there's no sandbox to suggest instead.
+ * @param run - A serial run's prompt and progress file, which is checked too
+ *   when the prompt attaches it
  * @returns false when the run must not start; what was printed says why and
  *   the exit code is set
  */
 export async function confirmLoopTrust(
 	loop: Pick<TmCore['loop'], 'isTrusted' | 'trust'>,
-	parallel?: number
+	parallel?: number,
+	run?: { prompt: string; progressFile: string }
 ): Promise<boolean> {
-	if (loop.isTrusted()) return true;
+	if (loop.isTrusted(run)) return true;
 	const consent = formatLoopConsent(parallel);
 	if (!process.stdin.isTTY || !process.stdout.isTTY) {
 		printError(consent.error, consent.hint);
@@ -95,7 +98,7 @@ export async function confirmLoopTrust(
 		process.exitCode = 1;
 		return false;
 	}
-	loop.trust();
+	loop.trust(run?.progressFile);
 	return true;
 }
 
@@ -258,7 +261,10 @@ export class LoopCommand extends Command {
 			if (
 				!options.sandbox &&
 				!options.trust &&
-				!(await confirmLoopTrust(this.tmCore.loop))
+				!(await confirmLoopTrust(this.tmCore.loop, undefined, {
+					prompt,
+					progressFile
+				}))
 			) {
 				return;
 			}

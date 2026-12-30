@@ -17,13 +17,21 @@ import {
 	LoopError,
 	type LoopTask
 } from './loop-task.js';
-import { isLoopTrusted, keepLoopTrust, trustLoop } from './loop-trust.js';
+import {
+	DEFAULT_PROGRESS_FILE,
+	instructionsHash,
+	isLoopTrusted,
+	isProgressApproved,
+	keepLoopTrust,
+	trustLoop
+} from './loop-trust.js';
 import {
 	type LoopBand,
 	pickModelEffort,
 	resolveLoopBands
 } from './model-bands.js';
 import { preflightContainer } from './parallel/container-workers.js';
+import { filesToReview } from './parallel/files-to-review.js';
 import { tasksLeftInReview } from './parallel/left-in-review.js';
 import { ParallelLoopRunner } from './parallel/parallel-runner.js';
 import { resolveConflict } from './parallel/resolve-conflict.js';
@@ -41,6 +49,7 @@ import {
 } from './presets/index.js';
 import { loopResult } from './services/iteration-result.js';
 import { LoopService } from './services/loop.service.js';
+import { attachesProgress } from './services/loop-prompt.js';
 import { resolveResumeLimit } from './session-resume.js';
 import { taskStatuses } from './task-progress.js';
 import type {
@@ -53,6 +62,9 @@ import type {
 
 /** A task ID (`3`) or a subtask ID (`3.2`): no spaces, at most one dot */
 const TASK_ID_PATTERN = /^[^.\s]+(\.[^.\s]+)?$/;
+
+/** What decides whether a serial run reads the progress file, and which */
+type LoopRunInputs = 'prompt' | 'progressFile';
 
 /** Set a stuck task to blocked, with a note saying why */
 async function blockTask(
@@ -110,14 +122,26 @@ export class LoopDomain {
 
 	// ========== Trust ==========
 
-	/** Whether the user has approved unprompted runs in this project */
-	isTrusted(): boolean {
-		return isLoopTrusted(this.projectRoot);
+	/**
+	 * Whether the user has approved unprompted runs in this project
+	 * @param run - A serial run's prompt and progress file: when the prompt
+	 *   attaches that file, it must be as it was approved too
+	 */
+	isTrusted(run: Pick<Partial<LoopConfig>, LoopRunInputs> = {}): boolean {
+		const { prompt = 'default', progressFile } = run;
+		return (
+			isLoopTrusted(this.projectRoot) &&
+			(!attachesProgress(prompt) ||
+				isProgressApproved(
+					this.projectRoot,
+					progressFile ?? DEFAULT_PROGRESS_FILE
+				))
+		);
 	}
 
-	/** Remember the user's approval for this project */
-	trust(): void {
-		trustLoop(this.projectRoot);
+	/** Remember the user's approval for this project, its progress file included */
+	trust(progressFile?: string): void {
+		trustLoop(this.projectRoot, undefined, progressFile);
 	}
 
 	// ========== Loop Operations ==========
@@ -130,7 +154,7 @@ export class LoopDomain {
 	 * @throws Error if a loop is already running
 	 */
 	async run(config: Partial<LoopConfig>): Promise<LoopResult> {
-		if (!config.sandbox && !config.trusted && !this.isTrusted()) {
+		if (!config.sandbox && !config.trusted && !this.isTrusted(config)) {
 			throw new Error(
 				'loop runs Claude with permission prompts off in this project. Approve it first, or pass --trust (or use --sandbox).'
 			);
@@ -322,6 +346,12 @@ export class LoopDomain {
 			throw new Error('loop --parallel needs the tasks domain');
 		}
 		const approved = isLoopTrusted(this.projectRoot);
+		// Work a container did never carries the approval over to new instructions
+		const instructions = options.container
+			? instructionsHash(this.projectRoot)
+			: undefined;
+		const keepTrust = () =>
+			!approved || keepLoopTrust(this.projectRoot, undefined, { instructions });
 		const tasks = this.tasks;
 		const runner = new ParallelLoopRunner(
 			this.projectRoot,
@@ -331,10 +361,17 @@ export class LoopDomain {
 		);
 		try {
 			if (!options.merge) return await runner.run(options);
-			const git = new TaskWorktrees(this.projectRoot);
+			const git = new TaskWorktrees(this.projectRoot, !options.container);
 			return await runMergingWaves(options, {
 				runWave: (o) => runner.run(o),
-				merge: (branch) => git.merge(branch),
+				merge: (branch) => git.merge(branch, !options.container),
+				filesToReview: options.container
+					? (branch) =>
+							filesToReview(this.projectRoot, branch).catch((error) => {
+								this.logger.warn(`Couldn't check ${branch}'s files:`, error);
+								return [];
+							})
+					: undefined,
 				// A --container task's work comes back as a branch, with no local worktree to resolve in
 				resolve: async (task, budgetUsd) => {
 					if (options.container) return { ok: false, costUsd: 0 };
@@ -385,14 +422,23 @@ export class LoopDomain {
 					if (kept) await tasks.updateStatus(id, 'pending', options.tag);
 					return kept;
 				},
-				block: (id, note) => blockTask(tasks, id, note, options.tag),
-				keepTrust: () => !approved || keepLoopTrust(this.projectRoot),
+				// Notes stay approved, so none quotes an error a container wrote
+				block: (id, note) =>
+					blockTask(
+						tasks,
+						id,
+						options.container
+							? `stuck: its container sessions failed or made no progress. See .taskgraph/worktrees/task-${id}.log`
+							: note,
+						options.tag
+					),
+				keepTrust,
 				leftInReview: () =>
 					tasksLeftInReview(this.projectRoot, tasks, git, options.tag)
 			});
 		} finally {
 			// The tasks' own changes (notes, new subtasks) stay approved for the next run
-			if (approved) keepLoopTrust(this.projectRoot);
+			keepTrust();
 			await this.flush(options.tag);
 		}
 	}
@@ -518,7 +564,7 @@ export class LoopDomain {
 			// Relative to the project root, where Claude runs and reads it from
 			progressFile: path.resolve(
 				this.projectRoot,
-				partial.progressFile ?? '.taskgraph/progress.txt'
+				partial.progressFile ?? DEFAULT_PROGRESS_FILE
 			),
 			sleepSeconds: partial.sleepSeconds ?? 5,
 			tag: partial.tag,

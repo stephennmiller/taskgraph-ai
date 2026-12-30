@@ -9,6 +9,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { gitRef, runGit } from '../../../common/utils/git-utils.js';
+import { hooksOffArgs } from './hooks-off.js';
+import { isTaskGraphState } from './own-state.js';
 import { ParallelLoopError } from './parallel-plan.js';
 
 /** What a task's worktree holds once its Claude Code process is done */
@@ -75,32 +77,21 @@ export function parseWorktreeList(output: string): Map<string, string | null> {
 /** Second line of a branch record whose Claude Code ended without an error */
 const FINISHED = 'finished';
 
-/**
- * TaskGraph's own files that change while tasks are claimed and worked on,
- * relative to the project: they don't count as uncommitted work. Anything
- * else under `.taskgraph/` (config, docs, templates) does, because the
- * worktrees start from the last commit and wouldn't have it.
- */
-const OWN_STATE_PATHS = ['.taskgraph/tasks/', '.taskgraph/state.json'];
-
-/** How `git status` names a `.taskgraph/` folder that was never committed (#1003) */
-const UNTRACKED_STATE_FOLDER = '.taskgraph/';
-
-/** Whether `file` (relative to the repository root) is TaskGraph's own state */
-export function isTaskGraphState(file: string, projectPrefix: string): boolean {
-	const prefix = projectPrefix ? `${projectPrefix}/` : '';
-	if (file === prefix + UNTRACKED_STATE_FOLDER) return true;
-	return OWN_STATE_PATHS.some((own) =>
-		own.endsWith('/') ? file.startsWith(prefix + own) : file === prefix + own
-	);
-}
-
 export class TaskWorktrees {
 	/** The project folder with symlinks resolved, so paths compare with git's */
 	private readonly projectRoot: string;
+	private hooksOff?: Promise<string[]>;
 
-	constructor(projectRoot: string) {
+	/** @param runHooks - false for a `--container` run: no git command here runs a hook */
+	constructor(
+		projectRoot: string,
+		private readonly runHooks = true
+	) {
 		this.projectRoot = canonical(projectRoot);
+	}
+
+	private noHooks(): Promise<string[]> {
+		return (this.hooksOff ??= hooksOffArgs(this.projectRoot));
 	}
 
 	private async git(
@@ -111,7 +102,9 @@ export class TaskWorktrees {
 		// No time limit: `worktree add`, `merge` and `checkout` run the user's
 		// hooks (an npm install, a test suite), and killing one leaves a
 		// half-made worktree or a merge in progress
-		return (await runGit(args, { cwd, timeoutMs: 0, env })).stdout;
+		const hooks = this.runHooks ? [] : await this.noHooks();
+		return (await runGit([...hooks, ...args], { cwd, timeoutMs: 0, env }))
+			.stdout;
 	}
 
 	/**
@@ -502,8 +495,7 @@ export class TaskWorktrees {
 	async fetchFromClone(clone: string, branch: string): Promise<void> {
 		await runGit(
 			[
-				'-c',
-				'core.hooksPath=/dev/null',
+				...(await this.noHooks()),
 				'-c',
 				'transfer.fsckObjects=true',
 				'fetch',
@@ -538,12 +530,19 @@ export class TaskWorktrees {
 
 	/**
 	 * Merge a task branch into the current branch (--merge)
+	 * @param followRenames - false to change only the paths the branch itself
+	 *   changed, as filesToReview checked them: git would otherwise move a
+	 *   change to where the current branch has since renamed the file
 	 * @returns false, with the merge undone, when it conflicts or fails
 	 */
-	async merge(branch: string): Promise<boolean> {
+	async merge(branch: string, followRenames = true): Promise<boolean> {
+		// Named, as git before 2.50 ignores no-renames in its default strategy
+		const strategy = followRenames
+			? []
+			: ['--strategy=recursive', '--strategy-option=no-renames'];
 		if (
 			await this.succeeds(
-				['merge', '--no-edit', gitRef(branch)],
+				['merge', '--no-edit', ...strategy, gitRef(branch)],
 				this.hookEnv()
 			)
 		) {

@@ -71,7 +71,7 @@ process is gone, settle sets one `outcome`:
 
 With `--merge`, the wave then moves a kept task to `merged`, `set-aside`
 (task back to pending), `conflict` (run ends) or `unmerged` (uncommitted
-work). The CLI only maps outcome to text.
+work, or `reviewFiles`). The CLI only maps outcome to text.
 
 Invariants:
 
@@ -87,6 +87,7 @@ Invariants:
 | ---------- | ----------------------------- | ----------------------- |
 | wave start | run tasks                     | each task settled       |
 | settled    | merge clean                   | merged, task done       |
+| settled    | `filesToReview` finds any     | unmerged, stays review  |
 | settled    | conflict, resolver succeeds   | merged, task done       |
 | settled    | conflict, set aside           | set-aside, task pending |
 | settled    | conflict, cannot set aside    | run ends                |
@@ -97,6 +98,11 @@ Invariants:
 Before wave 1 (#1124), a `review` task whose branch is at a tip
 recorded as finished (machine 11) is merged like a settled one; other
 `review` tasks are only listed (`leftInReviewIds`).
+
+With `--container`, `filesToReview` checks each branch before its merge: one
+that changes what the approval covers, git hooks or attributes, a symlink, or
+another file the host acts on by itself is not merged. No git command of such
+a run runs a hook (`TaskWorktrees` with `runHooks` false).
 
 Invariants (#1039):
 
@@ -117,6 +123,12 @@ between iterations, `untrustLoop` removes it (github import and
 stored (`isGoTrusted`), and stores a yes only when its loop step starts,
 for the project root resolved then. The file is written under a lock with an
 atomic rename.
+
+A `--container` run rolls the hash forward only while everything but the
+tasks is as it was at the start (`instructionsHash`). The entry also holds a
+hash per progress file, checked when the prompt attaches it
+(`attachesProgress`). A serial run rolls that one forward, after its last
+write too, only if the file was approved before the run first wrote to it.
 
 ## 11. Task worktree
 

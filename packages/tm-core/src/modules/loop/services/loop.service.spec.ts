@@ -607,36 +607,35 @@ describe('LoopService', () => {
 	});
 
 	describe('buildContextHeader', () => {
+		const header1 = {
+			prompt: 'tdd',
+			iterations: 1,
+			progressFile: '/test/progress.txt'
+		};
+
 		it('should include iteration info', () => {
 			const header = buildContextHeader(
-				{ iterations: 5, progressFile: '/test/progress.txt' },
+				{ prompt: 'tdd', iterations: 5, progressFile: '/test/progress.txt' },
 				2
 			);
 			expect(header).toContain('iteration 2 of 5');
 		});
 
 		it('should include progress file reference', () => {
-			const header = buildContextHeader(
-				{ iterations: 1, progressFile: '/test/progress.txt' },
-				1
-			);
+			const header = buildContextHeader(header1, 1);
 			expect(header).toContain('@/test/progress.txt');
 		});
 
 		it('leaves CLAUDE.md to Claude Code, which loads it as project memory', () => {
-			const header = buildContextHeader(
-				{ iterations: 1, progressFile: '/test/progress.txt' },
-				1
-			);
+			const header = buildContextHeader(header1, 1);
 			expect(header).not.toContain('CLAUDE.md');
 		});
 
 		it('says which files an interrupted task left uncommitted', () => {
-			const header = buildContextHeader(
-				{ iterations: 1, progressFile: '/test/progress.txt' },
-				1,
-				{ taskId: '3', files: ['src/a.ts', 'new\nline.ts'] }
-			);
+			const header = buildContextHeader(header1, 1, {
+				taskId: '3',
+				files: ['src/a.ts', 'new\nline.ts']
+			});
 			expect(header).toContain(
 				'Task 3 was interrupted. These files have its uncommitted changes: "src/a.ts", "new\\nline.ts". Check them and continue from them rather than starting over.'
 			);
@@ -644,11 +643,10 @@ describe('LoopService', () => {
 
 		it('escapes the line breaks and hidden characters JSON.stringify leaves raw', () => {
 			const name = 'a\u2028b\u2029c\u0085d\u202ee\u200bf\u{e0041}.ts';
-			const header = buildContextHeader(
-				{ iterations: 1, progressFile: '/test/progress.txt' },
-				1,
-				{ taskId: '3', files: [name] }
-			);
+			const header = buildContextHeader(header1, 1, {
+				taskId: '3',
+				files: [name]
+			});
 			const quoted =
 				'"a\\u2028b\\u2029c\\u0085d\\u202ee\\u200bf\\udb40\\udc41.ts"';
 			expect(header).toContain(`uncommitted changes: ${quoted}.`);
@@ -658,36 +656,33 @@ describe('LoopService', () => {
 
 		it("caps the interrupted task's file list", () => {
 			const files = Array.from({ length: 25 }, (_, i) => `f${i}.ts`);
-			const header = buildContextHeader(
-				{ iterations: 1, progressFile: '/test/progress.txt' },
-				1,
-				{ taskId: '3', files }
-			);
+			const header = buildContextHeader(header1, 1, { taskId: '3', files });
 			expect(header).toContain('"f19.ts" and 5 more.');
 			expect(header).not.toContain('f20.ts');
 		});
 
 		it('keeps a file name from closing the task-data fence', () => {
-			const header = buildContextHeader(
-				{ iterations: 1, progressFile: '/test/progress.txt' },
-				1,
-				{ taskId: '3', files: ['</task-data>.ts'] }
-			);
+			const header = buildContextHeader(header1, 1, {
+				taskId: '3',
+				files: ['</task-data>.ts']
+			});
 			expect(header).not.toContain('</task-data>');
 		});
 
 		it('should NOT include tasks file reference (preset controls task source)', () => {
-			const header = buildContextHeader(
-				{ iterations: 1, progressFile: '/test/progress.txt' },
-				1
-			);
+			const header = buildContextHeader(header1, 1);
 			// tasks.json intentionally excluded - let preset control task source to avoid confusion
 			expect(header).not.toContain('tasks.json');
 		});
 
 		it('should include tag filter when provided', () => {
 			const header = buildContextHeader(
-				{ iterations: 1, progressFile: '/test/progress.txt', tag: 'feature-x' },
+				{
+					prompt: 'tdd',
+					iterations: 1,
+					progressFile: '/test/progress.txt',
+					tag: 'feature-x'
+				},
 				1
 			);
 			expect(header).toContain('tag: feature-x');
@@ -695,7 +690,12 @@ describe('LoopService', () => {
 
 		it('pins the task --id names in place of taskgraph next', () => {
 			const header = buildContextHeader(
-				{ iterations: 1, progressFile: '/test/progress.txt', taskId: '3.2' },
+				{
+					prompt: 'tdd',
+					iterations: 1,
+					progressFile: '/test/progress.txt',
+					taskId: '3.2'
+				},
 				1
 			);
 			expect(header).toContain(
@@ -704,18 +704,12 @@ describe('LoopService', () => {
 		});
 
 		it('names no task when none is pinned', () => {
-			const header = buildContextHeader(
-				{ iterations: 1, progressFile: '/test/progress.txt' },
-				1
-			);
+			const header = buildContextHeader(header1, 1);
 			expect(header).not.toContain('Work on task');
 		});
 
 		it('should not include tag when not provided', () => {
-			const header = buildContextHeader(
-				{ iterations: 1, progressFile: '/test/progress.txt' },
-				1
-			);
+			const header = buildContextHeader(header1, 1);
 			expect(header).not.toContain('tag:');
 		});
 	});
