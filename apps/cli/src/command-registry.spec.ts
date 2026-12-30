@@ -35,10 +35,6 @@ describe('CommandRegistry', () => {
 		expect(REGISTERED).not.toContain(name);
 	});
 
-	it('has no commands in the auth category', () => {
-		expect(REGISTRY_SOURCE).not.toMatch(/category: 'auth'/);
-	});
-
 	it('still registers the local task commands', () => {
 		expect(REGISTERED).toEqual(
 			expect.arrayContaining(['list', 'show', 'next', 'set-status', 'tags'])

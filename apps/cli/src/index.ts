@@ -36,7 +36,6 @@ export { displayPath } from './completion/install.js';
 export {
 	CommandRegistry,
 	registerAllCommands,
-	registerCommandsByCategory,
 	type CommandMetadata
 } from './command-registry.js';
 
