@@ -179,7 +179,22 @@ describe('GithubCommand', () => {
 			expect(github.pull).toHaveBeenCalledWith(
 				expect.objectContaining({ dryRun: false })
 			);
-			expect(output()).toContain('Pull complete');
+			expect(output()).toContain('✓ Updated 1 task');
+		});
+
+		it('says on stderr that it is reading GitHub, but not with --json', async () => {
+			const stderr = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+			const written = () => stderr.mock.calls.map(([text]) => text).join('');
+
+			await (command as any).runPull({ dryRun: true, json: true });
+			const withJson = written();
+			await (command as any).runPull({ yes: true });
+			const withText = written();
+			stderr.mockRestore();
+
+			expect(withJson).toBe('');
+			// pull reads twice; a pipe gets the line once
+			expect(withText.match(/Reading issues from GitHub…/g)).toHaveLength(1);
 		});
 
 		it('asks before changing an assignee, then pulls', async () => {
@@ -207,7 +222,7 @@ describe('GithubCommand', () => {
 			expect(github.pull).toHaveBeenCalledWith(
 				expect.objectContaining({ dryRun: false })
 			);
-			expect(output()).toContain('reassigned 1');
+			expect(output()).toContain('✓ Reassigned 1 task');
 		});
 
 		it('does not pull when the confirmation is declined', async () => {

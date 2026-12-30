@@ -22,7 +22,6 @@ import {
 import chalk from 'chalk';
 import { Command } from 'commander';
 import {
-	displaySyncMessage,
 	displayWatchFooter,
 	formatEmptyList,
 	formatInvalidDependencyWarning,
@@ -185,8 +184,6 @@ export class ListTasksCommand extends Command {
 							console.clear();
 							this.displayResults(result, options);
 
-							// Show sync message with timestamp
-							displaySyncMessage(lastSync);
 							displayWatchFooter(lastSync);
 						} catch (refreshError: unknown) {
 							// Log warning but continue watching - don't crash on transient errors
@@ -241,12 +238,11 @@ export class ListTasksCommand extends Command {
 		}
 
 		// The text view prints a summary of the whole tag above the table, and
-		// the task `next` picks; JSON, compact and --ready/--blocking don't
+		// the task `next` picks; JSON, compact and filtered lists don't
 		const showsSummary =
 			!options.plain &&
 			this.resolveFormat(options) === 'text' &&
-			!options.ready &&
-			!options.blocking;
+			!this.isFiltered(options);
 
 		// Load every task, whatever the status filter, which comes last: the
 		// blocks map, --ready, --blocking and the summary all need them, and a
@@ -469,10 +465,10 @@ export class ListTasksCommand extends Command {
 	): void {
 		const { tasks, tag, allTags } = data;
 
-		// Display header unless --no-header is set
-		if (options.noHeader !== true) {
+		// --all-tags names each task's tag beside it
+		if (options.noHeader !== true && !allTags) {
 			displayCommandHeader({
-				tag: allTags ? 'all tags' : tag || 'master',
+				tag: tag || 'master',
 				projectRoot: this.tmCore?.projectPath
 			});
 		}
@@ -538,6 +534,13 @@ export class ListTasksCommand extends Command {
 		return formatTaskData(text, !shellOptsOutOfTaskDataFence());
 	}
 
+	/** Whether the options ask for only some of the tag's tasks */
+	private isFiltered(options: ListCommandOptions): boolean {
+		return Boolean(
+			this.emptyListFilter(options) || options.search || options.mine
+		);
+	}
+
 	/** What an empty list says: `No ready tasks found`, `Nothing assigned to steve` */
 	private emptyList(options: ListCommandOptions): string {
 		return formatEmptyList(this.emptyListFilter(options), {
@@ -565,10 +568,10 @@ export class ListTasksCommand extends Command {
 	): void {
 		const { tasks, tag, allTags } = data;
 
-		// Display header unless --no-header is set
-		if (options.noHeader !== true) {
+		// --all-tags names each task's tag beside it
+		if (options.noHeader !== true && !allTags) {
 			displayCommandHeader({
-				tag: allTags ? 'all tags' : tag || 'master',
+				tag: tag || 'master',
 				projectRoot: this.tmCore?.projectPath
 			});
 		}
@@ -580,9 +583,9 @@ export class ListTasksCommand extends Command {
 		}
 
 		// The summary and the next step describe the whole tag, so leave them
-		// out of --ready, --blocking and --all-tags views
-		const isFiltered = options.ready || options.blocking || allTags;
-		if (!isFiltered) {
+		// out of filtered and --all-tags lists
+		const showsSummary = !allTags && !this.isFiltered(options);
+		if (showsSummary) {
 			console.log(formatListSummary(data.summaryTasks ?? tasks, data.nextTask));
 			console.log();
 		}
@@ -599,7 +602,7 @@ export class ListTasksCommand extends Command {
 			})
 		);
 
-		if (!isFiltered) {
+		if (showsSummary) {
 			const next = formatListNextStep(data.nextTask);
 			if (next) console.log(`\n${next}`);
 		}

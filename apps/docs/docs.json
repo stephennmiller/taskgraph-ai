@@ -9,75 +9,69 @@
 	},
 	"favicon": "/favicon.svg",
 	"navigation": {
-		"tabs": [
+		"groups": [
 			{
-				"tab": "TaskGraph Documentation",
-				"groups": [
+				"group": "Welcome",
+				"pages": ["introduction", "privacy"]
+			},
+			{
+				"group": "Getting Started",
+				"pages": [
+					"getting-started/quick-start",
+					"getting-started/installation",
+					"getting-started/api-keys",
+					"configuration",
+					"tutorial",
+					"examples",
+					"getting-started/faq",
+					"getting-started/contribute"
+				]
+			},
+			{
+				"group": "Upgrading",
+				"pages": ["upgrading", "migrating-from-taskmaster"]
+			},
+			{
+				"group": "Guides",
+				"pages": [
+					"best-practices/configuration-advanced",
+					"best-practices/advanced-tasks",
+					"best-practices/working-with-others",
+					"best-practices/benchmarks"
+				]
+			},
+			{
+				"group": "Reference",
+				"pages": [
+					"capabilities/mcp",
+					"capabilities/claude-code",
 					{
-						"group": "Welcome",
-						"pages": ["introduction", "privacy"]
-					},
-					{
-						"group": "Getting Started",
+						"group": "CLI Commands",
 						"pages": [
-							"getting-started/quick-start",
-							"getting-started/installation",
-							"getting-started/api-keys",
-							"configuration",
-							"tutorial",
-							"examples",
-							"getting-started/faq",
-							"getting-started/contribute"
+							"capabilities/cli-root-commands",
+							"capabilities/cli-viewing-commands",
+							"capabilities/cli-updating-commands",
+							"capabilities/cli-planning-commands",
+							"capabilities/cli-project-commands"
 						]
 					},
-					{
-						"group": "Upgrading",
-						"pages": ["upgrading", "migrating-from-taskmaster"]
-					},
-					{
-						"group": "Best Practices",
-						"pages": [
-							"best-practices/index",
-							"best-practices/configuration-advanced",
-							"best-practices/advanced-tasks",
-							"best-practices/working-with-others",
-							"best-practices/benchmarks"
-						]
-					},
-					{
-						"group": "Technical Capabilities",
-						"pages": [
-							"capabilities/mcp",
-							"capabilities/claude-code",
-							{
-								"group": "CLI Commands",
-								"pages": [
-									"capabilities/cli-root-commands",
-									"capabilities/cli-viewing-commands",
-									"capabilities/cli-updating-commands",
-									"capabilities/cli-planning-commands",
-									"capabilities/cli-project-commands"
-								]
-							},
-							"capabilities/task-structure",
-							"capabilities/dependency-graph",
-							"capabilities/cross-tag-movement",
-							"capabilities/archive",
-							"capabilities/loop",
-							"capabilities/loop-parallel",
-							"capabilities/loop-cost",
-							"capabilities/loop-trust",
-							"capabilities/loop-presets",
-							"capabilities/loop-custom-prompts",
-							"capabilities/research",
-							"capabilities/github-sync",
-							"capabilities/github-project-board",
-							"capabilities/github-progress",
-							"capabilities/merge-driver",
-							"capabilities/json-output",
-							"capabilities/grok-bot"
-						]
-					}
+					"capabilities/task-structure",
+					"capabilities/dependency-graph",
+					"capabilities/cross-tag-movement",
+					"capabilities/archive",
+					"capabilities/loop",
+					"capabilities/loop-parallel",
+					"capabilities/loop-cost",
+					"capabilities/loop-trust",
+					"capabilities/loop-presets",
+					"capabilities/loop-custom-prompts",
+					"capabilities/research",
+					"capabilities/github-sync",
+					"capabilities/github-project-board",
+					"capabilities/github-progress",
+					"capabilities/merge-driver",
+					"capabilities/json-output",
+					"capabilities/grok-bot"
 				]
 			}
 		],
@@ -127,6 +121,26 @@
 		{
 			"source": "/getting-started/quick-start/execute-quick",
 			"destination": "/getting-started/quick-start#or-go-step-by-step"
+		},
+		{
+			"source": "/best-practices",
+			"destination": "/best-practices/advanced-tasks"
+		},
+		{
+			"source": "/best-practices/index",
+			"destination": "/best-practices/advanced-tasks"
+		},
+		{
+			"source": "/capabilities",
+			"destination": "/capabilities/cli-root-commands"
+		},
+		{
+			"source": "/capabilities/index",
+			"destination": "/capabilities/cli-root-commands"
+		},
+		{
+			"source": "/whats-new",
+			"destination": "/upgrading"
 		}
 	],
 	"logo": {

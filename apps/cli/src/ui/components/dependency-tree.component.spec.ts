@@ -137,16 +137,14 @@ describe('renderDependencyTree', () => {
 			expect(lines[2]).toBe('   └─ ○ 3  Task 3 ◆');
 		});
 
-		it('lists the bottlenecks and the critical path after the tree', () => {
+		it('names the critical path after the tree, and no bottleneck twice', () => {
 			const lines = withAnalysis();
 
-			expect(lines).toContain('Bottlenecks');
-			expect(lines).toContain('  1  blocks 2  Task 1');
-			expect(lines).toContain('  2  blocks 1  Task 2');
+			expect(lines.join('\n').match(/blocks 2/g)).toHaveLength(1);
 			expect(lines).toContain('Critical path: 1 → 2 → 3');
 		});
 
-		it('names subtasks in the lists even though they are not tree nodes', () => {
+		it("names a subtask bottleneck on its parent's line", () => {
 			const lines = plain(
 				renderDependencyTree(
 					tree([node('2')], [], {
@@ -156,7 +154,7 @@ describe('renderDependencyTree', () => {
 				)
 			);
 
-			expect(lines).toContain('  2.1  blocks 1  Task 2.1');
+			expect(lines[0]).toBe('○ 2  Task 2 · 2.1 blocks 1');
 			expect(lines).toContain('Critical path: 2.1 → 2.2');
 		});
 
@@ -179,28 +177,6 @@ describe('renderDependencyTree', () => {
 			expect(joined.slice(2)).toEqual(ids);
 		});
 
-		it('fits bottleneck rows in narrow terminals and aligns 2-digit IDs', () => {
-			const lines = plain(
-				renderDependencyTree(
-					tree([node('1')], [], {
-						bottlenecks: [
-							{ ...bottleneck('2', 12), title: 'x'.repeat(200) },
-							bottleneck('10', 3)
-						]
-					}),
-					{ width: 60 }
-				)
-			);
-			const rows = lines.filter(
-				(l) => l.includes('blocks') && l.startsWith('  ')
-			);
-
-			expect(rows).toHaveLength(2);
-			for (const r of rows) expect(r.length).toBeLessThanOrEqual(60);
-			expect(rows[0].indexOf('blocks')).toBe(rows[1].indexOf('blocks'));
-			expect(rows[0].indexOf('xxx')).toBe(rows[1].indexOf('Task'));
-		});
-
 		it('leaves the ◆ legend out when the path holds only subtasks', () => {
 			const lines = plain(
 				renderDependencyTree(
@@ -215,10 +191,10 @@ describe('renderDependencyTree', () => {
 		it('says nothing when there is no analysis to show', () => {
 			const lines = plain(renderDependencyTree(tree([node('1')])));
 
-			expect(lines.join('\n')).not.toMatch(/Bottlenecks|Critical path|◆/);
+			expect(lines.join('\n')).not.toMatch(/blocks|Critical path|◆/);
 		});
 
-		it("shows each task's wave on its line and sums the waves up after the path", () => {
+		it('names the tasks that can run now after the path', () => {
 			const lines = plain(
 				renderDependencyTree(
 					tree(
@@ -241,10 +217,10 @@ describe('renderDependencyTree', () => {
 				)
 			);
 
-			expect(lines[0]).toBe('○ 1  Task 1 · wave 1 ◆');
-			expect(lines[1]).toBe('└─ ○ 2  Task 2 · wave 2 · needs 3 ◆');
+			expect(lines[0]).toBe('○ 1  Task 1 ◆');
+			expect(lines[1]).toBe('└─ ○ 2  Task 2 · needs 3 ◆');
 			const path = lines.indexOf('Critical path: 1 → 2');
-			expect(lines[path + 1]).toBe('2 waves · 2 tasks can run now: 1, 3');
+			expect(lines[path + 1]).toBe('2 tasks can run now: 1, 3');
 		});
 
 		it('explains the markers in the legend', () => {
