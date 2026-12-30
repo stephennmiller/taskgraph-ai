@@ -4,8 +4,6 @@ sidebarTitle: "Archive"
 description: "Move done and cancelled tasks out of tasks.json, keep their IDs reserved, and restore one by ID"
 ---
 
-# Archiving finished tasks
-
 Finished tasks stay in `tasks.json` until you archive them. `taskgraph archive` moves them to `.taskgraph/tasks/archive.json`, one section per tag, so `list`, validation and agent context only carry the work that is still open.
 
 ```bash

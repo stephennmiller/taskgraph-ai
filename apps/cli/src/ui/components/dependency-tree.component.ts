@@ -3,21 +3,17 @@
  *
  * Example:
  *   ✓ 1  Set up the database
- *   └─ ○ 2*  Build the login API · wave 1 · blocks 2 ◆
- *      └─ ○ 3  Add the dashboard · wave 2 · needs 4* · blocks 1 ◆
- *
- *   Bottlenecks
- *     2  blocks 2  Build the login API
- *     3  blocks 1  Add the dashboard
+ *   └─ ○ 2*  Build the login API · blocks 2 ◆
+ *      └─ ○ 3  Add the dashboard · needs 4* · blocks 1 ◆
  *
  *   Critical path: 2 → 3
- *   2 waves · 1 task can run now: 2
+ *   1 task can run now: 2
  *
  *   ✓ done  ○ pending
  *   ◆ critical path  * dependency inferred by AI
  *
- * Which tasks are bottlenecks, on the critical path, in which parallel wave
- * or inferred comes from tm-core; this only looks them up and draws them.
+ * Which tasks are bottlenecks, on the critical path, ready to run or inferred
+ * comes from tm-core; this only looks them up and draws them.
  */
 
 import {
@@ -84,7 +80,6 @@ export function renderDependencyTree(
 	const nextTask = next?.split('.')[0];
 	const lines: string[] = [];
 	const seen = new Set<TaskStatus>();
-	const blocksById = new Map(tree.bottlenecks.map((b) => [b.id, b.blocks]));
 	const critical = new Set(tree.criticalPath);
 	let showedCritical = false;
 	let showedInferred = false;
@@ -99,14 +94,15 @@ export function renderDependencyTree(
 			return `${dep}*`;
 		};
 		const notes: string[] = [];
-		if (node.wave !== null) {
-			notes.push(`wave ${node.wave}`);
-		}
 		if (node.alsoNeeds.length) {
 			notes.push(`needs ${node.alsoNeeds.map(withMark).join(', ')}`);
 		}
-		const blocks = blocksById.get(node.id);
-		if (blocks !== undefined) notes.push(`blocks ${blocks}`);
+		for (const { id, blocks } of tree.bottlenecks) {
+			// A subtask has no line of its own, so its parent's line names it
+			if (id === node.id) notes.push(`blocks ${blocks}`);
+			else if (id.startsWith(`${node.id}.`))
+				notes.push(`${id} blocks ${blocks}`);
+		}
 		const onPath = critical.has(node.id);
 		if (onPath) showedCritical = true;
 		const inferredParent = parentId !== undefined && isInferred(parentId);
@@ -165,18 +161,6 @@ export function renderDependencyTree(
 		}
 	}
 
-	if (tree.bottlenecks.length) {
-		const idWidth = Math.max(...tree.bottlenecks.map((b) => b.id.length));
-		const blocks = tree.bottlenecks.map((b) => `blocks ${b.blocks}`);
-		const blocksWidth = Math.max(...blocks.map((t) => t.length));
-		const room = Math.max(12, width - (2 + idWidth + 2 + blocksWidth + 2));
-		lines.push('', theme.muted('Bottlenecks'));
-		tree.bottlenecks.forEach((b, i) => {
-			lines.push(
-				`  ${theme.brand(b.id.padEnd(idWidth))}  ${chalk.yellow(blocks[i].padEnd(blocksWidth))}  ${fit(b.title, room)}`
-			);
-		});
-	}
 	const waveSummary = formatWaveSummary(tree.waves, width);
 	if (tree.criticalPath.length || waveSummary) lines.push('');
 	if (tree.criticalPath.length)

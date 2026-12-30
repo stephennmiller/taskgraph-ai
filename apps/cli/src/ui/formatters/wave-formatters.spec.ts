@@ -16,19 +16,19 @@ const waves = (
 });
 
 describe('formatWaveSummary', () => {
-	it('counts the waves and names what can run now', () => {
+	it('names what can run now', () => {
 		const line = formatWaveSummary(waves([['2', '3', '4', '9'], ['5'], ['6']]));
 
-		expect(plain(line)).toBe('3 waves · 4 tasks can run now: 2, 3, 4, 9');
+		expect(plain(line)).toBe('4 tasks can run now: 2, 3, 4, 9');
 	});
 
-	it('uses the singular for one wave and one task', () => {
+	it('uses the singular for one task', () => {
 		expect(plain(formatWaveSummary(waves([['7']])))).toBe(
-			'1 wave · 1 task can run now: 7'
+			'1 task can run now: 7'
 		);
 	});
 
-	it('counts the tasks that cannot be scheduled', () => {
+	it('says why the other tasks cannot start', () => {
 		const line = formatWaveSummary(
 			waves(
 				[['5']],
@@ -39,9 +39,21 @@ describe('formatWaveSummary', () => {
 			)
 		);
 
-		expect(plain(line)).toBe(
-			"1 wave · 1 task can run now: 5 · 2 can't be scheduled"
+		expect(plain(line)).toBe('1 task can run now: 5 · 2 in a dependency loop');
+	});
+
+	it('only counts them when the reasons differ', () => {
+		const line = formatWaveSummary(
+			waves(
+				[['5']],
+				[
+					{ id: '2', reason: 'held', blockers: [] },
+					{ id: '3', reason: 'waiting', blockers: ['2'] }
+				]
+			)
 		);
+
+		expect(plain(line)).toBe("1 task can run now: 5 · 2 can't start yet");
 	});
 
 	it('says nothing can run when every open task is stuck', () => {
@@ -49,7 +61,7 @@ describe('formatWaveSummary', () => {
 			waves([], [{ id: '1', reason: 'missing', blockers: ['99'] }])
 		);
 
-		expect(plain(line)).toBe("Nothing can run now · 1 can't be scheduled");
+		expect(plain(line)).toBe('Nothing can run now · 1 missing a dependency');
 	});
 
 	it('returns null when there is no unfinished work', () => {
@@ -67,7 +79,7 @@ describe('formatWaveSummary', () => {
 
 		expect(line.length).toBeLessThanOrEqual(80);
 		expect(line).toMatch(
-			/^1 wave · 60 tasks can run now: 1, 2, 3, .*, … · 1 can't be scheduled$/
+			/^60 tasks can run now: 1, 2, 3, .*, … · 1 blocked, deferred or in review$/
 		);
 	});
 
@@ -81,13 +93,13 @@ describe('formatWaveSummary', () => {
 		);
 
 		expect(line).toBe(
-			"1 wave · 40 tasks can run now: 1, … · 1 can't be scheduled"
+			'40 tasks can run now: 1, … · 1 blocked, deferred or in review'
 		);
 	});
 
 	it('adds no ellipsis when the only ready task is cut for width', () => {
 		expect(plain(formatWaveSummary(waves([['12345']]), 10))).toBe(
-			'1 wave · 1 task can run now: 12345'
+			'1 task can run now: 12345'
 		);
 	});
 });

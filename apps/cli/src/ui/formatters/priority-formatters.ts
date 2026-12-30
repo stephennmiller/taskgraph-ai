@@ -8,12 +8,13 @@ import chalk from 'chalk';
 import { theme } from '../theme.js';
 
 /**
- * Module-level priority color map to avoid recreating on every call
+ * Module-level priority color map to avoid recreating on every call. Only high
+ * and critical stand out.
  */
 const PRIORITY_COLORS: Record<TaskPriority, (text: string) => string> = {
 	critical: chalk.red.bold,
 	high: chalk.red,
-	medium: chalk.yellow,
+	medium: theme.muted,
 	low: theme.muted
 };
 

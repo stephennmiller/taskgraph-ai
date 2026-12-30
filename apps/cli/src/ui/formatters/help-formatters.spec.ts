@@ -154,12 +154,7 @@ describe('formatHelp', () => {
 		expect(positions.every((p) => p >= 0)).toBe(true);
 		expect([...positions].sort((a, b) => a - b)).toEqual(positions);
 		expect(text).toContain('taskgraph <command> --help');
-		expect(text).toContain('works on its own');
 		expect(text).toContain('Agents: taskgraph prime');
-		expect(text).toContain(
-			'/plugin marketplace add stephennmiller/taskgraph-ai'
-		);
-		expect(text).toContain('/plugin install taskgraph@taskgraph');
-		expect(text).toContain('/plugin install taskgraph-hooks@taskgraph');
+		expect(text).not.toContain('/plugin');
 	});
 });

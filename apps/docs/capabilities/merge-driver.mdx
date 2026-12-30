@@ -4,8 +4,6 @@ sidebarTitle: "Merging tasks.json"
 description: "A Git merge driver that keeps both branches' new and archived tasks, renumbers the incoming ones, and marks real clashes as conflicts"
 ---
 
-# Merging tasks.json
-
 Two branches that each add a task both call it the next free ID, say `5`. A plain Git merge of `.taskgraph/tasks/tasks.json` then conflicts, and resolving it by hand can easily leave a dependency pointing at the wrong task 5.
 
 TaskGraph ships a Git merge driver for `tasks.json`. Git runs it during `git merge`, `git pull`, `git rebase` and `git cherry-pick`, and it merges the file task by task instead of line by line.
