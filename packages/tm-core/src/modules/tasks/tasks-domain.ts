@@ -52,6 +52,7 @@ import { TaskEditCommands } from './tasks-edit-commands.js';
 import { TaskStatusCommands } from './tasks-status-commands.js';
 import { TaskTagCommands } from './tasks-tag-commands.js';
 import { normalizeAssignee } from './utils/assignee.js';
+import { currentSession } from './utils/claim-session.js';
 import { parseNoteSince } from './utils/notes.js';
 import {
 	findUnnotedInProgress,
@@ -261,6 +262,8 @@ export class TasksDomain {
 		this.views.analyzeDependencies(...a);
 	explainBlockers: TaskDependencyViews['explainBlockers'] = (...a) =>
 		this.views.explainBlockers(...a);
+	whyNothingReady: TaskDependencyViews['whyNothingReady'] = (...a) =>
+		this.views.whyNothingReady(...a);
 	getPrimeContext: TaskDependencyViews['getPrimeContext'] = (...a) =>
 		this.views.getPrimeContext(...a);
 	getNextSequence: TaskDependencyViews['getNextSequence'] = (...a) =>
@@ -283,6 +286,8 @@ export class TasksDomain {
 		this.removalService.removeTasks(...a);
 	removeSubtasks: TaskRemovalService['removeSubtasks'] = (...a) =>
 		this.removalService.removeSubtasks(...a);
+	previewClearSubtasks: TaskRemovalService['previewClear'] = (...a) =>
+		this.removalService.previewClear(...a);
 	clearSubtasks: TaskRemovalService['clearSubtasks'] = (...a) =>
 		this.removalService.clearSubtasks(...a);
 
@@ -313,7 +318,7 @@ export class TasksDomain {
 		const since = parseNoteSince(options.since);
 		const tag = options.tag || this.configManager.getActiveTag();
 		const { tasks } = await this.list({ tag });
-		return findUnnotedInProgress(tasks, since);
+		return findUnnotedInProgress(tasks, since, currentSession());
 	}
 
 	/**

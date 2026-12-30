@@ -35,6 +35,10 @@ export {
 	type DependencyEdge
 } from './explain-blockers.js';
 export {
+	explainNothingReady,
+	type NothingReady
+} from './nothing-ready.js';
+export {
 	MAX_SIBLING_REFERENCE,
 	cleanGeneratedSubtaskDependencies,
 	isSiblingReference,

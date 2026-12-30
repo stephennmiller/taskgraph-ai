@@ -30,6 +30,7 @@ const tasks = {
 	previewTaskRemoval: vi.fn(),
 	removeTasks: vi.fn(),
 	removeSubtasks: vi.fn(),
+	previewClearSubtasks: vi.fn(),
 	clearSubtasks: vi.fn()
 };
 
@@ -344,8 +345,9 @@ describe('clear-subtasks', () => {
 			tag: 'master'
 		});
 
-		await run('clear-subtasks', '--all');
+		await run('clear-subtasks', '--all', '--yes');
 
+		expect(tasks.previewClearSubtasks).not.toHaveBeenCalled();
 		expect(tasks.clearSubtasks).toHaveBeenCalledWith('all', {
 			tag: undefined
 		});
@@ -353,7 +355,7 @@ describe('clear-subtasks', () => {
 	});
 
 	it('says nothing was cleared, with the hint tm-core gives', async () => {
-		tasks.clearSubtasks.mockRejectedValue(
+		tasks.previewClearSubtasks.mockRejectedValue(
 			Object.assign(new Error('4.1 is a subtask, not a task'), {
 				hint: 'Use `taskgraph remove-task 4.1` for one subtask'
 			})
@@ -366,5 +368,69 @@ describe('clear-subtasks', () => {
 		);
 		expect(output('error')).toContain('remove-task 4.1');
 		expect(process.exitCode).toBe(1);
+	});
+
+	describe('without --yes (#1284)', () => {
+		const ask = (inquirer as unknown as { ask: ReturnType<typeof vi.fn> }).ask;
+		const tty = [process.stdin.isTTY, process.stdout.isTTY];
+		const setTTY = (on: boolean) => {
+			process.stdin.isTTY = on;
+			process.stdout.isTTY = on;
+		};
+
+		beforeEach(() => {
+			ask.mockReset();
+			tasks.clearSubtasks.mockReset().mockResolvedValue({
+				cleared: [{ id: '2', title: 'Two', count: 3 }],
+				empty: [],
+				tag: 'master'
+			});
+			tasks.previewClearSubtasks.mockResolvedValue({
+				cleared: [{ id: '2', title: 'Two', count: 3 }],
+				empty: [],
+				doneCount: 1,
+				tag: 'master'
+			});
+			setTTY(true);
+		});
+
+		afterEach(() => {
+			[process.stdin.isTTY, process.stdout.isTTY] = tty;
+		});
+
+		it('asks, saying how many go and how many are done, and clears on yes', async () => {
+			ask.mockResolvedValue({ yes: true });
+
+			await run('clear-subtasks', '2');
+
+			expect(ask.mock.calls[0][0][0]).toMatchObject({
+				message: "Delete 3 subtasks of task 2 (1 done)? This can't be undone.",
+				default: false
+			});
+			expect(tasks.clearSubtasks).toHaveBeenCalledWith('2', {
+				tag: undefined
+			});
+		});
+
+		it('clears nothing on no', async () => {
+			ask.mockResolvedValue({ yes: false });
+
+			await run('clear-subtasks', '2');
+
+			expect(tasks.clearSubtasks).not.toHaveBeenCalled();
+			expect(output('log')).toContain('Cancelled; nothing was cleared');
+		});
+
+		it('without a terminal, needs --yes instead of asking', async () => {
+			setTTY(false);
+
+			await run('clear-subtasks', '2');
+
+			expect(ask).not.toHaveBeenCalled();
+			expect(tasks.clearSubtasks).not.toHaveBeenCalled();
+			expect(output('error')).toContain('Clearing subtasks needs confirmation');
+			expect(output('error')).toContain('--yes');
+			expect(process.exitCode).toBe(1);
+		});
 	});
 });

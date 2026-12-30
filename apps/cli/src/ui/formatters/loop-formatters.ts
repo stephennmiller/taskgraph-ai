@@ -27,7 +27,8 @@
  *
  *   ✓ All tasks complete · nothing left to work on
  *
- * The summary is followed, when the run set stuck tasks aside, by:
+ * loop-stop-formatters.ts has the lines that follow it when no task is ready
+ * or Claude Code can't work. The summary is followed, when the run set stuck tasks aside, by:
  *
  *   Set aside 1 stuck task as blocked
  *     4  stuck: no progress in 2 sessions
@@ -53,6 +54,10 @@ import type {
 import chalk from 'chalk';
 import { wrapLine } from '../layout/helpers.js';
 import { theme } from '../theme.js';
+import {
+	formatNothingReady,
+	formatOutageNext
+} from './loop-stop-formatters.js';
 import { terminalSafe } from './markdown-formatters.js';
 import { fit, formatSetAside, plural } from './parallel-loop-formatters.js';
 import { formatLoopSpend, modelSetting } from './usage-formatters.js';
@@ -106,11 +111,8 @@ export interface LoopIntro {
 	sandbox: boolean;
 	/** The task `--id` pinned */
 	pinned?: LoopTask;
-	/**
-	 * The task `taskgraph next` would pick, for presets that work on tasks:
-	 * null when none is ready, undefined for presets that pick their own work
-	 */
-	next?: LoopTask | null;
+	/** The task `taskgraph next` would pick, for presets that work on tasks */
+	next?: LoopTask;
 }
 
 /** `Loop · default preset · up to 5 iterations · Claude CLI`, fitted to `width` */
@@ -143,8 +145,6 @@ export function formatLoopIntro(intro: LoopIntro, width = 80): string[] {
 		const label = intro.pinned ? 'Task' : 'Starts with task';
 		const head = `${label} ${fit(task.id, 20)}  `;
 		lines.push(theme.text(head + fit(task.title, width - head.length)));
-	} else if (intro.next === null) {
-		lines.push(chalk.yellow('No task is ready to work on'));
 	}
 	return lines;
 }
@@ -222,6 +222,7 @@ const STOP_REASON: Record<LoopResult['finalStatus'], string> = {
 	max_iterations: chalk.yellow('Iteration limit reached'),
 	budget_reached: chalk.yellow('--max-budget-usd reached'),
 	blocked: chalk.red('✗ Blocked'),
+	nothing_ready: chalk.yellow('No task is ready to work on'),
 	error: chalk.red('✗ Loop failed')
 };
 
@@ -230,21 +231,26 @@ const STOP_REASON: Record<LoopResult['finalStatus'], string> = {
  * and the stuck tasks it set aside.
  * @param shown - Errors already printed during the run; result.errorMessage
  *   is added only when it isn't one of them
+ * @param run - The `--sandbox` and `--tag` the run was given, for the next step
  */
 export function formatLoopSummary(
 	result: LoopResult,
 	shown: ReadonlySet<string> = new Set(),
-	width = 80
+	width = 80,
+	run: { sandbox?: boolean; tag?: string } = {}
 ): string {
 	const why =
 		result.errorMessage && !shown.has(result.errorMessage)
 			? chalk.red(`: ${terminalSafe(result.errorMessage)}`)
 			: '';
-	// A run that found every task finished started nothing (#1160)
+	// A run that found nothing to do started nothing (#1160, #1281)
+	const idle = result.totalIterations === 0;
 	const counts = theme.muted(
-		result.finalStatus === 'all_complete' && result.totalIterations === 0
+		idle && result.finalStatus === 'all_complete'
 			? ' · nothing left to work on'
-			: ` · ${plural(result.tasksCompleted, 'task')} completed in ${plural(result.totalIterations, 'iteration')}`
+			: idle && result.finalStatus === 'nothing_ready'
+				? ''
+				: ` · ${plural(result.tasksCompleted, 'task')} completed in ${plural(result.totalIterations, 'iteration')}`
 	);
 	const line = wrap(
 		STOP_REASON[result.finalStatus] +
@@ -258,7 +264,25 @@ export function formatLoopSummary(
 			}),
 		width
 	);
-	return [line, ...formatSetAside(result.setAside, width)].join('\n');
+	// The set-aside lines already say how to retry those tasks
+	const next = result.outage
+		? wrapLine(
+				formatOutageNext(
+					result.outage,
+					`taskgraph loop${run.sandbox ? ' --sandbox' : ''}`,
+					run
+				),
+				width,
+				'  '
+			)
+		: result.nothingReady && !result.setAside
+			? formatNothingReady(result.nothingReady, run.tag, width)
+			: [];
+	return [
+		line,
+		...next,
+		...formatSetAside(result.setAside, width, !!next.length)
+	].join('\n');
 }
 
 /** `sonnet, low effort`, or `default model` when the band picks nothing */

@@ -29,7 +29,7 @@
 		["validate-dependencies"],
 		["remove-dependency", "--id=5", "--depends-on=2"],
 		["move", "--from=5", "--to=7"],
-		["clear-subtasks", "--id=2"],
+		["clear-subtasks", "--id=2", "--yes"],
 		["remove-task", "--id=3", "--yes"],
 		["add-tag", "scratch"],
 		["copy-tag", "scratch", "scratch-copy"],

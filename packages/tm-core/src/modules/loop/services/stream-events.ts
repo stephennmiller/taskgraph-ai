@@ -92,6 +92,17 @@ export interface ClaudeRunResult {
 	sessionId?: string;
 	/** Tokens in the context window at the last API call */
 	contextTokens?: number;
+	/** The run ended in an error (`is_error`), such as a failed API request (#1280) */
+	failed?: {
+		/** The error's text */
+		text: string;
+		/** The HTTP status of the API request that ended it */
+		apiStatus?: number;
+		/** The last assistant event's `error`, e.g. `rate_limit` */
+		kind?: string;
+		/** The model declined to answer, so `text` is its own */
+		refused?: boolean;
+	};
 }
 
 /** An iteration's message when Claude Code stopped at its --max-budget-usd */
@@ -130,8 +141,20 @@ export function readResultEvent(
 	event: Record<string, unknown>
 ): ClaudeRunResult {
 	const subtype = typeof event.subtype === 'string' ? event.subtype : '';
+	const text = typeof event.result === 'string' ? event.result : '';
+	const errors = Array.isArray(event.errors) ? event.errors : [];
+	const apiStatus = finite(event.api_error_status);
 	return {
-		text: typeof event.result === 'string' ? event.result : '',
+		text,
+		...(event.is_error === true
+			? {
+					failed: {
+						text: text || errors.filter((e) => typeof e === 'string').join(' '),
+						...(apiStatus !== undefined ? { apiStatus } : {}),
+						...(event.stop_reason === 'refusal' ? { refused: true } : {})
+					}
+				}
+			: {}),
 		costUsd: runCost(event),
 		turns: finite(event.num_turns),
 		...(Object.hasOwn(CAP_HIT, subtype) ? { capHit: CAP_HIT[subtype] } : {}),
@@ -153,7 +176,7 @@ export function readResultEvent(
 export function contextTokens(
 	event: Record<string, unknown>
 ): number | undefined {
-	if (event.type !== 'assistant' || event.parent_tool_use_id) return undefined;
+	if (!isMainAssistant(event)) return undefined;
 	const usage = (event.message as { usage?: Record<string, unknown> })?.usage;
 	const input = finite(usage?.input_tokens);
 	if (input === undefined) return undefined;
@@ -165,18 +188,41 @@ export function contextTokens(
 }
 
 /**
+ * The run with the kind of error that ended it, which the session's last
+ * assistant event before the result names
+ */
+export function withErrorKind(
+	run: ClaudeRunResult,
+	last: Record<string, unknown> | undefined
+): ClaudeRunResult {
+	const kind = last?.error;
+	return run.failed && typeof kind === 'string'
+		? { ...run, failed: { ...run.failed, kind } }
+		: run;
+}
+
+/** An assistant event of the session itself, not of a subagent it started */
+export const isMainAssistant = (event: Record<string, unknown>): boolean =>
+	event.type === 'assistant' && !event.parent_tool_use_id;
+
+/**
  * The last `result` event in stream-json output, or undefined when there is
  * none (an older Claude Code, or a process that died first)
  */
 export function findResultEvent(output: string): ClaudeRunResult | undefined {
 	const lines = output.split('\n');
 	let run: ClaudeRunResult | undefined;
+	let last: Record<string, unknown> | undefined;
 	for (let i = lines.length - 1; i >= 0; i--) {
 		const event = parseEvent(lines[i]) as Record<string, unknown> | undefined;
 		if (!event) continue;
 		if (!run) {
 			if (event.type === 'result') run = readResultEvent(event);
 			continue;
+		}
+		if (!last && isMainAssistant(event)) {
+			last = event;
+			run = withErrorKind(run, last);
 		}
 		// The last assistant event before the result sizes the context
 		const tokens = contextTokens(event);

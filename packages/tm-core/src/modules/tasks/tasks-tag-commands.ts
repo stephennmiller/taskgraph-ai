@@ -53,7 +53,7 @@ export class TaskTagCommands {
 	}
 
 	/**
-	 * Delete a tag and its tasks; master becomes current if it was.
+	 * Delete a tag and its tasks, archived ones too; master becomes current if it was.
 	 * Cannot delete master.
 	 */
 	async deleteTag(name: string, options?: DeleteTagOptions) {

@@ -3,7 +3,7 @@
  * tm-core, what they print, and their exit codes.
  */
 
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@tm/core', async (importOriginal) => ({
 	...(await importOriginal<typeof import('@tm/core')>()),
@@ -18,7 +18,14 @@ vi.mock('../utils/display-helpers.js', () => ({
 	displayCommandHeader: () => false
 }));
 
+// The question needs a terminal; `ask` is the prompt module it is asked on
+vi.mock('inquirer', () => {
+	const ask = vi.fn();
+	return { default: { createPromptModule: () => ask, ask } };
+});
+
 import { createTmCore } from '@tm/core';
+import inquirer from 'inquirer';
 import { UpdateCommand, UpdateTaskCommand } from './update-task.command.js';
 
 /** tm-core's update result; `tasks.updateTask` wraps it as `update` */
@@ -362,13 +369,81 @@ describe('update-task and update', () => {
 		expect(createTmCore).not.toHaveBeenCalled();
 	});
 
-	it('update without an ID or --from starts at task 1', async () => {
-		await update('--prompt=x');
+	describe('update without an ID or --from (#1284)', () => {
+		const ask = (inquirer as unknown as { ask: ReturnType<typeof vi.fn> }).ask;
+		const tty = [process.stdin.isTTY, process.stdout.isTTY];
+		const setTTY = (on: boolean) => {
+			process.stdin.isTTY = on;
+			process.stdout.isTTY = on;
+		};
 
-		expect(updateFrom).toHaveBeenCalledWith(
-			expect.objectContaining({ from: '1', prompt: 'x' }),
-			expect.anything()
-		);
+		beforeEach(() => {
+			setTTY(true);
+			// tm-core asks before it calls the AI
+			updateFrom.mockImplementation(async (_input, hooks) => {
+				const tasks = [task, { id: '4', title: 'Write docs' }];
+				const yes = await hooks.confirm(tasks);
+				return {
+					tag: 'master',
+					sentCount: yes ? 2 : 0,
+					...(!yes && { cancelled: true }),
+					updatedTasks: yes ? tasks : [],
+					telemetryData: null,
+					tagInfo: null
+				};
+			});
+		});
+
+		afterEach(() => {
+			[process.stdin.isTTY, process.stdout.isTTY] = tty;
+		});
+
+		it('names the tasks it would rewrite, asks, and updates on yes', async () => {
+			ask.mockResolvedValue({ yes: true });
+
+			await update('--prompt=x');
+
+			expect(out.slice(0, 1)).toEqual(['  3  Store sessions\n  4  Write docs']);
+			expect(ask.mock.calls[0][0][0]).toMatchObject({
+				message: 'Rewrite these 2 unfinished tasks with the AI?',
+				default: false
+			});
+			expect(updateFrom.mock.calls[0][0]).toMatchObject({ from: '1' });
+			expect(out.join('\n')).toContain('✓ Updated 2 tasks');
+		});
+
+		it('prints only that it was cancelled on no', async () => {
+			ask.mockResolvedValue({ yes: false });
+
+			await update('--prompt=x');
+
+			expect(out.slice(1)).toEqual(['Cancelled; no tasks changed']);
+			expect(process.exitCode).toBeUndefined();
+		});
+
+		it('without a terminal, stops and names update <id> and --from', async () => {
+			setTTY(false);
+
+			await expect(update('--prompt=x')).rejects.toThrow('exit 1');
+
+			expect(err.join('\n')).toContain('taskgraph update <id>');
+			expect(err.join('\n')).toContain('--from <id>');
+			expect(createTmCore).not.toHaveBeenCalled();
+		});
+
+		it('an explicit --from never asks', async () => {
+			updateFrom.mockResolvedValue({
+				tag: 'master',
+				sentCount: 1,
+				updatedTasks: [task],
+				telemetryData: null,
+				tagInfo: null
+			});
+
+			await update('--from=1', '--prompt=x');
+
+			expect(updateFrom.mock.calls[0][1].confirm).toBeUndefined();
+		});
 	});
 
 	it.each([

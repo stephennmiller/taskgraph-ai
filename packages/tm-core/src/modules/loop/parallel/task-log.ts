@@ -5,7 +5,15 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { findResultEvent, hasStreamEvent } from '../services/stream-events.js';
+import {
+	type ClaudeFailure,
+	claudeFailure
+} from '../services/claude-failure.js';
+import {
+	findResultEvent,
+	hasStreamEvent,
+	withoutEvents
+} from '../services/stream-events.js';
 import type { ParallelTask } from './types.js';
 
 /**
@@ -30,8 +38,12 @@ export function openLog(file: string): number {
 	return fs.openSync(file, flags, 0o600);
 }
 
-/** The cost and turns at the end of a task's log, if Claude Code got that far */
-export function readSpend(task: ParallelTask, from: number): void {
+/**
+ * The cost and turns at the end of a task's log, if Claude Code got that
+ * far, and why it failed, if it did. Call it once the exit code is set.
+ * @returns What failed, when loop didn't stop the task itself
+ */
+export function readRun(task: ParallelTask, from: number): ClaudeFailure {
 	try {
 		// From where this run started: a rerun appends to the failed run's log
 		const log = fs.readFileSync(task.logFile).subarray(from);
@@ -41,7 +53,11 @@ export function readSpend(task: ParallelTask, from: number): void {
 		// Started, then killed or crashed before its result event (#861)
 		else if (hasStreamEvent(text)) task.costUnknown = true;
 		if (run?.turns !== undefined) task.turns = run.turns;
+		return task.exitCode || run?.failed
+			? claudeFailure(run, withoutEvents(text))
+			: {};
 	} catch {
 		// No log (the spawn failed): nothing was spent
+		return {};
 	}
 }

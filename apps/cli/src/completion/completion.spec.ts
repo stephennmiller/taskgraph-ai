@@ -434,6 +434,8 @@ describe('installCompletion', () => {
 	it('shows paths under home with ~', () => {
 		expect(displayPath('/home/me/.zshrc', '/home/me')).toBe('~/.zshrc');
 		expect(displayPath('/etc/zshrc', '/home/me')).toBe('/etc/zshrc');
+		// An empty HOME is a prefix of every path
+		expect(displayPath('/srv/app', '')).toBe('/srv/app');
 	});
 });
 

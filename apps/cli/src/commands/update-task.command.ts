@@ -7,7 +7,12 @@
  * tasks.json lock without dropping changes made while the AI was writing.
  */
 
-import { createTmCore, exitOnStopSignals, type UpdateHooks } from '@tm/core';
+import {
+	createTmCore,
+	exitOnStopSignals,
+	type Task,
+	type UpdateHooks
+} from '@tm/core';
 import chalk from 'chalk';
 import { Command } from 'commander';
 import type { Ora } from 'ora';
@@ -16,6 +21,7 @@ import {
 	formatFieldsSet,
 	formatNotesAdded,
 	formatNothingToUpdate,
+	formatTasksToUpdate,
 	formatTasksUpdated,
 	formatTaskUpdated
 } from '../ui/formatters/task-update-formatters.js';
@@ -23,6 +29,7 @@ import { formatUsageLine } from '../ui/formatters/usage-formatters.js';
 import { createSpinner } from '../ui/spinner.js';
 import { theme } from '../ui/theme.js';
 import { noticeOldAlias } from '../utils/alias-notice.js';
+import { confirm } from '../utils/confirm.js';
 import { displayCommandHeader } from '../utils/display-helpers.js';
 import {
 	aiErrorHint,
@@ -320,7 +327,7 @@ export class UpdateCommand extends Command {
 			.option('-i, --id <id>', 'The same as the [id] argument')
 			.option(
 				'--from <id>',
-				'Update every unfinished task with ID >= this one (default: 1)'
+				'Update every unfinished task with ID >= this one, without asking'
 			)
 			.option('--prompt <text>', 'The same as the [prompt] argument')
 			.option(
@@ -385,6 +392,8 @@ Examples:
 	}
 
 	private async executeCommand(options: UpdateCommandOptions): Promise<void> {
+		// Forgetting the ID is an easy slip, so without --from the update asks
+		const everyTask = options.from === undefined;
 		const from = options.from ?? '1';
 		const oneTask = (
 			['append', 'title', 'priority', 'testStrategy', 'assignee'] as const
@@ -400,7 +409,14 @@ Examples:
 		if (!options.prompt) {
 			printError(
 				'Missing prompt',
-				`Try \`taskgraph update --from=${terminalSafe(from)} --prompt="what changed"\``
+				`Try \`taskgraph update ${everyTask ? '3' : `--from=${terminalSafe(from)}`} --prompt="what changed"\``
+			);
+			process.exit(1);
+		}
+		if (everyTask && !(process.stdin.isTTY && process.stdout.isTTY)) {
+			printError(
+				'Choose which tasks to update',
+				'Use `taskgraph update <id>`, or `--from <id>` for it and every later task'
 			);
 			process.exit(1);
 		}
@@ -416,6 +432,17 @@ Examples:
 				},
 				{
 					...hooks,
+					...(everyTask && {
+						confirm: (tasks: Task[]) => {
+							console.log(formatTasksToUpdate(tasks));
+							return confirm(
+								tasks.length === 1
+									? 'Rewrite this unfinished task with the AI?'
+									: `Rewrite these ${tasks.length} unfinished tasks with the AI?`,
+								'Cancelled; no tasks changed'
+							);
+						}
+					}),
 					onAiCall: (tasks) =>
 						hooks.startSpinner(
 							`Updating ${tasks.length} ${tasks.length === 1 ? 'task' : 'tasks'} from ID ${terminalSafe(from)}${options.research ? ' (with research)' : ''}…`
@@ -423,6 +450,7 @@ Examples:
 				}
 			);
 			stop();
+			if (result.cancelled) return;
 			if (result.sentCount === 0) {
 				console.log(formatNothingToUpdate(terminalSafe(from)));
 				return;

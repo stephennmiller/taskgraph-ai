@@ -18,6 +18,7 @@
 import { formatTaskData, sanitizeForTerminal } from '@tm/core';
 import chalk from 'chalk';
 import { theme } from '../theme.js';
+import { terminalSafe } from './markdown-formatters.js';
 import { getStatusWithColor } from './status-formatters.js';
 
 export interface ClaimSummary {
@@ -38,6 +39,10 @@ function holder(claim: ClaimSummary): string {
 	if (SESSION_ID.test(claim.claimedBy)) return '';
 	return ` · claimed by ${claim.claimedBy}`;
 }
+
+/** Who holds a task, for a sentence: a name, or "Another session" */
+export const claimHolderName = (claimedBy: string): string =>
+	SESSION_ID.test(claimedBy) ? 'Another session' : terminalSafe(claimedBy);
 
 const fit = (text: string, width: number) =>
 	text.length > width ? `${text.slice(0, Math.max(0, width - 1))}…` : text;

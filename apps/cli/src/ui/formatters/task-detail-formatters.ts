@@ -66,6 +66,7 @@ import {
 	fit,
 	formatMarkdown,
 	formatRawText,
+	isHtml,
 	joinFacts,
 	terminalSafe,
 	toMarkdown
@@ -151,7 +152,11 @@ function body(
 	const columns = Math.max(20, width - indent.length);
 	const text = rawText
 		? formatRawText(content, columns)
-		: formatMarkdown(toMarkdown(content), columns, { breaks: true });
+		: formatMarkdown(toMarkdown(content), columns, {
+				breaks: true,
+				// The backslashes turndown adds to converted HTML are markdown's
+				keepBackslashes: !isHtml(content)
+			});
 	return text.split('\n').map((line) => (line.trim() ? indent + line : ''));
 }
 

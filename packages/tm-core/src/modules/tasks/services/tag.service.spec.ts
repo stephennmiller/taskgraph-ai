@@ -160,6 +160,7 @@ describe('TagService.deleteTag', () => {
 			tagName: 'feature',
 			deleted: true,
 			tasksDeleted: 2,
+			archivedTasksDeleted: 0,
 			wasCurrentTag: false,
 			switchedToMaster: false
 		});
@@ -179,13 +180,35 @@ describe('TagService.deleteTag', () => {
 
 		const result = await service().deleteTag('feature', { confirm });
 
-		expect(confirm).toHaveBeenCalledWith(2);
+		expect(confirm).toHaveBeenCalledWith({
+			tasksDeleted: 2,
+			archivedTasksDeleted: 0
+		});
 		expect(result).toEqual({
 			tagName: 'feature',
 			deleted: false,
 			cancelled: true
 		});
 		expect(Object.keys(readTasks())).toContain('feature');
+	});
+
+	it('asks about a tag whose tasks are all archived (#1283)', async () => {
+		writeTasks({ ...readTasks(), feature: { tasks: [], metadata: {} } });
+		const archivePath = path.join(path.dirname(tasksPath), 'archive.json');
+		const archive = JSON.stringify({
+			feature: { tasks: [task('1', 'done')], metadata: { highestId: 1 } }
+		});
+		fs.writeFileSync(archivePath, archive);
+		const confirm = vi.fn().mockResolvedValue(false);
+
+		const result = await service().deleteTag('feature', { confirm });
+
+		expect(confirm).toHaveBeenCalledWith({
+			tasksDeleted: 0,
+			archivedTasksDeleted: 1
+		});
+		expect(result.deleted).toBe(false);
+		expect(fs.readFileSync(archivePath, 'utf8')).toBe(archive);
 	});
 
 	it('refuses master and an unknown tag', async () => {

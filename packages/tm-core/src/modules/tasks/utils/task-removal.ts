@@ -301,6 +301,35 @@ export interface ClearSubtasksResult {
 	empty: Array<{ id: number | string; title: string }>;
 }
 
+export interface ClearSubtasksPreview extends ClearSubtasksResult {
+	/** How many of the subtasks are done */
+	doneCount: number;
+}
+
+/** The tasks "3,5" or "all" names, split by whether they have subtasks */
+function clearTargets(tasks: Task[], ids: string) {
+	const targets = ids === 'all' ? tasks : resolveTasks(tasks, ids);
+	const result: ClearSubtasksResult = { cleared: [], empty: [] };
+	for (const task of targets) {
+		const count = Array.isArray(task.subtasks) ? task.subtasks.length : 0;
+		if (count === 0) result.empty.push({ id: task.id, title: task.title });
+		else result.cleared.push({ id: task.id, title: task.title, count });
+	}
+	return { targets, result };
+}
+
+/** What clearSubtasksIn would remove; throws for the IDs it refuses */
+export function previewClearSubtasks(
+	tasks: Task[],
+	ids: string
+): ClearSubtasksPreview {
+	const { targets, result } = clearTargets(tasks, ids);
+	const doneCount = targets
+		.flatMap((task) => task.subtasks ?? [])
+		.filter((subtask) => subtask.status === 'done').length;
+	return { ...result, doneCount };
+}
+
 /**
  * Remove every subtask of the given tasks ("3,5", or "all"), with every
  * reference to them. Throws, changing nothing, for a subtask ID, an ID that
@@ -310,13 +339,7 @@ export function clearSubtasksIn(
 	tasks: Task[],
 	ids: string
 ): ClearSubtasksResult {
-	const targets = ids === 'all' ? tasks : resolveTasks(tasks, ids);
-	const result: ClearSubtasksResult = { cleared: [], empty: [] };
-	for (const task of targets) {
-		const count = Array.isArray(task.subtasks) ? task.subtasks.length : 0;
-		if (count === 0) result.empty.push({ id: task.id, title: task.title });
-		else result.cleared.push({ id: task.id, title: task.title, count });
-	}
+	const { targets, result } = clearTargets(tasks, ids);
 	// Dependencies and links on the subtasks go with them, in one pass
 	removeAllSubtasks(tasks, ...targets);
 	return result;

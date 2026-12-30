@@ -1,5 +1,11 @@
 /**
- * @fileoverview What `clear-subtasks` removed, e.g.
+ * @fileoverview What `clear-subtasks` asks before it removes, e.g.
+ *
+ *     1  3 subtasks  Set up the database schema
+ *     2  1 subtask   Build the login API
+ *   ? Delete 4 subtasks of 2 tasks (1 done)? This can't be undone. (y/N)
+ *
+ * and what it removed, e.g.
  *
  *   ✓ Cleared 4 subtasks from 2 tasks
  *     1  3 subtasks  Set up the database schema
@@ -11,7 +17,11 @@
  * success message and a boxed "Next Steps" list.
  */
 
-import { type ClearSubtasksResult, sanitizeForTerminal } from '@tm/core';
+import {
+	type ClearSubtasksPreview,
+	type ClearSubtasksResult,
+	sanitizeForTerminal
+} from '@tm/core';
 import chalk from 'chalk';
 import { terminalWidth } from '../layout/helpers.js';
 import { theme } from '../theme.js';
@@ -32,6 +42,61 @@ function describeEmpty(ids: Array<number | string>): string {
 	return `${ids.length} tasks had no subtasks`;
 }
 
+/** How many subtasks go, and from where: `task 3` or `4 tasks` */
+function totals(cleared: ClearSubtasksResult['cleared']) {
+	return {
+		total: cleared.reduce((sum, task) => sum + task.count, 0),
+		from:
+			cleared.length === 1
+				? `task ${cleared[0].id}`
+				: plural(cleared.length, 'task')
+	};
+}
+
+/** One row per task: its ID, how many subtasks (when several tasks), its title */
+function taskRows(
+	cleared: ClearSubtasksResult['cleared'],
+	width: number
+): string[] {
+	const ids = cleared.map((task) => String(task.id));
+	const idWidth = Math.max(...ids.map((id) => id.length));
+	const counts =
+		cleared.length > 1
+			? cleared.map((task) => plural(task.count, 'subtask'))
+			: [];
+	const countWidth = Math.max(0, ...counts.map((count) => count.length));
+	// 2-space indent, the ID, 2 spaces, then the count column and 2 more
+	const titleWidth = Math.max(
+		10,
+		width - 4 - idWidth - (countWidth ? countWidth + 2 : 0)
+	);
+
+	return cleared.map((task, index) => {
+		const count = counts.length
+			? `${theme.muted(counts[index].padEnd(countWidth))}  `
+			: '';
+		return `  ${theme.brand(ids[index].padEnd(idWidth))}  ${count}${fit(task.title, titleWidth)}`;
+	});
+}
+
+/** The rows above clear-subtasks' question: each task that loses subtasks */
+export function formatClearPlan(
+	{ cleared }: ClearSubtasksPreview,
+	width = terminalWidth()
+): string {
+	return taskRows(sanitizeForTerminal(cleared), width).join('\n');
+}
+
+/** `Delete 4 subtasks of 2 tasks (1 done)? This can't be undone.` */
+export function formatClearQuestion({
+	cleared,
+	doneCount
+}: ClearSubtasksPreview): string {
+	const { total, from } = totals(sanitizeForTerminal(cleared));
+	const done = doneCount > 0 ? ` (${doneCount} done)` : '';
+	return `Delete ${plural(total, 'subtask')} of ${from}${done}? This can't be undone.`;
+}
+
 /**
  * Format the result of clearing subtasks.
  *
@@ -50,36 +115,12 @@ export function formatClearedSubtasks(
 		return 'No subtasks to clear';
 	}
 
-	const total = cleared.reduce((sum, task) => sum + task.count, 0);
-	const from =
-		cleared.length === 1
-			? `task ${cleared[0].id}`
-			: plural(cleared.length, 'task');
+	const { total, from } = totals(cleared);
 	const lines = [
 		`${chalk.green('✓')} Cleared ${plural(total, 'subtask')} from ${from}`
 	];
 
-	const ids = cleared.map((task) => String(task.id));
-	const idWidth = Math.max(...ids.map((id) => id.length));
-	const counts =
-		cleared.length > 1
-			? cleared.map((task) => plural(task.count, 'subtask'))
-			: [];
-	const countWidth = Math.max(0, ...counts.map((count) => count.length));
-	// 2-space indent, the ID, 2 spaces, then the count column and 2 more
-	const titleWidth = Math.max(
-		10,
-		width - 4 - idWidth - (countWidth ? countWidth + 2 : 0)
-	);
-
-	cleared.forEach((task, index) => {
-		const count = counts.length
-			? `${theme.muted(counts[index].padEnd(countWidth))}  `
-			: '';
-		lines.push(
-			`  ${theme.brand(ids[index].padEnd(idWidth))}  ${count}${fit(task.title, titleWidth)}`
-		);
-	});
+	lines.push(...taskRows(cleared, width));
 
 	if (empty.length > 0) {
 		lines.push(theme.muted(describeEmpty(empty.map((task) => task.id))));

@@ -43,7 +43,7 @@ const SetTaskStatusSchema = z.object({
 		.boolean()
 		.optional()
 		.describe(
-			'Set done even while acceptance criteria or Definition of Done items are unchecked.'
+			'Set done even while acceptance criteria or Definition of Done items are unchecked. With in-progress: take over a task another session is working on.'
 		),
 	projectRoot: z
 		.string()
@@ -116,8 +116,16 @@ export function registerSetTaskStatusTool(server: FastMCP) {
 						);
 					}
 
+					const held = results.filter((result) => result.heldBy);
 					const message = status
-						? `Successfully updated ${results.length} task(s) to "${status}"`
+						? [
+								`Successfully updated ${results.length} task(s) to "${status}"`,
+								...(held.length > 0
+									? [
+											`Another session is already working on ${held.map((result) => result.taskId).join(', ')} and keeps it: pick another with next_task, or pass force: true to take it over`
+										]
+									: [])
+							].join('. ')
 						: `Updated the checklist of task ${taskIds[0]} (${checklist?.checkedCount ?? 0} of ${checklist?.items.length ?? 0} checked)`;
 					log.info(message);
 
@@ -126,7 +134,7 @@ export function registerSetTaskStatusTool(server: FastMCP) {
 							success: true,
 							data: {
 								message,
-								tasks: results,
+								tasks: neutralizeTaskData(results),
 								...(githubSync && { githubSync }),
 								...(checklist && { checklist: neutralizeTaskData(checklist) })
 							}

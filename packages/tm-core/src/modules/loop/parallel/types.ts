@@ -5,7 +5,7 @@
 import type { ChildProcess, SpawnOptions } from 'node:child_process';
 import type { TaskStatus } from '../../../common/types/index.js';
 import type { ModelChoice } from '../model-bands.js';
-import type { SetAsideTask } from '../types.js';
+import type { LoopOutage, SetAsideTask } from '../types.js';
 import type { ParallelTaskOutcome } from './outcome.js';
 
 /** Starts one Claude Code process; `child_process.spawn` by default */
@@ -44,6 +44,8 @@ export interface ParallelTask extends ModelChoice {
 	exitCode?: number | null;
 	/** Why it failed, in plain words */
 	error?: string;
+	/** It failed for a reason that isn't the task's; `error` is what Claude said (#1280) */
+	outage?: LoopOutage;
 	/** What Claude Code reported spending, in US dollars (set when it exits) */
 	costUsd?: number;
 	/** Claude Code started but reported no cost: killed, timed out or crashed (set when it exits) */
@@ -129,6 +131,8 @@ export interface ParallelLoopResult {
 	heldBackIds: string[];
 	/** The run was aborted */
 	aborted: boolean;
+	/** What stopped Claude Code, when it wasn't the task: no more tasks or waves start */
+	outage?: LoopOutage;
 	/** Sum of the tasks' costUsd, when any reported one */
 	totalCostUsd?: number;
 	/** A task's cost is unknown and not in totalCostUsd, so the run spent at least that */
@@ -153,6 +157,6 @@ export interface ParallelLoopResult {
 	leftInReviewIds?: string[];
 	/** --merge: tasks that kept failing, set to blocked and left out of later waves */
 	setAside?: SetAsideTask[];
-	/** --merge: why the run stopped early, when it failed (TRUST_LOST) */
+	/** --merge: why the run stopped early, when no task's row says so (TRUST_LOST, an outage while resolving a conflict) */
 	errorMessage?: string;
 }

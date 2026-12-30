@@ -242,6 +242,24 @@ describe('planSync', () => {
 		]);
 	});
 
+	it('is not an orphan, nor free to relink, when a task elsewhere links to it (#1285)', () => {
+		const result = plan(
+			// A new task 1, after the first one moved to another tag
+			[{ tag: 'master', task: makeTask('1') }],
+			[
+				remoteIssue(5, markerFor('master', '1')),
+				remoteIssue(6, markerFor('master', '2')),
+				remoteIssue(7, markerFor('master', '3'))
+			],
+			{ closeOrphans: true, linkedElsewhere: new Set([5, 6]) }
+		);
+
+		expect(result.steps).toEqual([
+			expect.objectContaining({ action: 'create', taskId: '1' }),
+			expect.objectContaining({ action: 'close', issueNumber: 7 })
+		]);
+	});
+
 	it('ignores closed issues and other tags outside the pushed scope', () => {
 		const result = plan(
 			[],

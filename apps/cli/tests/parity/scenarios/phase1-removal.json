@@ -20,7 +20,7 @@
 			"input": { "projectRoot": "<project>", "id": "1" },
 			"expectError": true
 		},
-		["clear-subtasks", "--id=5"],
+		["clear-subtasks", "--id=5", "--yes"],
 		["add-subtask", "--parent=4", "--title=Fourth", "--description=Four"],
 		["add-subtask", "--parent=1", "--title=Fifth", "--description=Five"],
 		{
@@ -28,7 +28,7 @@
 			"input": { "projectRoot": "<project>", "id": "4" }
 		},
 		["add-subtask", "--parent=4", "--title=Sixth", "--description=Six"],
-		["clear-subtasks", "--all"],
+		["clear-subtasks", "--all", "--yes"],
 		["add-subtask", "--parent=4", "--title=Seventh", "--description=Seven"],
 		{
 			"mcp": "clear_subtasks",

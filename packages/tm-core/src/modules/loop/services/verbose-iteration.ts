@@ -16,9 +16,11 @@ import {
 	type ClaudeRunResult,
 	contextTokens,
 	handleStreamEvent,
+	isMainAssistant,
 	isValidStreamEvent,
 	processBufferedLines,
-	readResultEvent
+	readResultEvent,
+	withErrorKind
 } from './stream-events.js';
 
 /**
@@ -62,12 +64,18 @@ export function executeVerboseIteration(
 		// Track stdout completion to handle race between data and close events
 		let stdoutEnded = false;
 		let started = false;
+		// The session's last assistant event, and what isn't an event
+		let last: Record<string, unknown> | undefined;
+		let stray = '';
 		let run: ClaudeRunResult | undefined;
 		let context: number | undefined;
 		let buffer = '';
 
 		const processLine = (line: string): void => {
-			if (!line.startsWith('{')) return;
+			if (!line.startsWith('{')) {
+				stray += `${line}\n`;
+				return;
+			}
 
 			try {
 				const event = JSON.parse(line);
@@ -82,8 +90,14 @@ export function executeVerboseIteration(
 				const tokens = contextTokens(event as Record<string, unknown>);
 				if (tokens !== undefined) context = tokens;
 				// Final result: its text is checked for completion markers
+				if (isMainAssistant(event as Record<string, unknown>)) {
+					last = event as Record<string, unknown>;
+				}
 				if (event.type === 'result') {
-					run = readResultEvent(event as Record<string, unknown>);
+					run = withErrorKind(
+						readResultEvent(event as Record<string, unknown>),
+						last
+					);
 					if (context !== undefined) run.contextTokens = context;
 				}
 			} catch (error) {
@@ -132,6 +146,7 @@ export function executeVerboseIteration(
 		});
 
 		child.stderr?.setEncoding('utf-8').on('data', (data: string) => {
+			stray += data;
 			callbacks?.onStderr?.(iterationNum, data);
 		});
 
@@ -177,7 +192,8 @@ export function executeVerboseIteration(
 					run?.text ?? '',
 					exitCode,
 					run,
-					started
+					started,
+					stray
 				)
 			);
 		});

@@ -255,12 +255,14 @@ describe('tags remove', () => {
 		} as any);
 		// tm-core asks before deleting a tag with tasks
 		deleteTag.mockImplementation(async (tagName, options) =>
-			options?.confirm && !(await options.confirm(2))
+			options?.confirm &&
+			!(await options.confirm({ tasksDeleted: 2, archivedTasksDeleted: 3 }))
 				? { tagName, deleted: false, cancelled: true }
 				: {
 						tagName,
 						deleted: true,
 						tasksDeleted: 2,
+						archivedTasksDeleted: 3,
 						wasCurrentTag: false,
 						switchedToMaster: false
 					}
@@ -285,7 +287,7 @@ describe('tags remove', () => {
 		process.stdin.isTTY = false;
 		try {
 			await expect(runRemove('old')).rejects.toThrow(
-				'Deleting tag old and its 2 tasks needs confirmation'
+				'Deleting tag old, its 2 tasks and 3 archived needs confirmation'
 			);
 		} finally {
 			process.stdin.isTTY = isTTY;

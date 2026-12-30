@@ -17,6 +17,10 @@ export const stuckReason = (errors: number, stalled: number, error?: string) =>
 export const stalledMessage = (id: string | undefined, stalled: number) =>
 	`${id ? `Task ${id} is stuck: no` : 'No'} task changed status and nothing was committed in ${stalled} iterations in a row. Check the progress file and the task, then run loop again.`;
 
+/** Two failures count as the same by exit code, whatever error text follows it */
+const failureKey = (error: string) =>
+	error.replace(/^(Exit code \d+): .*$/s, '$1');
+
 export class StuckTasks {
 	/** `error` is the one that stuck the task, to spot a broken setup */
 	private readonly list: (SetAsideTask & { error?: string })[] = [];
@@ -40,7 +44,10 @@ export class StuckTasks {
 			error === DOCKER_MISSING ||
 			(inARow &&
 				error !== undefined &&
-				this.list.some((t) => t.error === error))
+				this.list.some(
+					(t) =>
+						t.error !== undefined && failureKey(t.error) === failureKey(error)
+				))
 		);
 	}
 

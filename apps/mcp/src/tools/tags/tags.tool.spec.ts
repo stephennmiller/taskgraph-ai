@@ -8,7 +8,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const tasks = {
 	listTags: vi.fn(),
 	createTag: vi.fn(),
-	createTagFromBranch: vi.fn()
+	createTagFromBranch: vi.fn(),
+	deleteTag: vi.fn()
 };
 
 vi.mock('@tm/core', async (importOriginal) => ({
@@ -17,7 +18,11 @@ vi.mock('@tm/core', async (importOriginal) => ({
 }));
 
 import { ERROR_CODES, TASK_DATA_NOTE, TaskGraphError } from '@tm/core';
-import { registerAddTagTool, registerListTagsTool } from './tags.tool.js';
+import {
+	registerAddTagTool,
+	registerDeleteTagTool,
+	registerListTagsTool
+} from './tags.tool.js';
 
 type Tool = {
 	execute: (args: Record<string, unknown>, ctx: unknown) => Promise<any>;
@@ -38,6 +43,30 @@ const payload = (result: any) => JSON.parse(result.content[0].text).data;
 
 beforeEach(() => {
 	vi.clearAllMocks();
+});
+
+describe('delete_tag', () => {
+	it('never asks, and says how many archived tasks went (#1283)', async () => {
+		tasks.deleteTag.mockResolvedValue({
+			tagName: 'old',
+			deleted: true,
+			tasksDeleted: 0,
+			archivedTasksDeleted: 3,
+			wasCurrentTag: false,
+			switchedToMaster: false
+		});
+
+		const result = await register(registerDeleteTagTool).execute(
+			{ projectRoot, name: 'old' },
+			ctx
+		);
+
+		expect(tasks.deleteTag).toHaveBeenCalledWith('old');
+		expect(payload(result)).toMatchObject({
+			tasksDeleted: 0,
+			archivedTasksDeleted: 3
+		});
+	});
 });
 
 describe('list_tags', () => {

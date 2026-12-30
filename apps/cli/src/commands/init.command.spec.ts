@@ -62,6 +62,8 @@ describe('init --help', () => {
 			[
 				'--yes',
 				'--dry-run',
+				// The tests run inside this repository's own project
+				'--separate',
 				'--skip-install',
 				'--version',
 				'1.2.3',

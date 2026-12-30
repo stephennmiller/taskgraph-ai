@@ -147,7 +147,7 @@ describe('loop --parallel with an existing task branch', () => {
 			await tmCore.loop.runParallel({ ...options, claimant: 'b' })
 		).tasks;
 		expect(second).toMatchObject({
-			error: 'exit 1',
+			error: expect.stringMatching(/^exit 1\b/),
 			commits: 1,
 			outcome: 'released'
 		});
@@ -158,7 +158,7 @@ describe('loop --parallel with an existing task branch', () => {
 			await tmCore.loop.runParallel({ ...options, claimant: 'c' })
 		).tasks;
 		expect(third).toMatchObject({
-			error: 'exit 1',
+			error: expect.stringMatching(/^exit 1\b/),
 			commits: 1,
 			outcome: 'released'
 		});
@@ -285,7 +285,10 @@ await tmCore.loop.runParallel({ parallel: 1, trusted: true, claimant: 'a', comma
 		const [again] = (await tmCore.loop.runParallel(options('a'))).tasks;
 
 		// Claude ran, in a worktree holding the branch's commit
-		expect(again).toMatchObject({ error: 'exit 1', commits: 1 });
+		expect(again).toMatchObject({
+			error: expect.stringMatching(/^exit 1\b/),
+			commits: 1
+		});
 		expect(fs.existsSync(path.join(again.worktree, 'work.txt'))).toBe(true);
 		// Only the task's record was dropped: `git worktree prune` would have
 		// taken the other worktree's too, with its index

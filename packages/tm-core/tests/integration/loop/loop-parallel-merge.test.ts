@@ -162,6 +162,27 @@ describe('loop --parallel --merge', () => {
 		).toBe('both, fixed\n');
 	}, 120_000);
 
+	it('leaves a conflict an outage stopped halfway for the next --merge run, which merges it (#1280)', async () => {
+		const limited = await run({
+			'task-1': 'merge-conflict-limit',
+			'task-2': 'merge-conflict-limit'
+		});
+
+		expect(limited).toMatchObject({ outage: 'limit', errorMessage: 'Limit' });
+		expect([status('1'), status('2')]).toEqual(['done', 'review']);
+		// Not mid-merge: a worktree with uncommitted changes is never merged
+		expect(
+			git(path.join(root, '.taskgraph/worktrees/task-2'), 'status', '-s')
+		).toBe('');
+
+		await run({ 'task-2': 'merge-conflict' });
+
+		expect(status('2')).toBe('done');
+		expect(fs.readFileSync(path.join(root, 'shared.txt'), 'utf8')).toBe(
+			'both\n'
+		);
+	}, 120_000);
+
 	it("puts a conflict resolve's cost on the task's own spend, not as an iteration", async () => {
 		const result = await run({
 			'task-1': 'merge-conflict-uncommitted',

@@ -55,6 +55,22 @@ describe('resolveConflict', () => {
 	);
 
 	it.skipIf(process.platform === 'win32')(
+		'says when a usage limit stopped it, not the conflict (#1280)',
+		async () => {
+			const claude = fakeClaude(
+				'{"type":"result","is_error":true,"api_error_status":429,"result":"Limit hit","total_cost_usd":0}',
+				1
+			);
+
+			expect(await run(claude)).toEqual({
+				ok: false,
+				costUsd: 0,
+				failure: { outage: 'limit', text: 'Limit hit' }
+			});
+		}
+	);
+
+	it.skipIf(process.platform === 'win32')(
 		'stops Claude Code when the run is aborted (#1039)',
 		async () => {
 			const file = path.join(dir, 'claude');

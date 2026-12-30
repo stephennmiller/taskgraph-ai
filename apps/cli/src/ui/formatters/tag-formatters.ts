@@ -70,6 +70,34 @@ const switchHint = (tagName: string) =>
 	theme.muted('Switch to it with ') +
 	theme.brand(`taskgraph tags use ${tagName}`);
 
+/** A tag and how many tasks go with it, as tasks.deleteTag counts them */
+export interface TagWithTasks {
+	tagName: string;
+	tasksDeleted: number;
+	archivedTasksDeleted: number;
+}
+
+/**
+ * `tag old`, `tag old and its 2 tasks`, `tag old and its 3 archived tasks`,
+ * or `tag old, its 2 tasks and 3 archived`: what `tags remove` asks about
+ * and what it says is gone
+ */
+export function tagWithTasks({
+	tagName,
+	tasksDeleted: active,
+	archivedTasksDeleted: archived
+}: TagWithTasks): string {
+	const tag = `tag ${sanitizeForTerminal(tagName)}`;
+	const its = (count: number, noun: string) =>
+		`its ${count === 1 ? noun : `${count} ${noun}s`}`;
+	if (active > 0 && archived > 0) {
+		return `${tag}, ${its(active, 'task')} and ${archived} archived`;
+	}
+	if (active > 0) return `${tag} and ${its(active, 'task')}`;
+	if (archived > 0) return `${tag} and ${its(archived, 'archived task')}`;
+	return tag;
+}
+
 /**
  * @param result.description - Only a description the user gave, not the
  *   "Tag created on …" default
@@ -155,20 +183,11 @@ export function formatTagCopied(result: {
 	].join('\n');
 }
 
-export function formatTagDeleted(result: {
-	tagName: string;
-	tasksDeleted: number;
-	switchedToMaster?: boolean;
-}): string {
-	result = sanitizeForTerminal(result);
-	const tasks =
-		result.tasksDeleted === 0
-			? ''
-			: result.tasksDeleted === 1
-				? ' and its task'
-				: ` and its ${result.tasksDeleted} tasks`;
+export function formatTagDeleted(
+	result: TagWithTasks & { switchedToMaster?: boolean }
+): string {
 	return (
-		ok(`Deleted tag ${result.tagName}${tasks}`) +
+		ok(`Deleted ${tagWithTasks(result)}`) +
 		facts(result.switchedToMaster && 'switched to master')
 	);
 }

@@ -78,7 +78,7 @@ describe('clear-subtasks command', () => {
 	});
 
 	it('confirms what it cleared in a few lines', () => {
-		const result = run(['clear-subtasks', '--id=1,2']);
+		const result = run(['clear-subtasks', '--id=1,2', '--yes']);
 
 		expect(result.status).toBe(0);
 		expect(result.stdout).toContain('Cleared 4 subtasks from 2 tasks');
@@ -86,8 +86,17 @@ describe('clear-subtasks command', () => {
 		expect(subtaskCounts()).toEqual([0, 0, 0]);
 	});
 
+	it('without a terminal, needs --yes and clears nothing (#1284)', () => {
+		const result = run(['clear-subtasks', '--all']);
+
+		expect(result.status).toBe(1);
+		expect(result.stderr).toContain('Clearing subtasks needs confirmation');
+		expect(result.stderr).toContain('--yes');
+		expect(subtaskCounts()).toEqual([3, 1, 0]);
+	});
+
 	it('takes the IDs as an argument, the same as --id (#1149)', () => {
-		const result = run(['clear-subtasks', '1,2']);
+		const result = run(['clear-subtasks', '1,2', '--yes']);
 
 		expect(result.status).toBe(0);
 		expect(result.stdout).toContain('Cleared 4 subtasks from 2 tasks');
@@ -144,7 +153,7 @@ describe('clear-subtasks command', () => {
 		run(['add-dependency', '--id=3', '--depends-on=1.2']);
 		run(['add-dependency', '--id=2.1', '--depends-on=1.3', '--type=related']);
 
-		const result = run(['clear-subtasks', '--id=1']);
+		const result = run(['clear-subtasks', '--id=1', '--yes']);
 
 		expect(result.status).toBe(0);
 		const [, second, third] = readTasks();
@@ -164,8 +173,9 @@ describe('clear-subtasks command', () => {
 	});
 
 	it('says so when there is nothing to clear', () => {
-		run(['clear-subtasks', '--all']);
+		run(['clear-subtasks', '--all', '--yes']);
 
+		// Nothing to lose, so no --yes needed
 		const again = run(['clear-subtasks', '--all']);
 
 		expect(again.status).toBe(0);

@@ -202,7 +202,8 @@ const DeleteTagSchema = z.object({
 export function registerDeleteTagTool(server: FastMCP) {
 	server.addTool({
 		name: 'delete_tag',
-		description: 'Delete an existing tag and all its tasks',
+		description:
+			'Delete an existing tag and all its tasks, archived ones included',
 		parameters: DeleteTagSchema,
 		annotations: { title: 'Delete Tag', destructiveHint: true },
 		// MCP never asks: `yes` is accepted for older clients
@@ -215,6 +216,7 @@ export function registerDeleteTagTool(server: FastMCP) {
 					tagName: result.tagName,
 					deleted: result.deleted,
 					tasksDeleted: result.tasksDeleted,
+					archivedTasksDeleted: result.archivedTasksDeleted,
 					wasCurrentTag: result.wasCurrentTag,
 					switchedToMaster: result.switchedToMaster,
 					message: `Successfully deleted tag "${result.tagName}"`

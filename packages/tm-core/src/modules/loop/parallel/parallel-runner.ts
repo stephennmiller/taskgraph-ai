@@ -59,7 +59,7 @@ import {
 	taskWorktreePath,
 	worktreesDir
 } from './parallel-plan.js';
-import { openLog, readSpend } from './task-log.js';
+import { openLog, readRun } from './task-log.js';
 import { TaskWorktrees } from './task-worktrees.js';
 import type {
 	ParallelLoopOptions,
@@ -171,7 +171,12 @@ export class ParallelLoopRunner {
 
 		try {
 			let ignored = false;
-			while (running.length < limit && !aborted && among.size > 0) {
+			while (
+				running.length < limit &&
+				!aborted &&
+				among.size > 0 &&
+				!running.some((r) => r.task.outage)
+			) {
 				const free = freeOfOverlap(among, files, busy);
 				if (!free.size) break;
 				const claim = await this.tasks.claimNext({
@@ -322,8 +327,10 @@ export class ParallelLoopRunner {
 		const costs = running.flatMap((r) =>
 			r.task.costUsd === undefined ? [] : [r.task.costUsd]
 		);
+		const outage = running.find((r) => r.task.outage)?.task.outage;
 		return {
 			tasks: running.map((r) => r.task),
+			...(outage ? { outage } : {}),
 			readyCount: wave.length,
 			skippedIds,
 			heldBackIds: [...among].filter((id) => !free.has(id)),
@@ -377,8 +384,20 @@ export class ParallelLoopRunner {
 				settled = true;
 				clearTimeout(timer);
 				task.exitCode = exitCode;
-				readSpend(task, logStart);
-				this.finish(entry, state, error);
+				const { outage, text } = readRun(task, logStart);
+				// Not for one loop stopped itself: that says why already
+				if (exitCode == null || entry.timedOut || state === 'stopped') {
+					this.finish(entry, state, error);
+				} else if (outage) {
+					task.outage = outage;
+					this.finish(entry, 'failed', text);
+				} else {
+					this.finish(
+						entry,
+						state,
+						error && text ? `${error}: ${text}` : error
+					);
+				}
 				resolve();
 			};
 			try {

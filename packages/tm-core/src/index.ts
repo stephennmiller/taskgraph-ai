@@ -126,6 +126,7 @@ export type {
 	LoopConfig,
 	LoopIteration,
 	LoopResult,
+	LoopOutage,
 	LoopOutputCallbacks,
 	LoopPlan,
 	LoopPlanTask,
@@ -267,6 +268,7 @@ export {
 	todoListNote,
 	type SelectNextTaskOptions,
 	type TaskClaim,
+	type ClaimHolder,
 	type TaskWithBlocks,
 	type InvalidDependency,
 	type BuildBlocksMapResult
@@ -320,6 +322,7 @@ export {
 // remove-task, remove-subtask and clear-subtasks (tasks.removeTasks and others)
 export {
 	splitIds,
+	type ClearSubtasksPreview,
 	type ClearSubtasksResult,
 	type TaskRemovalPreview
 } from './modules/tasks/utils/task-removal.js';

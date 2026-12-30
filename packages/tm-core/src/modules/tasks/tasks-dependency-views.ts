@@ -12,11 +12,14 @@ import {
 	buildDependencyTree,
 	type DependencyAnalysis,
 	type DependencyTree,
-	explainBlockers
+	explainBlockers,
+	explainNothingReady,
+	type NothingReady
 } from '../dependencies/index.js';
 import type { TaskService } from './services/task-service.js';
 import { resolveClaimant } from './utils/claim.js';
-import { nextTaskSequence } from './utils/next-task.js';
+import { currentSession, renewClaimsIn } from './utils/claim-session.js';
+import { nextTaskSequence, selectNextTask } from './utils/next-task.js';
 import { parentDoneGate } from './utils/parent-status.js';
 import { buildPrimeContext, type PrimeContext } from './utils/prime-context.js';
 import { normalizeTaskId } from './validation/task-id.js';
@@ -71,6 +74,20 @@ export class TaskDependencyViews {
 	}
 
 	/**
+	 * Why `next` has nothing to offer in a tag, and the task to act on;
+	 * undefined when it has a pick. Skips what someone else's claim holds, as
+	 * getNext does
+	 */
+	async whyNothingReady(
+		options: { tag?: string } = {}
+	): Promise<NothingReady | undefined> {
+		const tasks = await this.taskService.getDependencyView(options.tag);
+		return selectNextTask(tasks, { claimant: resolveClaimant() })
+			? undefined
+			: explainNothingReady(tasks);
+	}
+
+	/**
 	 * Up to `limit` items in the order `next` would pick them if each were
 	 * done as soon as it was picked (see nextTaskSequence), skipping what
 	 * someone else's claim holds, as getNext does
@@ -91,7 +108,8 @@ export class TaskDependencyViews {
 	 * progress with its done-when criteria, the next three ready tasks in
 	 * `next` order, and the workflow rules. Uses the active tag by default.
 	 * An active tag tasks.json doesn't have gives an empty context with
-	 * `tagMissing`, so session start still gets the rules.
+	 * `tagMissing`, so session start still gets the rules. In a resumed
+	 * session it first renews the session's own claims (renewClaimsIn).
 	 */
 	async getPrimeContext(options: { tag?: string } = {}): Promise<PrimeContext> {
 		const activeTag = this.configManager.getActiveTag();
@@ -100,6 +118,19 @@ export class TaskDependencyViews {
 			return { ...buildPrimeContext([], { tag }), tagMissing: true };
 		}
 		const tasks = await this.taskService.getDependencyView(tag);
-		return buildPrimeContext(tasks, { tag });
+		const session = currentSession();
+		if (renewClaimsIn(tasks, session)) {
+			// Best effort: the context still shows when the file can't be written
+			await this.taskService
+				.modifyTasks(
+					(current) => ({
+						tasks: renewClaimsIn(current, session),
+						result: undefined
+					}),
+					tag
+				)
+				.catch(() => undefined);
+		}
+		return buildPrimeContext(tasks, { tag, session });
 	}
 }

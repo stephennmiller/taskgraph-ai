@@ -359,7 +359,7 @@ export class TaskWorktrees {
 	}
 
 	/** The commit `branch` points at, or undefined when there's no such branch */
-	private async tip(branch: string): Promise<string | undefined> {
+	async tip(branch: string): Promise<string | undefined> {
 		return this.git([
 			'rev-parse',
 			'--verify',

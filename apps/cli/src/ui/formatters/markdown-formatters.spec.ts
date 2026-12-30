@@ -7,22 +7,19 @@ import {
 	toMarkdown
 } from './markdown-formatters.js';
 
-// #909: unescaping turned "a\nb" in code into a real line break. Both the
-// terminal and the piped path must apply the same rule.
+// #909, #1279: `\n`, `\t`, `\\` and `\"` in task text were printed as line
+// breaks, tabs and bare quotes. Both the terminal and the piped path print
+// them as stored.
 describe.each([
 	['toMarkdown', toMarkdown],
 	['formatRawText', (text: string) => formatRawText(text, 80)]
-])('%s and stored escapes', (_, format) => {
-	it('leaves escapes as written in text with real newlines', () => {
-		const text = 'Log it:\n```js\nconsole.log("a\\nb", "q\\"x")\n/\\\\d+/\n```';
-
+])('%s and backslashes', (_, format) => {
+	it.each([
+		'Split on /\\r\\n|\\n/ keep C:\\temp\\new',
+		'Match /\\\\d+\\n/ and print \\"done\\"',
+		'Log it:\n```js\nconsole.log("a\\nb", "q\\"x")\n/\\\\d+/\n```'
+	])('leaves them as written: %j', (text) => {
 		expect(format(text)).toBe(text);
-	});
-
-	it('undoes escapes in a field stored on one line', () => {
-		expect(format('Run:\\n```sh\\necho \\"hi\\"\\n```')).toBe(
-			'Run:\n```sh\necho "hi"\n```'
-		);
 	});
 });
 
@@ -227,10 +224,10 @@ describe('formatRawText', () => {
 		expect(formatRawText(text, 40)).toBe(text);
 	});
 
-	it('undoes escaped newlines and keeps HTML and its entities as written', () => {
-		expect(formatRawText('<p>Clear &#27;[2J</p>\\nnext', 80)).toBe(
-			'<p>Clear &#27;[2J</p>\nnext'
-		);
+	it('keeps HTML and its entities as written', () => {
+		const text = '<p>Clear &#27;[2J</p>\nnext';
+
+		expect(formatRawText(text, 80)).toBe(text);
 	});
 
 	it('removes escape sequences and control characters', () => {

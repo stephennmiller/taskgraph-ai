@@ -10,6 +10,7 @@ export * from './acceptance-criteria.js';
 export * from './stored-fields.js';
 export * from './prime-context.js';
 export * from './claim.js';
+export * from './claim-session.js';
 export * from './claim-next.js';
 export * from './archive.js';
 export * from './notes.js';
