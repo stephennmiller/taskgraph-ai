@@ -68,7 +68,6 @@ export interface CommandMetadata {
 	name: string;
 	description: string;
 	commandClass: typeof Command;
-	category?: 'task' | 'utility' | 'development';
 	/** Left out of help and Tab completion (run by tools, not people) */
 	hidden?: boolean;
 }
@@ -85,277 +84,233 @@ export class CommandRegistry {
 		{
 			name: 'list',
 			description: 'List tasks, filtered by status or tag',
-			commandClass: ListTasksCommand as any,
-			category: 'task'
+			commandClass: ListTasksCommand as any
 		},
 		{
 			name: 'show',
 			description: 'Show one task in detail',
-			commandClass: ShowCommand as any,
-			category: 'task'
+			commandClass: ShowCommand as any
 		},
 		{
 			name: 'next',
 			description: 'Show the next task to work on',
-			commandClass: NextCommand as any,
-			category: 'task'
+			commandClass: NextCommand as any
 		},
 		{
 			name: 'graph',
 			description: 'Show tasks as a dependency tree',
-			commandClass: GraphCommand as any,
-			category: 'task'
+			commandClass: GraphCommand as any
 		},
 		{
 			name: 'why',
 			description: 'Explain why a task is blocked',
-			commandClass: WhyCommand as any,
-			category: 'task'
+			commandClass: WhyCommand as any
 		},
 		{
 			name: 'archive',
 			description: 'Move finished tasks out, or restore one',
-			commandClass: ArchiveCommand as any,
-			category: 'task'
+			commandClass: ArchiveCommand as any
 		},
 		{
 			name: 'set-status',
 			description: 'Change a task or subtask status',
-			commandClass: SetStatusCommand as any,
-			category: 'task'
+			commandClass: SetStatusCommand as any
 		},
 		{
 			name: 'add-subtask',
 			description: 'Add a subtask, or make a task one',
-			commandClass: AddSubtaskCommand as any,
-			category: 'task'
+			commandClass: AddSubtaskCommand as any
 		},
 		{
 			name: 'move',
 			description: 'Move tasks to another position or tag',
-			commandClass: MoveCommand as any,
-			category: 'task'
+			commandClass: MoveCommand as any
 		},
 		{
 			name: 'add-task',
 			description: 'Add a task; --prompt has the AI write it',
-			commandClass: AddTaskCommand as any,
-			category: 'task'
+			commandClass: AddTaskCommand as any
 		},
 		{
 			name: 'expand',
 			description: 'Break a task into subtasks',
-			commandClass: ExpandCommand as any,
-			category: 'task'
+			commandClass: ExpandCommand as any
 		},
 		{
 			name: 'parse-prd',
 			description: 'Generate tasks from a PRD',
-			commandClass: ParsePrdCommand as any,
-			category: 'task'
+			commandClass: ParsePrdCommand as any
 		},
 		{
 			name: 'scope',
 			description: 'Grow or shrink a task’s scope with AI',
-			commandClass: ScopeCommand as any,
-			category: 'task'
+			commandClass: ScopeCommand as any
 		},
 		// Hidden aliases kept so scripts keep working (#882)
 		{
 			name: 'scope-up',
 			description: 'Alias of scope <ids> up',
 			commandClass: ScopeUpCommand as any,
-			category: 'task',
 			hidden: true
 		},
 		{
 			name: 'scope-down',
 			description: 'Alias of scope <ids> down',
 			commandClass: ScopeDownCommand as any,
-			category: 'task',
 			hidden: true
 		},
 		{
 			name: 'research',
 			description: 'Ask a research question about the project',
-			commandClass: ResearchCommand as any,
-			category: 'task'
+			commandClass: ResearchCommand as any
 		},
 		{
 			name: 'update-subtask',
 			description: 'Have the AI append a timestamped note to a subtask',
-			commandClass: UpdateSubtaskCommand as any,
-			category: 'task'
+			commandClass: UpdateSubtaskCommand as any
 		},
 		{
 			name: 'update',
 			description: 'Update one task, or --from an ID onwards',
-			commandClass: UpdateCommand as any,
-			category: 'task'
+			commandClass: UpdateCommand as any
 		},
 		{
 			name: 'update-task',
 			description: 'Alias of update <id>',
 			commandClass: UpdateTaskCommand as any,
-			category: 'task',
 			hidden: true
 		},
 		{
 			name: 'note',
 			description: 'Log a progress note on a task, as written',
-			commandClass: NoteCommand as any,
-			category: 'task'
+			commandClass: NoteCommand as any
 		},
 		{
 			name: 'analyze-complexity',
 			description: 'Score complexity; --report shows it',
-			commandClass: AnalyzeComplexityCommand as any,
-			category: 'task'
+			commandClass: AnalyzeComplexityCommand as any
 		},
 		{
 			name: 'complexity-report',
 			description: 'Alias of analyze-complexity --report',
 			commandClass: ComplexityReportCommand as any,
-			category: 'task',
 			hidden: true
 		},
 		{
 			name: 'depend',
 			description: 'Add or --remove a dependency',
-			commandClass: DependCommand as any,
-			category: 'task'
+			commandClass: DependCommand as any
 		},
 		{
 			name: 'fix-dependencies',
 			description: 'Fix invalid dependencies, or --check',
-			commandClass: FixDependenciesCommand as any,
-			category: 'task'
+			commandClass: FixDependenciesCommand as any
 		},
 		{
 			name: 'format',
 			description: 'Rewrite tasks.json in the current layout',
-			commandClass: FormatCommand as any,
-			category: 'task'
+			commandClass: FormatCommand as any
 		},
 		// Hidden aliases kept so scripts keep working (#882)
 		{
 			name: 'add-dependency',
 			description: 'Alias of depend',
 			commandClass: AddDependencyCommand as any,
-			category: 'task',
 			hidden: true
 		},
 		{
 			name: 'remove-dependency',
 			description: 'Alias of depend --remove',
 			commandClass: RemoveDependencyCommand as any,
-			category: 'task',
 			hidden: true
 		},
 		{
 			name: 'validate-dependencies',
 			description: 'Alias of fix-dependencies --check',
 			commandClass: ValidateDependenciesCommand as any,
-			category: 'task',
 			hidden: true
 		},
 		{
 			name: 'remove-task',
 			description: 'Remove a task or subtask',
-			commandClass: RemoveTaskCommand as any,
-			category: 'task'
+			commandClass: RemoveTaskCommand as any
 		},
 		{
 			name: 'remove-subtask',
 			description: 'Alias of remove-task <subtask>',
 			commandClass: RemoveSubtaskCommand as any,
-			category: 'task',
 			hidden: true
 		},
 		{
 			name: 'clear-subtasks',
 			description: 'Remove all subtasks from tasks',
-			commandClass: ClearSubtasksCommand as any,
-			category: 'task'
+			commandClass: ClearSubtasksCommand as any
 		},
 		{
 			name: 'loop',
 			description: 'Have Claude Code work through your tasks',
-			commandClass: LoopCommand as any,
-			category: 'development'
+			commandClass: LoopCommand as any
 		},
 		{
 			name: 'go',
 			description: 'Plan a PRD into tasks and build them',
-			commandClass: GoCommand as any,
-			category: 'development'
+			commandClass: GoCommand as any
 		},
 		{
 			name: 'prime',
 			description: 'Print task context and workflow rules for a coding agent',
-			commandClass: PrimeCommand as any,
-			category: 'development'
+			commandClass: PrimeCommand as any
 		},
 		{
 			name: 'tags',
 			description: 'List or manage tags',
-			commandClass: TagsCommand as any,
-			category: 'task'
+			commandClass: TagsCommand as any
 		},
 		{
 			name: 'generate',
 			description: 'Write a file for each task',
-			commandClass: GenerateCommand as any,
-			category: 'utility'
+			commandClass: GenerateCommand as any
 		},
 		{
 			name: 'sync-readme',
 			description: 'Export tasks to README.md',
-			commandClass: SyncReadmeCommand as any,
-			category: 'utility'
+			commandClass: SyncReadmeCommand as any
 		},
 		{
 			name: 'models',
 			description: 'View or change the AI models',
-			commandClass: ModelsCommand as any,
-			category: 'utility'
+			commandClass: ModelsCommand as any
 		},
 		{
 			name: 'lang',
 			description: 'View or change the AI response language',
-			commandClass: LangCommand as any,
-			category: 'utility'
+			commandClass: LangCommand as any
 		},
 		{
 			name: 'github',
 			description: 'Sync tasks with GitHub Issues',
-			commandClass: GithubCommand as any,
-			category: 'utility'
+			commandClass: GithubCommand as any
 		},
 		{
 			name: 'doctor',
 			description: 'Check that TaskGraph and Claude Code work',
-			commandClass: DoctorCommand as any,
-			category: 'utility'
+			commandClass: DoctorCommand as any
 		},
 		{
 			name: 'upgrade',
 			description: 'Install the latest version of TaskGraph',
-			commandClass: UpgradeCommand as any,
-			category: 'utility'
+			commandClass: UpgradeCommand as any
 		},
 		{
 			name: 'completion',
 			description: 'Install Tab completion for your shell',
-			commandClass: CompletionCommand as any,
-			category: 'utility'
+			commandClass: CompletionCommand as any
 		},
 		{
 			name: 'log-todos',
 			description:
 				"Log Claude Code's finished todo list on the task in progress (the plugin runs it)",
 			commandClass: LogTodosCommand as any,
-			category: 'utility',
 			hidden: true
 		},
 		{
@@ -363,14 +318,12 @@ export class CommandRegistry {
 			description:
 				'Git merge driver for tasks.json and archive.json (git runs it)',
 			commandClass: MergeDriverCommand as any,
-			category: 'utility',
 			hidden: true
 		},
 		{
 			name: 'init',
 			description: 'Set up TaskGraph in this project',
-			commandClass: InitCommand as any,
-			category: 'utility'
+			commandClass: InitCommand as any
 		}
 	];
 
@@ -381,38 +334,6 @@ export class CommandRegistry {
 	static registerAll(program: Command): void {
 		for (const cmd of this.commands) {
 			this.registerCommand(program, cmd);
-		}
-	}
-
-	/**
-	 * Register specific commands by category
-	 * @param program - Commander program to register commands on
-	 * @param category - Category of commands to register
-	 */
-	static registerByCategory(
-		program: Command,
-		category: 'task' | 'utility' | 'development'
-	): void {
-		const categoryCommands = this.commands.filter(
-			(cmd) => cmd.category === category
-		);
-
-		for (const cmd of categoryCommands) {
-			this.registerCommand(program, cmd);
-		}
-	}
-
-	/**
-	 * Register a single command by name
-	 * @param program - Commander program to register the command on
-	 * @param name - Name of the command to register
-	 */
-	static registerByName(program: Command, name: string): void {
-		const cmd = this.commands.find((c) => c.name === name);
-		if (cmd) {
-			this.registerCommand(program, cmd);
-		} else {
-			throw new Error(`Command '${name}' not found in registry`);
 		}
 	}
 
@@ -440,88 +361,11 @@ export class CommandRegistry {
 	}
 
 	/**
-	 * Get all registered command names
-	 */
-	static getCommandNames(): string[] {
-		return this.commands.map((cmd) => cmd.name);
-	}
-
-	/**
-	 * Get commands by category
-	 */
-	static getCommandsByCategory(
-		category: 'task' | 'utility' | 'development'
-	): CommandMetadata[] {
-		return this.commands.filter((cmd) => cmd.category === category);
-	}
-
-	/**
-	 * Add a new command to the registry
-	 * @param metadata - Command metadata to add
-	 */
-	static addCommand(metadata: CommandMetadata): void {
-		// Check if command already exists
-		if (this.commands.some((cmd) => cmd.name === metadata.name)) {
-			throw new Error(`Command '${metadata.name}' already exists in registry`);
-		}
-
-		this.commands.push(metadata);
-	}
-
-	/**
-	 * Remove a command from the registry
-	 * @param name - Name of the command to remove
-	 */
-	static removeCommand(name: string): boolean {
-		const index = this.commands.findIndex((cmd) => cmd.name === name);
-		if (index >= 0) {
-			this.commands.splice(index, 1);
-			return true;
-		}
-		return false;
-	}
-
-	/**
 	 * Get command metadata by name
 	 * @param name - Name of the command
 	 */
 	static getCommand(name: string): CommandMetadata | undefined {
 		return this.commands.find((cmd) => cmd.name === name);
-	}
-
-	/**
-	 * Check if a command exists
-	 * @param name - Name of the command
-	 */
-	static hasCommand(name: string): boolean {
-		return this.commands.some((cmd) => cmd.name === name);
-	}
-
-	/**
-	 * Get a formatted list of all commands for display
-	 */
-	static getFormattedCommandList(): string {
-		const categories = {
-			task: 'Task Management',
-			utility: 'Utilities',
-			development: 'Development'
-		};
-
-		let output = '';
-
-		for (const [category, title] of Object.entries(categories)) {
-			const cmds = this.getCommandsByCategory(
-				category as keyof typeof categories
-			);
-			if (cmds.length > 0) {
-				output += `\n${title}:\n`;
-				for (const cmd of cmds) {
-					output += `  ${cmd.name.padEnd(20)} ${cmd.description}\n`;
-				}
-			}
-		}
-
-		return output;
 	}
 }
 
@@ -531,16 +375,4 @@ export class CommandRegistry {
  */
 export function registerAllCommands(program: Command): void {
 	CommandRegistry.registerAll(program);
-}
-
-/**
- * Convenience function to register commands by category
- * @param program - Commander program instance
- * @param category - Category to register
- */
-export function registerCommandsByCategory(
-	program: Command,
-	category: 'task' | 'utility' | 'development'
-): void {
-	CommandRegistry.registerByCategory(program, category);
 }
