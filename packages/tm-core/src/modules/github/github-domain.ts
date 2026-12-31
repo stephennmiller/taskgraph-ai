@@ -8,17 +8,15 @@ import {
 	TaskGraphError
 } from '../../common/errors/taskgraph-error.js';
 import type { Task } from '../../common/types/index.js';
-import {
-	getGitHubLogin,
-	getGitHubRepoInfo,
-	isGhCliAvailable
-} from '../../common/utils/git-utils.js';
 import { untrustLoop } from '../loop/loop-trust.js';
-import type { ProgressMode } from '../storage/adapters/file-storage/progress-cache.js';
 import type { TasksDomain } from '../tasks/tasks-domain.js';
 import { nextTaskId } from '../tasks/utils/archive.js';
-import { GhCliClient } from './adapters/gh-cli-client.js';
-import type { GitHubClient } from './adapters/github-client.interface.js';
+import { detectTracker } from './adapters/gitlab-tracker.js';
+import type {
+	IssueClient,
+	IssueTracker
+} from './adapters/issue-tracker.interface.js';
+import type { GitHubDomainOptions } from './github-domain-options.js';
 import { GitHubProgress } from './github-progress.js';
 import {
 	blockedByWarning,
@@ -34,13 +32,18 @@ import {
 } from './services/project-board.js';
 import { planPull } from './services/pull-planner.js';
 import { recordAssignee, recordPull } from './services/pull-recorder.js';
-import { branchWarning, closingPullRequests } from './services/push-checks.js';
+import {
+	branchWarning,
+	closingPullRequests,
+	viewerOf
+} from './services/push-checks.js';
 import { executePush } from './services/push-executor.js';
 import { followRenames, saveRenamed } from './services/repo-rename.js';
 import {
 	assertStillNew,
 	closableIssues,
 	getLink,
+	onlyLinksOf,
 	planSync,
 	wantedTaskIds
 } from './services/sync-planner.js';
@@ -67,25 +70,6 @@ type ScopeOptions = Pick<
 	'repo' | 'tag' | 'allTags' | 'taskIds' | 'dryRun'
 >;
 
-export interface GitHubDomainOptions {
-	/** Build a client for `owner/name`; defaults to the `gh` CLI client */
-	clientFactory?: (repo: string) => GitHubClient;
-	/** Tag pushed when a push names none; without it every tag is pushed */
-	getActiveTag?: () => string;
-	/** Milestone title per tag that push puts new issues in (`github.milestones`) */
-	getMilestones?: () => ReadonlyMap<string, string>;
-	/** Issue type name per tag that push sets on new issues (`github.issueTypes`) */
-	getIssueTypes?: () => ReadonlyMap<string, string>;
-	/** `github.labelPrefix`; without it labels start with `taskgraph` */
-	getLabelPrefix?: () => string;
-	/** `github.project` from config.json: the board push keeps in step (#1191) */
-	getProject?: () => unknown;
-	/** `github.progress`: 'github' writes status changes through (#1228) */
-	getProgressMode?: () => ProgressMode;
-	sleep?: (ms: number) => Promise<void>;
-	now?: () => Date;
-}
-
 type Prepared = Awaited<ReturnType<GitHubDomain['prepare']>>;
 
 export class GitHubDomain {
@@ -95,12 +79,24 @@ export class GitHubDomain {
 	private readonly prepared = new WeakMap<PushPlan, Prepared>();
 	/** Status changes written straight to GitHub, and the outbox */
 	readonly progress: GitHubProgress;
+	private detected?: IssueTracker;
 
 	constructor(
 		private readonly projectRoot: string,
 		private readonly options: GitHubDomainOptions = {}
 	) {
 		this.progress = new GitHubProgress(this, projectRoot, options);
+	}
+
+	/** Read on first use, so commands that never sync don't run git */
+	private get tracker(): IssueTracker {
+		this.detected ??= this.options.tracker ?? detectTracker(this.projectRoot);
+		return this.detected;
+	}
+
+	/** GitHub or GitLab, from the git remote */
+	get trackerName(): IssueTracker['name'] {
+		return this.tracker.name;
 	}
 
 	/** Wired by TmCore after the tasks domain is initialized */
@@ -110,14 +106,16 @@ export class GitHubDomain {
 
 	/** Is `gh` usable, which repo would be used, and how many tasks are linked */
 	async status(options: { repo?: string } = {}): Promise<GitHubStatus> {
-		const ghAvailable = await isGhCliAvailable(this.projectRoot);
+		const ghAvailable = await this.tracker.cliAvailable();
 		let repo: string | null = options.repo ?? null;
 		if (!repo && ghAvailable) {
-			repo = await this.detectRepo();
+			repo = await this.tracker.detectRepo();
 		}
 		const tasks = await this.loadTasks();
 		const linkedTasks = tasks.filter((t) => t.task.metadata?.github).length;
 		return {
+			tracker: this.tracker.name,
+			cli: this.tracker.cli,
 			ghAvailable,
 			repo,
 			linkedTasks,
@@ -131,7 +129,7 @@ export class GitHubDomain {
 	 * Asked once per process; watch mode re-lists often
 	 */
 	currentLogin(): Promise<string | null> {
-		this.login ??= getGitHubLogin(this.projectRoot);
+		this.login ??= this.tracker.viewer();
 		return this.login;
 	}
 
@@ -141,8 +139,8 @@ export class GitHubDomain {
 		if (login) return login;
 		throw errorWithHint(
 			ERROR_CODES.MISSING_CONFIGURATION,
-			"Can't tell who you are on GitHub",
-			'Install the GitHub CLI and run `gh auth login`, then try again'
+			`Can't tell who you are on ${this.tracker.name}`,
+			`Install the ${this.tracker.name} CLI and run \`${this.tracker.cli} auth login\`, then try again`
 		);
 	}
 
@@ -203,6 +201,7 @@ export class GitHubDomain {
 		await this.saveRenamed(plan.repo, renamed);
 		const done = await executePush(plan, tasks, {
 			client,
+			host: this.tracker.linkHost,
 			tasks: this.requireTasks(),
 			remote,
 			labelPrefix,
@@ -289,6 +288,7 @@ export class GitHubDomain {
 	 * issues alone and pull follows whether they are open or closed.
 	 */
 	async import(options: ImportOptions = {}): Promise<ImportResult> {
+		this.progress.assertSupported();
 		const repo = await this.resolveRepo(options.repo);
 		const tag = options.tag ?? this.options.getActiveTag?.() ?? 'master';
 		const issues = await this.client(repo).listIssues(options.label, 'open');
@@ -312,8 +312,10 @@ export class GitHubDomain {
 		const byNumber = new Map(issues.map((i) => [i.number, i]));
 		const assigneeOf = (step: ImportStep) =>
 			byNumber.get(step.issueNumber)?.assignees[0];
+		const host = this.tracker.linkHost;
 		const linkFor = (step: ImportStep, assignee?: string): GitHubLink => ({
 			repo,
+			...(host && { host }),
 			issueNumber: step.issueNumber,
 			url: step.url,
 			syncedAt,
@@ -353,8 +355,12 @@ export class GitHubDomain {
 			creates.map((step, i) => ({
 				id: String(firstId + i),
 				title: `${step.title} (#${step.issueNumber})`,
-				description: `GitHub issue #${step.issueNumber}`,
-				details: importedDetails(step, byNumber.get(step.issueNumber)?.body),
+				description: `${this.trackerName} issue #${step.issueNumber}`,
+				details: importedDetails(
+					step,
+					this.trackerName,
+					byNumber.get(step.issueNumber)?.body
+				),
 				testStrategy: '',
 				status: 'pending',
 				priority: 'medium',
@@ -380,7 +386,7 @@ export class GitHubDomain {
 		options: { tag?: string } = {}
 	): Promise<UnlinkResult> {
 		const id = String(taskId);
-		const candidates = (await this.loadTasks(options.tag)).filter(
+		const candidates = (await this.storedTasks(options.tag)).filter(
 			(t) => String(t.task.id) === id
 		);
 		if (candidates.length === 0) {
@@ -392,7 +398,7 @@ export class GitHubDomain {
 		const linked = candidates.filter((t) => t.task.metadata?.github);
 		if (linked.length === 0) {
 			throw new TaskGraphError(
-				`Task ${id} is not linked to a GitHub issue`,
+				`Task ${id} is not linked to a ${this.trackerName} issue`,
 				ERROR_CODES.VALIDATION_ERROR
 			);
 		}
@@ -426,7 +432,10 @@ export class GitHubDomain {
 		const client = this.client(repo);
 		const tag = this.resolveTag(options);
 		let tasks = await this.loadTasks(tag);
-		const elsewhere = await tasksOutside(this.projectRoot, tag, this);
+		const elsewhere = onlyLinksOf(
+			this.tracker.linkHost,
+			await tasksOutside(this.projectRoot, tag, this)
+		);
 		// Links in other tags follow a rename too, but only this scope's are saved
 		const renamed = (
 			await this.followRenames(repo, [...tasks, ...elsewhere])
@@ -470,25 +479,14 @@ export class GitHubDomain {
 	}
 
 	private async prepare(options: PushOptions) {
+		this.progress.assertSupported();
 		const scope = await this.scope(options);
 		const { repo, client, tag, tasks, remote, wanted, labelPrefix, renamed } =
 			scope;
-		// A token that cannot read its own user (Actions' GITHUB_TOKEN) only
-		// turns off link recovery; any other failure (rate limits too) stops
-		// the push, which without recovery could duplicate issues
-		const viewer = await client.getViewer().catch((error: unknown) => {
-			if (
-				error instanceof Error &&
-				/\((403|404)\)/.test(error.message) &&
-				!/rate limit/i.test(error.message)
-			) {
-				return undefined;
-			}
-			throw error;
-		});
+		const viewer = await viewerOf(client);
 		const [{ closing, warnings }, branch] = await Promise.all([
 			closingPullRequests(client, closableIssues(tasks, repo, remote)),
-			branchWarning(this.projectRoot, client)
+			branchWarning(this.projectRoot, client, this.trackerName)
 		]);
 		if (branch) warnings.unshift(branch);
 		const full = planSync({
@@ -508,14 +506,20 @@ export class GitHubDomain {
 			),
 			...(warnings.length > 0 && { warnings })
 		};
-		// Dependencies are extra: if GitHub can't give them, warn once
+		// Dependencies are extra: if GitHub can't give them, warn once. A
+		// tracker that has none (GitLab Free) says nothing: the bodies list them
 		try {
 			const relations = await client.getBlockedBy(
 				linkedIssueNumbers(tasks, repo)
 			);
 			plan.blockedBy = planBlockedBy(repo, plan.steps, tasks, relations);
 		} catch (error) {
-			plan.warnings = [...warnings, blockedByWarning(error)];
+			if (
+				!(error instanceof TaskGraphError) ||
+				error.code !== ERROR_CODES.NOT_IMPLEMENTED
+			) {
+				plan.warnings = [...warnings, blockedByWarning(error)];
+			}
 		}
 		// The board is read here, so a dry run shows its changes too (#1218)
 		const project = this.options.getProject?.();
@@ -569,21 +573,19 @@ export class GitHubDomain {
 	}
 
 	async resolveRepo(repo?: string): Promise<string> {
-		const resolved = repo ?? (await this.detectRepo());
+		const resolved = repo ?? (await this.tracker.detectRepo());
 		if (!resolved) {
 			throw errorWithHint(
 				ERROR_CODES.MISSING_CONFIGURATION,
-				'No GitHub repository found for this project',
-				'Pass `--repo owner/name`, or run `gh auth login` in a GitHub checkout'
+				`No ${this.tracker.name} repository found for this project`,
+				`Pass \`--repo owner/name\`, or run \`${this.tracker.cli} auth login\` in a ${this.tracker.name} checkout`
 			);
 		}
 		return resolved;
 	}
 
-	client(repo: string): GitHubClient {
-		return this.options.clientFactory
-			? this.options.clientFactory(repo)
-			: new GhCliClient(repo, { cwd: this.projectRoot });
+	client(repo: string): IssueClient {
+		return this.tracker.client(repo);
 	}
 
 	/** The one tag a push covers, or undefined for every tag */
@@ -598,11 +600,6 @@ export class GitHubDomain {
 		return options.tag ?? this.options.getActiveTag?.();
 	}
 
-	private async detectRepo(): Promise<string | null> {
-		const info = await getGitHubRepoInfo(this.projectRoot);
-		return info ? `${info.owner.login}/${info.name}` : null;
-	}
-
 	requireTasks(): TasksDomain {
 		if (!this.tasksDomain) {
 			throw new TaskGraphError(
@@ -613,7 +610,12 @@ export class GitHubDomain {
 		return this.tasksDomain;
 	}
 
+	/** The tasks, with only the links made on this tracker's host */
 	async loadTasks(tag?: string): Promise<SyncTask[]> {
+		return onlyLinksOf(this.tracker.linkHost, await this.storedTasks(tag));
+	}
+
+	private async storedTasks(tag?: string): Promise<SyncTask[]> {
 		const tasksDomain = this.requireTasks();
 		const tags = tag
 			? [tag]

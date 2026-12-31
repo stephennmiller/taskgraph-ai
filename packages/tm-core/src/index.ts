@@ -165,13 +165,17 @@ export type {
 // GitHub Issues push
 export {
 	GitHubDomain,
+	GitHubTracker,
+	GitLabTracker,
 	GhCliClient,
+	GlabCliClient,
 	renderIssue,
 	planSync
 } from './modules/github/index.js';
 export type {
 	BlockedByStep,
-	GitHubClient,
+	IssueClient,
+	IssueTracker,
 	GitHubDomainOptions,
 	GitHubLink,
 	GitHubStatus,

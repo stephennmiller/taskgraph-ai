@@ -9,7 +9,7 @@ import type { Task } from '../../../common/types/index.js';
 import type { SentProgress } from '../../storage/adapters/file-storage/progress-cache.js';
 import type { TasksDomain } from '../../tasks/tasks-domain.js';
 import { assigneeOf } from '../../tasks/utils/assignee.js';
-import type { GitHubClient } from '../adapters/github-client.interface.js';
+import type { IssueClient } from '../adapters/issue-tracker.interface.js';
 import type { GitHubLink, PlanStep, RemoteIssue, SyncTask } from '../types.js';
 import { reassignIssue } from './issue-assignee.js';
 import { isTaskgraphLabel, labelSpec, renderIssue } from './issue-renderer.js';
@@ -19,7 +19,7 @@ import { closingPullRequests } from './push-checks.js';
 import { getLink } from './sync-planner.js';
 
 export interface ProgressWrite {
-	client: GitHubClient;
+	client: IssueClient;
 	repo: string;
 	tag: string;
 	/** Every task in the tag: the board reads dependency state from them */

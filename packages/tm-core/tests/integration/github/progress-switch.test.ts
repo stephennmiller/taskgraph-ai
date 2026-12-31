@@ -9,6 +9,8 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Task } from '../../../src/common/types/index.js';
+import { GitHubTracker } from '../../../src/modules/github/adapters/github-tracker.js';
+import { GitLabTracker } from '../../../src/modules/github/adapters/gitlab-tracker.js';
 import { GitHubDomain } from '../../../src/modules/github/github-domain.js';
 import { FileStorage } from '../../../src/modules/storage/adapters/file-storage/file-storage.js';
 import { createTmCore, type TmCore } from '../../../src/tm-core.js';
@@ -34,7 +36,7 @@ describe('github progress on|off', () => {
 		tmCore = await createTmCore({ projectPath: projectDir });
 		const mode = config().github?.progress ?? 'file';
 		domain = new GitHubDomain(projectDir, {
-			clientFactory: () => github,
+			tracker: new GitHubTracker(projectDir, () => github),
 			getActiveTag: () => 'master',
 			getProgressMode: () => mode
 		});
@@ -67,6 +69,20 @@ describe('github progress on|off', () => {
 		vi.unstubAllEnvs();
 		await tmCore?.close();
 		fs.rmSync(projectDir, { recursive: true, force: true });
+	});
+
+	it('refuses to turn on for GitLab and changes nothing', async () => {
+		await setup();
+		const before = [tasksJson(), config()];
+		const gitlab = new GitHubDomain(projectDir, {
+			tracker: new GitLabTracker(projectDir, 'gitlab.com', () => github)
+		});
+		gitlab.setTasksDomain(tmCore.tasks);
+
+		await expect(gitlab.progress.switchTo('github')).rejects.toThrow(
+			/progress on GitLab is not supported yet/
+		);
+		expect([tasksJson(), config()]).toEqual(before);
 	});
 
 	it('on then off leaves tasks.json as it was, links and assignees kept', async () => {

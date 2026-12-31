@@ -9,6 +9,8 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Task } from '../../../src/common/types/index.js';
+import { GitHubTracker } from '../../../src/modules/github/adapters/github-tracker.js';
+import { GitLabTracker } from '../../../src/modules/github/adapters/gitlab-tracker.js';
 import { GitHubDomain } from '../../../src/modules/github/github-domain.js';
 import type {
 	GitHubLink,
@@ -69,7 +71,7 @@ describe('GitHub import', () => {
 			handWritten(42, { state: 'closed', stateReason: 'completed' })
 		];
 		domain = new GitHubDomain(projectDir, {
-			clientFactory: () => github,
+			tracker: new GitHubTracker(projectDir, () => github),
 			getActiveTag: () => 'master',
 			now: () => new Date('2026-02-02T00:00:00.000Z')
 		});
@@ -129,6 +131,22 @@ describe('GitHub import', () => {
 		);
 		expect(details[2]).toMatch(/written on GitHub by the issue's author/);
 		expect(details.at(-1)).toBe('Body of 40');
+	});
+
+	it('names GitLab in the tasks it adds from a GitLab project', async () => {
+		await setup([]);
+		const gitlab = new GitHubDomain(projectDir, {
+			tracker: new GitLabTracker(projectDir, 'gitlab.com', () => github),
+			getActiveTag: () => 'master'
+		});
+		gitlab.setTasksDomain(tmCore.tasks);
+
+		await gitlab.import({ repo: REPO });
+
+		const task = await taskFor(40);
+		expect(task.description).toBe('GitLab issue #40');
+		expect(task.details).not.toContain('GitHub issue');
+		expect(task.details).toMatch(/written on GitLab by the issue's author/);
 	});
 
 	it('asks again before an unprompted loop once issues are added', async () => {

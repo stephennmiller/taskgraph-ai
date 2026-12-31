@@ -7,7 +7,12 @@
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+	ERROR_CODES,
+	TaskGraphError
+} from '../../../src/common/errors/taskgraph-error.js';
+import { GitHubTracker } from '../../../src/modules/github/adapters/github-tracker.js';
 import { GitHubDomain } from '../../../src/modules/github/github-domain.js';
 import { FileStorage } from '../../../src/modules/storage/adapters/file-storage/file-storage.js';
 import { createTmCore, type TmCore } from '../../../src/tm-core.js';
@@ -41,7 +46,7 @@ describe('GitHub push - blocked by relationships', () => {
 		tmCore = await createTmCore({ projectPath: projectDir });
 		github = new FakeGitHub();
 		domain = new GitHubDomain(projectDir, {
-			clientFactory: () => github,
+			tracker: new GitHubTracker(projectDir, () => github),
 			getActiveTag: () => 'master'
 		});
 		domain.setTasksDomain(tmCore.tasks);
@@ -150,6 +155,19 @@ describe('GitHub push - blocked by relationships', () => {
 		expect(result.created).toBe(3);
 		expect(result.warnings).toHaveLength(1);
 		expect(result.warnings[0]).toMatch(/not synced as GitHub "blocked by"/);
+		expect(github.relationWrites).toBe(0);
+	});
+
+	it('pushes without a warning where the tracker has no "blocked by" links (GitLab Free)', async () => {
+		await setup();
+		vi.spyOn(github, 'getBlockedBy').mockRejectedValue(
+			new TaskGraphError('not supported', ERROR_CODES.NOT_IMPLEMENTED)
+		);
+
+		const result = await push();
+
+		expect(result.created).toBe(3);
+		expect(result.warnings).toEqual([]);
 		expect(github.relationWrites).toBe(0);
 	});
 });

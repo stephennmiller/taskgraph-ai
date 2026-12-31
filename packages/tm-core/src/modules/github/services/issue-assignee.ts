@@ -8,7 +8,7 @@ import {
 	errorWithHint
 } from '../../../common/errors/taskgraph-error.js';
 import { stripTerminalControls } from '../../../common/utils/terminal-text.js';
-import type { GitHubClient } from '../adapters/github-client.interface.js';
+import type { IssueClient } from '../adapters/issue-tracker.interface.js';
 import type { RemoteIssue } from '../types.js';
 
 /**
@@ -20,7 +20,7 @@ import type { RemoteIssue } from '../types.js';
  * @returns The new base: the task's assignee if GitHub kept it
  */
 export async function reassignIssue(
-	client: GitHubClient,
+	client: IssueClient,
 	pace: () => Promise<void>,
 	{
 		repo,
@@ -48,7 +48,7 @@ export async function reassignIssue(
 		if (base && !heldBy(issue, assignee)) {
 			throw errorWithHint(
 				ERROR_CODES.API_ERROR,
-				`GitHub did not assign ${stripTerminalControls(assignee)} to issue #${number}`,
+				`${stripTerminalControls(assignee)} could not be assigned to issue #${number}`,
 				assigneeHint(assignee, repo, taskId)
 			);
 		}

@@ -56,6 +56,24 @@ export const storedLink = (task: Task) => {
 		: undefined;
 };
 
+/**
+ * The tasks as a sync with `host` sees them (undefined is GitHub): a link
+ * made on another host is left out, so its issue number is never taken for
+ * one here. The stored task keeps it until push links the task here
+ */
+export function onlyLinksOf(
+	host: string | undefined,
+	tasks: SyncTask[]
+): SyncTask[] {
+	return tasks.map((synced) => {
+		const { github, ...metadata } = synced.task.metadata ?? {};
+		const link = github as GitHubLink | undefined;
+		return !link || link.host === host
+			? synced
+			: { ...synced, task: { ...synced.task, metadata } };
+	});
+}
+
 /** The stored link, if it points at the repo being pushed to */
 export function getLink(task: Task, repo: string): GitHubLink | undefined {
 	const link = storedLink(task);

@@ -36,7 +36,7 @@ import {
 	hasWrites
 } from './github-format.js';
 
-const READING = 'Reading issues from GitHub…';
+const readingFrom = (tracker: string) => `Reading issues from ${tracker}…`;
 
 interface CommonOptions {
 	project?: string;
@@ -85,12 +85,11 @@ export class GithubCommand extends Command {
 	private lastLabel?: string;
 
 	constructor(name?: string) {
-		super(name || 'github');
+		super(name || 'issues');
 
-		this.description('Sync tasks with GitHub Issues').helpCommand(
-			'help [command]',
-			'Show help for a command'
-		);
+		this.alias('github')
+			.description('Sync tasks with GitHub or GitLab issues')
+			.helpCommand('help [command]', 'Show help for a command');
 		this.addStatusCommand();
 		this.addPushCommand();
 		this.addPullCommand();
@@ -101,7 +100,9 @@ export class GithubCommand extends Command {
 
 	private addStatusCommand(): void {
 		this.command('status')
-			.description('Show gh availability, target repo and linked task counts')
+			.description(
+				'Show the gh or glab CLI, target repo and linked task counts'
+			)
 			.option('--repo <owner/name>', 'Repository to check')
 			.addOption(projectOption())
 			.option('--json', 'Print JSON')
@@ -112,13 +113,16 @@ export class GithubCommand extends Command {
 
 	private addPushCommand(): void {
 		this.command('push')
-			.description('Create or update GitHub issues for tasks')
+			.description('Create or update issues for tasks')
 			.addOption(tagOption())
 			.option('--all-tags', 'Push every tag')
 			.option('-i, --id <ids>', 'Only push these task ids, comma separated')
 			.option('--dry-run', 'Show the plan without writing anything')
 			.option('-y, --yes', 'Write without asking for confirmation')
-			.option('--repo <owner/name>', 'Repository (default: detected via gh)')
+			.option(
+				'--repo <owner/name>',
+				'Repository (default: from the git remote)'
+			)
 			.option(
 				'--include-details',
 				'Include task details in issue bodies (remembered for later pushes)'
@@ -148,9 +152,9 @@ Settings under "github" in .taskgraph/config.json change what push does:
 See https://taskgraph-ai.com/capabilities/github-sync
 
 Examples:
-  $ taskgraph github push --dry-run      # Preview the active tag
-  $ taskgraph github push --all-tags -y  # Push every tag without asking
-  $ taskgraph github push --id 1,2       # Push only tasks 1 and 2
+  $ taskgraph issues push --dry-run      # Preview the active tag
+  $ taskgraph issues push --all-tags -y  # Push every tag without asking
+  $ taskgraph issues push --id 1,2       # Push only tasks 1 and 2
 `
 			)
 			.action((options: PushCommandOptions) =>
@@ -161,25 +165,28 @@ Examples:
 	private addPullCommand(): void {
 		this.command('pull')
 			.description(
-				'Update task statuses from their GitHub issues (status only, never writes to GitHub)'
+				'Update task statuses from their issues (status only, never writes to them)'
 			)
 			.addOption(tagOption())
 			.option('--all-tags', 'Pull every tag')
 			.option('-i, --id <ids>', 'Only pull these task ids, comma separated')
 			.option('--dry-run', 'Show the plan without changing any task')
 			.option('-y, --yes', 'Update tasks without asking for confirmation')
-			.option('--repo <owner/name>', 'Repository (default: detected via gh)')
+			.option(
+				'--repo <owner/name>',
+				'Repository (default: from the git remote)'
+			)
 			.addOption(projectOption())
 			.option('--json', 'Print JSON (needs --yes or --dry-run)')
 			.addHelpText(
 				'after',
 				`
-A task that changed on GitHub and not locally takes the issue's status.
+A task whose issue changed and the task didn't takes the issue's status.
 A task that changed on both sides keeps its local status and is reported.
 
 Examples:
-  $ taskgraph github pull --dry-run   # Preview the active tag
-  $ taskgraph github pull -y          # Update tasks without asking
+  $ taskgraph issues pull --dry-run   # Preview the active tag
+  $ taskgraph issues pull -y          # Update tasks without asking
 `
 			)
 			.action((options: PullCommandOptions) =>
@@ -190,12 +197,15 @@ Examples:
 	private addImportCommand(): void {
 		this.command('import')
 			.description(
-				'Create a linked task for each open GitHub issue (reads GitHub, never writes to it)'
+				'Create a linked task for each open issue (reads issues, never writes to them)'
 			)
 			.option('--label <name>', 'Only import issues with this label')
 			.addOption(tagOption())
 			.option('--dry-run', 'Show what would be imported without adding tasks')
-			.option('--repo <owner/name>', 'Repository (default: detected via gh)')
+			.option(
+				'--repo <owner/name>',
+				'Repository (default: from the git remote)'
+			)
 			.addOption(projectOption())
 			.option('--json', 'Print JSON')
 			.addHelpText(
@@ -207,8 +217,8 @@ instead of getting a duplicate. Push never changes an imported issue; pull
 marks its task done when the issue closes.
 
 Examples:
-  $ taskgraph github import --dry-run      # Preview
-  $ taskgraph github import --label bug    # Only issues labelled bug
+  $ taskgraph issues import --dry-run      # Preview
+  $ taskgraph issues import --label bug    # Only issues labelled bug
 `
 			)
 			.action((options: ImportCommandOptions) =>
@@ -218,7 +228,7 @@ Examples:
 
 	private addUnlinkCommand(): void {
 		this.command('unlink')
-			.description('Forget the GitHub issue a task is linked to')
+			.description('Forget the issue a task is linked to')
 			.argument('<id>', 'Task id')
 			.addOption(tagOption())
 			.addOption(projectOption())
@@ -269,7 +279,10 @@ Examples:
 				'Keep task status and assignees on GitHub (on), or in tasks.json (off)'
 			)
 			.addArgument(new Argument('<state>', 'on or off').choices(['on', 'off']))
-			.option('--repo <owner/name>', 'Repository (default: detected via gh)')
+			.option(
+				'--repo <owner/name>',
+				'Repository (default: from the git remote)'
+			)
 			.addOption(projectOption())
 			.option('--json', 'Print JSON')
 			.addHelpText(
@@ -326,8 +339,10 @@ See https://taskgraph-ai.com/capabilities/github-progress
 	): Promise<PushResult | undefined> {
 		const core = this.core();
 		if (options.dryRun) {
-			const result = await this.spin(options, READING, () =>
-				core.github.push({ ...pushOptions, dryRun: true })
+			const result = await this.spin(
+				options,
+				readingFrom(core.github.trackerName),
+				() => core.github.push({ ...pushOptions, dryRun: true })
 			);
 			this.print(options, result, [
 				formatPlan(result.plan),
@@ -338,8 +353,10 @@ See https://taskgraph-ai.com/capabilities/github-progress
 		}
 
 		// push runs this plan, so GitHub and the board are read once (#1218)
-		const plan = await this.spin(options, READING, () =>
-			core.github.planPush(pushOptions)
+		const plan = await this.spin(
+			options,
+			readingFrom(core.github.trackerName),
+			() => core.github.planPush(pushOptions)
 		);
 		if (!hasWrites(plan)) {
 			const result = await core.github.push(
@@ -355,7 +372,7 @@ See https://taskgraph-ai.com/capabilities/github-progress
 			this.print(
 				options,
 				{ ...result, dryRun: false, ...(project && { project }) },
-				[formatPlan(plan), formatUpToDate(plan)]
+				[formatPlan(plan), formatUpToDate(plan, core.github.trackerName)]
 			);
 			this.warn(options, result.warnings);
 			return result;
@@ -364,20 +381,22 @@ See https://taskgraph-ai.com/capabilities/github-progress
 		if (!options.yes) {
 			if (options.json || !this.isInteractive()) {
 				throw new Error(
-					'Refusing to write to GitHub without confirmation. Pass --yes to proceed or --dry-run to preview.'
+					`Refusing to write to ${core.github.trackerName} without confirmation. Pass --yes to proceed or --dry-run to preview.`
 				);
 			}
 			console.log(formatPlan(plan));
 			this.warn(options, plan.warnings ?? []);
 			const yes = await confirm(
 				`Write these changes to ${plan.repo}?`,
-				'Cancelled; nothing was written to GitHub'
+				`Cancelled; nothing was written to ${core.github.trackerName}`
 			);
 			if (!yes) return undefined;
 		}
 
-		const result = await this.spin(options, 'Writing to GitHub…', () =>
-			core.github.push({ ...pushOptions, dryRun: false }, plan)
+		const result = await this.spin(
+			options,
+			`Writing to ${core.github.trackerName}…`,
+			() => core.github.push({ ...pushOptions, dryRun: false }, plan)
 		);
 		this.print(options, result, [
 			...(options.yes ? [formatPlan(result.plan)] : []),
@@ -428,27 +447,33 @@ See https://taskgraph-ai.com/capabilities/github-progress
 		};
 
 		if (options.dryRun) {
-			const result = await this.spin(options, READING, () =>
-				core.github.pull({ ...pullOptions, dryRun: true })
+			const result = await this.spin(
+				options,
+				readingFrom(core.github.trackerName),
+				() => core.github.pull({ ...pullOptions, dryRun: true })
 			);
 			this.print(options, result, [
-				formatPullPlan(result.plan),
+				formatPullPlan(result.plan, core.github.trackerName),
 				formatPullResult(result)
 			]);
 			this.warn(options, result.plan.warnings ?? []);
 			return;
 		}
 
-		const plan = await this.spin(options, READING, () =>
-			core.github.planPull(pullOptions)
+		const plan = await this.spin(
+			options,
+			readingFrom(core.github.trackerName),
+			() => core.github.planPull(pullOptions)
 		);
 		this.warn(options, plan.warnings ?? []);
 		if (!hasPullChanges(plan)) {
-			const result = await this.spin(options, READING, () =>
-				core.github.pull({ ...pullOptions, dryRun: true })
+			const result = await this.spin(
+				options,
+				readingFrom(core.github.trackerName),
+				() => core.github.pull({ ...pullOptions, dryRun: true })
 			);
 			this.print(options, { ...result, dryRun: false }, [
-				formatPullPlan(plan),
+				formatPullPlan(plan, core.github.trackerName),
 				'Task statuses are already up to date.'
 			]);
 			return;
@@ -461,7 +486,7 @@ See https://taskgraph-ai.com/capabilities/github-progress
 					'Refusing to change tasks without confirmation. Pass --yes to proceed or --dry-run to preview.'
 				);
 			}
-			console.log(formatPullPlan(plan));
+			console.log(formatPullPlan(plan, core.github.trackerName));
 			const yes = await confirm(
 				'Update these tasks?',
 				'Cancelled; no tasks were changed'
@@ -469,23 +494,31 @@ See https://taskgraph-ai.com/capabilities/github-progress
 			if (!yes) return;
 		}
 
-		const result = await this.spin(options, READING, () =>
-			core.github.pull({ ...pullOptions, dryRun: false })
+		const result = await this.spin(
+			options,
+			readingFrom(core.github.trackerName),
+			() => core.github.pull({ ...pullOptions, dryRun: false })
 		);
 		this.print(options, result, [
-			...(options.yes ? [formatPullPlan(result.plan)] : []),
+			...(options.yes
+				? [formatPullPlan(result.plan, core.github.trackerName)]
+				: []),
 			formatPullResult(result)
 		]);
 	}
 
 	private async runImport(options: ImportCommandOptions): Promise<void> {
-		const result = await this.spin(options, READING, () =>
-			this.core().github.import({
-				repo: options.repo,
-				tag: options.tag,
-				label: options.label,
-				dryRun: options.dryRun
-			})
+		const core = this.core();
+		const result = await this.spin(
+			options,
+			readingFrom(core.github.trackerName),
+			() =>
+				core.github.import({
+					repo: options.repo,
+					tag: options.tag,
+					label: options.label,
+					dryRun: options.dryRun
+				})
 		);
 		this.print(options, result, [formatImport(result)]);
 	}

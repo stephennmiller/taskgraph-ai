@@ -287,8 +287,8 @@ export class CommandRegistry {
 			commandClass: LangCommand as any
 		},
 		{
-			name: 'github',
-			description: 'Sync tasks with GitHub Issues',
+			name: 'issues',
+			description: 'Sync tasks with GitHub or GitLab issues',
 			commandClass: GithubCommand as any
 		},
 		{

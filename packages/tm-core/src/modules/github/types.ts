@@ -7,6 +7,11 @@ import type { Task, TaskStatus } from '../../common/types/index.js';
 /** Link stored in `task.metadata.github`, keyed by (tag, id) */
 export interface GitHubLink {
 	repo: string;
+	/**
+	 * The GitLab host the issue is on; absent on GitHub. The same path can
+	 * exist on both, so a link counts only for the host it was made on
+	 */
+	host?: string;
 	issueNumber: number;
 	url: string;
 	syncedAt: string;
@@ -304,6 +309,11 @@ export interface ImportResult {
 }
 
 export interface GitHubStatus {
+	/** Where issues live, from the `origin` remote */
+	tracker: 'GitHub' | 'GitLab';
+	/** That tracker's CLI */
+	cli: 'gh' | 'glab';
+	/** Its CLI is installed and signed in */
 	ghAvailable: boolean;
 	repo: string | null;
 	linkedTasks: number;
