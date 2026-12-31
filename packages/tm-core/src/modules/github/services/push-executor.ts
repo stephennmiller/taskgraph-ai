@@ -337,25 +337,21 @@ export async function executePush(
 		if (hash === link.bodyHash && !reassign && !remember) continue;
 		let base = link.assignee;
 		if (hash !== link.bodyHash) {
-			const current = labelsOn.get(link.issueNumber);
+			// Not listed (its taskgraph label was removed): ask for its labels
+			const current =
+				labelsOn.get(link.issueNumber) ??
+				(await client.getIssue(link.issueNumber)).labels;
 			await pace();
 			const issue = await unlessRefused(() =>
 				client.updateIssue(link.issueNumber, {
 					title: rendered.title,
 					body: rendered.body,
-					...(current && { labels: withOthers(rendered.labels, current) }),
+					labels: withOthers(rendered.labels, current),
 					state: rendered.state,
 					stateReason: rendered.stateReason
 				})
 			);
 			if (!issue) continue;
-			// Not listed (its taskgraph label was removed): the update returned its labels
-			if (!current) {
-				await pace();
-				await client.updateIssue(link.issueNumber, {
-					labels: withOthers(rendered.labels, issue.labels)
-				});
-			}
 		}
 		if (reassign) {
 			base = await reassignIssue(client, pace, {

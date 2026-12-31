@@ -24,18 +24,19 @@ describe('Jira Cloud', () => {
 	let waits: number[];
 	let env: NodeJS.ProcessEnv;
 
-	const domainWith = (config = {}) => {
+	const domainWith = (config = {}, labelPrefix = 'taskgraph') => {
 		const made = new GitHubDomain(projectDir, {
 			tracker: new JiraTracker(
 				{ site: 'https://acme.atlassian.net', project: 'PROJ', ...config },
-				'taskgraph',
+				labelPrefix,
 				{
 					env,
 					fetch: jira.fetch,
 					sleep: async (ms) => void waits.push(ms)
 				}
 			),
-			getActiveTag: () => 'master'
+			getActiveTag: () => 'master',
+			getLabelPrefix: () => labelPrefix
 		});
 		made.setTasksDomain(tmCore.tasks);
 		return made;
@@ -223,6 +224,89 @@ describe('Jira Cloud', () => {
 			'PROJ-2 can\'t move to "Done": Jira asks for "Root cause"'
 		);
 		expect(error.hint).toContain('Move it in Jira');
+	});
+
+	it('goes on past a status change Jira itself turns down', async () => {
+		await push();
+		await setStatus('1', 'done');
+		await setStatus('2', 'done');
+		jira.rules = { 'PROJ-1': 'Root cause is required' };
+
+		const error = await failure(push());
+
+		expect(error.message).toContain('Root cause is required');
+		expect(error.hint).toContain('Move it in Jira');
+		expect(inJira()).toEqual(['In Progress', 'Done', 'Done']);
+	});
+
+	it('moves an issue that lost its taskgraph label', async () => {
+		await push();
+		jira.issues[1].fields.labels = ['mine'];
+		await setStatus('2', 'in-progress');
+
+		await push();
+
+		expect(inJira()[1]).toBe('In Progress');
+		expect(jira.issues[1].fields.labels).toContain('mine');
+		expect(await pull()).toMatchObject({ applied: 0 });
+	});
+
+	it('reads the labels of the prefix used before', async () => {
+		await setStatus('1', 'review');
+		await setStatus('2', 'deferred');
+		await push();
+		const renamed = domainWith({}, 'tg');
+
+		expect(await pull(renamed)).toMatchObject({ applied: 0 });
+		await push(renamed);
+		expect(jira.issues[1].fields.labels).toEqual(
+			expect.arrayContaining(['tg', 'tg:status/deferred'])
+		);
+		expect(jira.issues[1].fields.labels.join()).not.toContain('taskgraph');
+	});
+
+	it('reads a status config does not name as the normal one of its category', async () => {
+		jira.statuses = {
+			Selected: 'new',
+			Backlog: 'new',
+			Done: 'done',
+			Closed: 'done'
+		};
+		await setStatus('1', 'pending');
+		const domain = domainWith({
+			statuses: { pending: 'Selected', done: 'Done' }
+		});
+		await push(domain);
+		jira.issues[0].fields.status = jira.status('Closed');
+		jira.issues[1].fields.status = jira.status('Backlog');
+
+		await pull(domain);
+
+		expect((await tasks()).map((t) => t.status)).toEqual([
+			'done',
+			'pending',
+			'done'
+		]);
+	});
+
+	it('keeps the link when a new issue cannot be read back', async () => {
+		jira.freezeIndex();
+		jira.failRead = 'PROJ-1';
+		await push();
+		await push();
+
+		expect(jira.issues).toHaveLength(3);
+		expect(inJira()).toEqual(['In Progress', 'To Do', 'Done']);
+	});
+
+	it('shortens a title Jira would refuse', async () => {
+		await tmCore.tasks.modifyTask(
+			'2',
+			() => ({ title: 'x'.repeat(300) }),
+			'master'
+		);
+		await push();
+		expect(jira.issues[1].fields.summary).toHaveLength(255);
 	});
 
 	it('names a field the project requires on new issues', async () => {

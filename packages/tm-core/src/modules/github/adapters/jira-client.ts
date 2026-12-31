@@ -14,7 +14,11 @@ import {
 	TaskGraphError
 } from '../../../common/errors/taskgraph-error.js';
 import type { TaskStatus } from '../../../common/types/index.js';
-import { markerFor, parseMarker } from '../services/issue-renderer.js';
+import {
+	markerFor,
+	ownedPrefixes,
+	parseMarker
+} from '../services/issue-renderer.js';
 import { statusFromIssue } from '../services/issue-status.js';
 import type { IssueRef, RemoteIssue, RepoInfo } from '../types.js';
 import { defaultSleep } from './cli-api.js';
@@ -91,6 +95,10 @@ const lacks = (feature: string) => async (): Promise<never> => {
 
 const quoted = (value: string) =>
 	`"${value.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
+
+/** A title as Jira takes one: a single line of up to 255 characters */
+const summaryOf = (title: string) =>
+	title.replace(/\s+/g, ' ').trim().slice(0, 255);
 
 /** `issue/<key>` for a request path */
 function issuePath(issue: IssueRef): string {
@@ -193,22 +201,40 @@ export class JiraClient implements IssueClient {
 	 */
 	async createIssue(input: CreateIssueInput): Promise<RemoteIssue> {
 		const type = await this.issueType(input.type);
-		const { id } = await this.request(
+		const fields = {
+			summary: summaryOf(input.title),
+			labels: this.withStatus(input.labels, 'pending'),
+			description: this.description(input.body)
+		};
+		const properties = this.properties(input.body);
+		const { id, key } = await this.request(
 			'POST',
 			'issue',
 			{
 				fields: {
 					project: { key: this.key },
 					issuetype: { id: type },
-					summary: input.title,
-					labels: this.withStatus(input.labels, 'pending'),
-					description: this.description(input.body)
+					...fields
 				},
-				properties: this.properties(input.body)
+				properties
 			},
 			'If a field is required, make it optional for this issue type in the Jira project, or give it a default value'
 		);
-		return this.toRemote(await this.readIssue(`issue/${id}`));
+		// Without its key the next push would create it again: a failed read
+		// must not lose that, and pass on what was sent
+		const raw = await this.readIssue(`issue/${id}`).catch(
+			async (): Promise<RawIssue> => ({
+				id,
+				key,
+				fields: {
+					...fields,
+					status: { name: '' },
+					creator: { accountId: await this.getViewer() }
+				},
+				properties: Object.fromEntries(properties.map((p) => [p.key, p.value]))
+			})
+		);
+		return this.toRemote(raw);
 	}
 
 	/** @throws TASK_STATUS_ERROR, with nothing written, when the workflow refuses the status */
@@ -230,7 +256,7 @@ export class JiraClient implements IssueClient {
 			fields.status = await this.moveTo(path, raw, status);
 		}
 		fields.labels = this.withStatus(labels, status);
-		if (input.title !== undefined) fields.summary = input.title;
+		if (input.title !== undefined) fields.summary = summaryOf(input.title);
 		if (input.body !== undefined) {
 			fields.description = this.description(input.body);
 			raw.properties = Object.fromEntries(
@@ -240,7 +266,7 @@ export class JiraClient implements IssueClient {
 		await this.request('PUT', path, {
 			fields: {
 				labels: fields.labels,
-				...(input.title !== undefined && { summary: input.title }),
+				...(input.title !== undefined && { summary: fields.summary }),
 				...(input.body !== undefined && { description: fields.description })
 			},
 			...(input.body !== undefined && {
@@ -292,22 +318,36 @@ export class JiraClient implements IssueClient {
 		await this.request('POST', `${path}/transitions`, {
 			transition: { id: transition.id },
 			...(required && { fields: required })
+		}).catch((error) => {
+			if (!/\((400|409)\)/.test(error.message)) throw error;
+			// The workflow has a rule its transition didn't tell
+			throw errorWithHint(
+				ERROR_CODES.TASK_STATUS_ERROR,
+				`${key} can't move to "${transition.to.name}": ${error.message}`,
+				'Move it in Jira, where it says what is missing, then push again'
+			);
 		});
 		return transition.to;
 	}
 
-	/** The start of push's status labels, lowercase */
-	private get statusLabel(): string {
-		return `${this.options.labelPrefix}:status/`.toLowerCase();
+	/**
+	 * The status in one of push's status labels, undefined for another label.
+	 * One with the default prefix counts too, until push has relabelled it
+	 */
+	private labelledStatus(label: string): string | undefined {
+		const start = ownedPrefixes(this.options.labelPrefix)
+			.map((prefix) => `${prefix}:status/`.toLowerCase())
+			.find((s) => label.toLowerCase().startsWith(s));
+		return start && label.slice(start.length);
 	}
 
 	private statusOf({ fields }: RawIssue): TaskStatus {
-		const label = fields.labels?.find((l) =>
-			l.toLowerCase().startsWith(this.statusLabel)
-		);
+		const labelled = fields.labels
+			?.map((l) => this.labelledStatus(l))
+			.find(Boolean);
 		return taskStatusOf(
 			fields.status,
-			label?.slice(this.statusLabel.length) as TaskStatus | undefined,
+			labelled as TaskStatus | undefined,
 			this.options.statuses
 		);
 	}
@@ -315,7 +355,7 @@ export class JiraClient implements IssueClient {
 	/** The labels with `status` as the one status label, closed or not */
 	private withStatus(labels: string[], status: TaskStatus): string[] {
 		return [
-			...labels.filter((l) => !l.toLowerCase().startsWith(this.statusLabel)),
+			...labels.filter((l) => !this.labelledStatus(l)),
 			`${this.options.labelPrefix}:status/${status}`
 		];
 	}

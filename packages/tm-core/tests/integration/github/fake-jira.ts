@@ -49,6 +49,10 @@ export class FakeJira {
 	screens: Record<string, NonNullable<JiraTransition['fields']>> = {};
 	/** Fields the project requires on create, by ID, with Jira's message */
 	required: Record<string, string> = {};
+	/** Issues a workflow rule holds back, with what it says */
+	rules: Record<string, string> = {};
+	/** The next read of this issue fails */
+	failRead?: string;
 	issues: FakeIssue[] = [];
 	/** Set: searches answer from this copy instead */
 	index?: FakeIssue[];
@@ -136,6 +140,10 @@ export class FakeJira {
 			this.write(issue, body);
 			return json(204);
 		}
+		if (issue.key === this.failRead) {
+			this.failRead = undefined;
+			return fail(500, 'Internal error');
+		}
 		return json(200, issue);
 	}
 
@@ -193,6 +201,7 @@ export class FakeJira {
 				}))
 			});
 		}
+		if (this.rules[issue.key]) return fail(400, this.rules[issue.key]);
 		const to = String(body.transition.id).replace('to ', '');
 		const missing = Object.keys(this.screens[to] ?? {}).filter(
 			(id) => body.fields?.[id] === undefined

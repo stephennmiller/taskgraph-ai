@@ -59,10 +59,10 @@ export function taskStatusOf(
 		CATEGORIES.get(status.statusCategory?.key ?? 'new') ??
 		(CATEGORIES.get('new') as readonly TaskStatus[]);
 	// A status config gives its own Jira status isn't meant by another one
-	const unnamed = inCategory.filter((s) => !names.has(s));
-	const candidates = named.length > 0 ? named : unnamed;
+	const candidates =
+		named.length > 0 ? named : inCategory.filter((s) => !names.has(s));
 	if (labelled && candidates.includes(labelled)) return labelled;
-	return candidates[0] ?? inCategory[0];
+	return named[0] ?? inCategory[0];
 }
 
 /**
