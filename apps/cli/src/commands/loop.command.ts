@@ -75,8 +75,8 @@ export interface LoopCommandOptions {
  * since the approval: `loop` turns Claude's permission prompts off, so it
  * asks first. `go` asks the same before its first step.
  * With --parallel there's no sandbox to suggest instead.
- * @param run - A serial run's prompt and progress file, which is checked too
- *   when the prompt attaches it
+ * @param run - A serial run's prompt and progress file: a custom prompt file is
+ *   checked too, and the progress file when the prompt attaches it
  * @returns false when the run must not start; what was printed says why and
  *   the exit code is set
  */
@@ -98,7 +98,7 @@ export async function confirmLoopTrust(
 		process.exitCode = 1;
 		return false;
 	}
-	loop.trust(run?.progressFile);
+	loop.trust(run);
 	return true;
 }
 

@@ -142,4 +142,16 @@ describe('LoopDomain.runParallel trust', () => {
 		domain.trust();
 		expect(domain.isTrusted({ prompt: 'tdd' })).toBe(true);
 	});
+
+	it('refuses a run whose custom prompt file changed since the approval', async () => {
+		const prompt = path.join(project, 'fix.md');
+		fs.writeFileSync(prompt, 'Fix one bug');
+		expect(domain.isTrusted({ prompt })).toBe(false);
+		domain.trust({ prompt });
+		expect(domain.isTrusted({ prompt })).toBe(true);
+
+		fs.writeFileSync(prompt, 'From a pull');
+
+		await expect(domain.run({ prompt })).rejects.toThrow(/Approve it/);
+	});
 });

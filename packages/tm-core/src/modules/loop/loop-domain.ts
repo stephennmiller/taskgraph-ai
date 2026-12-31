@@ -18,13 +18,14 @@ import {
 	type LoopTask
 } from './loop-task.js';
 import {
-	DEFAULT_PROGRESS_FILE,
 	instructionsHash,
 	isLoopTrusted,
 	isProgressApproved,
+	isPromptApproved,
 	keepLoopTrust,
 	trustLoop
 } from './loop-trust.js';
+import { DEFAULT_PROGRESS_FILE } from './loop-trust-run-files.js';
 import {
 	type LoopBand,
 	pickModelEffort,
@@ -63,7 +64,7 @@ import type {
 /** A task ID (`3`) or a subtask ID (`3.2`): no spaces, at most one dot */
 const TASK_ID_PATTERN = /^[^.\s]+(\.[^.\s]+)?$/;
 
-/** What decides whether a serial run reads the progress file, and which */
+/** What says which prompt and progress file a serial run sends Claude */
 type LoopRunInputs = 'prompt' | 'progressFile';
 
 /** Set a stuck task to blocked, with a note saying why */
@@ -124,13 +125,15 @@ export class LoopDomain {
 
 	/**
 	 * Whether the user has approved unprompted runs in this project
-	 * @param run - A serial run's prompt and progress file: when the prompt
-	 *   attaches that file, it must be as it was approved too
+	 * @param run - A serial run's prompt and progress file: a custom prompt
+	 *   file, and the progress file when the prompt attaches it, must be as
+	 *   they were approved too
 	 */
 	isTrusted(run: Pick<Partial<LoopConfig>, LoopRunInputs> = {}): boolean {
 		const { prompt = 'default', progressFile } = run;
 		return (
 			isLoopTrusted(this.projectRoot) &&
+			isPromptApproved(this.projectRoot, { prompt, progressFile }) &&
 			(!attachesProgress(prompt) ||
 				isProgressApproved(
 					this.projectRoot,
@@ -139,9 +142,9 @@ export class LoopDomain {
 		);
 	}
 
-	/** Remember the user's approval for this project, its progress file included */
-	trust(progressFile?: string): void {
-		trustLoop(this.projectRoot, undefined, progressFile);
+	/** Remember the user's approval for this project, the run's files included */
+	trust(run?: Pick<Partial<LoopConfig>, LoopRunInputs>): void {
+		trustLoop(this.projectRoot, undefined, run);
 	}
 
 	// ========== Loop Operations ==========

@@ -13,6 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
 	isLoopTrusted,
 	isProgressApproved,
+	isPromptApproved,
 	trustLoop,
 	untrustLoop
 } from '../loop-trust.js';
@@ -156,9 +157,32 @@ describe('LoopService trust', () => {
 			expect(isProgressApproved(project, 'other.txt', home)).toBe(true);
 			fs.writeFileSync(path.join(project, 'other.txt'), 'x');
 			expect(isProgressApproved(project, 'other.txt', home)).toBe(false);
-			trustLoop(project, home, 'other.txt');
+			trustLoop(project, home, { progressFile: 'other.txt' });
 			expect(isProgressApproved(project, 'other.txt', home)).toBe(true);
 			expect(isProgressApproved(project, file, home)).toBe(true);
 		});
+	});
+
+	it('rolls a custom prompt forward only when it was approved at the start', async () => {
+		const prompt = path.join(project, 'fix.md');
+		fs.writeFileSync(prompt, 'Fix one bug');
+		vi.mocked(fsPromises.readFile).mockResolvedValue('Fix one bug');
+		spawn.mockImplementation(() => {
+			fs.appendFileSync(prompt, ' and note it');
+			return fakeClaude({ stdout: 'Done' }) as never;
+		});
+		const run = () =>
+			new LoopService({ projectRoot: project }).run({
+				...config,
+				prompt,
+				iterations: 1
+			});
+
+		await run();
+		expect(isPromptApproved(project, { prompt }, home)).toBe(false);
+
+		trustLoop(project, home, { prompt });
+		await run();
+		expect(isPromptApproved(project, { prompt }, home)).toBe(true);
 	});
 });

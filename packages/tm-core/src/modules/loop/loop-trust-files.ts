@@ -11,6 +11,16 @@ import { isWithin } from '../../common/utils/project-root-finder.js';
 export const sha256 = (data: string | Buffer) =>
 	createHash('sha256').update(data).digest('hex');
 
+/**
+ * A path as a disk that ignores case and look-alike or invisible characters
+ * (macOS) would match it
+ */
+export const fold = (file: string) =>
+	file
+		.normalize('NFKD')
+		.replace(/\p{Cf}/gu, '')
+		.toLowerCase();
+
 /** What the approval reads: a file in `files` alone, one in `trees` with all under it */
 export interface ApprovedPaths {
 	files: Set<string>;
@@ -33,7 +43,7 @@ const IMPORT_MAX_BYTES = 4 * 1024 * 1024;
 
 /**
  * Every path a Claude Code instruction file could import with `@path`,
- * where a space is written `\ `. Claude Code parses the Markdown first
+ * where a space is written `\ `, or attach with `@"path"`. Claude Code parses the Markdown first
  * (no import in a code block or span, one after `**` or a link's `[`, a
  * path that ends at markup or a `#fragment`). This doesn't parse, so it
  * can't skip an import that parser takes: any `@` starts a path, and the
@@ -41,8 +51,13 @@ const IMPORT_MAX_BYTES = 4 * 1024 * 1024;
  */
 function importPaths(text: string): string[] {
 	const paths = new Set<string>();
-	for (const [, raw] of text.matchAll(/@((?:[^\s\\]|\\ )+)/g)) {
-		const whole = raw.replace(/\\ /g, ' ');
+	const written = [
+		...[...text.matchAll(/@((?:[^\s\\]|\\ )+)/g)].map(([, raw]) =>
+			raw.replace(/\\ /g, ' ')
+		),
+		...[...text.matchAll(/(?=@"([^"]+)")/g)].map(([, quoted]) => quoted)
+	];
+	for (const whole of written) {
 		paths.add(whole);
 		for (const mark of whole.matchAll(/[^\p{L}\p{N}/ ]/gu))
 			paths.add(whole.slice(0, mark.index));
@@ -69,6 +84,8 @@ function importPaths(text: string): string[] {
  * @param tracked - From `trackedFiles`
  * @param instructions - Files hashed elsewhere, read here only for imports
  * @param paths - Gets each import, there or not, and each symlink
+ * @param prompt - Text sent to Claude from `root`: the files it attaches with
+ *   `@path` are read, but not what those name in turn
  */
 export function fileTree(
 	root: string,
@@ -76,7 +93,8 @@ export function fileTree(
 	tracked: (file: string) => boolean,
 	starts: string[],
 	instructions: string[],
-	paths: ApprovedPaths
+	paths: ApprovedPaths,
+	prompt?: string
 ): unknown {
 	const out: Array<[string, string]> = [];
 	let seen = 0;
@@ -172,6 +190,8 @@ export function fileTree(
 			// Missing: nothing to import
 		}
 	}
+	if (prompt !== undefined)
+		scan(path.join(root, 'prompt'), prompt, IMPORT_MAX_HOPS);
 	return starts.every(visit) && seen <= CLAUDE_DIR_MAX_ENTRIES
 		? out
 		: randomUUID();

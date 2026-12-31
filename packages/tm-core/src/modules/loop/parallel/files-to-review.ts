@@ -24,12 +24,13 @@ import {
 import { runGit } from '../../../common/utils/git-utils.js';
 import { isWithin } from '../../../common/utils/project-root-finder.js';
 import { approvedPaths } from '../loop-trust.js';
-import { type ApprovedPaths, fileTree } from '../loop-trust-files.js';
+import { type ApprovedPaths, fileTree, fold } from '../loop-trust-files.js';
 
 /** Files and folders that count wherever they are, as `fold` writes them */
 const NAMES = new Set([
 	'claude.md',
 	'claude.local.md',
+	'agents.md',
 	'.claude',
 	'.mcp.json',
 	'.taskgraph',
@@ -52,20 +53,11 @@ const CONFIG_SECTIONS =
 	/^(alias|core|credential|diff|difftool|filter|gpg|hook|include|includeif|interactive|merge|mergetool|pager|remote|sequence|submodule|trailer|uploadpack)\./;
 
 /** Markdown that Claude Code loads by itself and follows `@path` imports in, folded */
-const INSTRUCTIONS = /(^|\/)(claude(\.local)?\.md|\.claude\/.*\.md)$/;
+const INSTRUCTIONS =
+	/(^|\/)(claude(\.local)?\.md|agents\.md|\.claude\/.*\.md)$/;
 
 const SYMLINK = '120000';
 const SUBMODULE = '160000';
-
-/**
- * A path as a disk that ignores case and look-alike or invisible characters
- * (macOS) would match it
- */
-const fold = (file: string) =>
-	file
-		.normalize('NFKD')
-		.replace(/\p{Cf}/gu, '')
-		.toLowerCase();
 
 /** Where a path leads through symlinks, also when what it leads to is missing */
 function followed(file: string, links = 0): string {

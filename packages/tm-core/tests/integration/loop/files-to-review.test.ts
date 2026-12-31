@@ -77,6 +77,8 @@ describe('filesToReview', () => {
 	it.each([
 		'CLAUDE.md',
 		'packages/web/claude.md',
+		'AGENTS.md',
+		'packages/web/Agents.md',
 		'.claude/settings.json',
 		'packages/web/.claude/skills/x/SKILL.md',
 		'.mcp.json',

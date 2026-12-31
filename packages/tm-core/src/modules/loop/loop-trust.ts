@@ -5,9 +5,10 @@
  * of the tasks and project instructions it was given for, so a change to
  * either since (another branch, a pull, a hand edit) needs a new one. The
  * loop's progress file has a hash of its own, checked for the prompts that
- * attach it.
+ * attach it, and so has each custom prompt file.
  */
 
+import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -29,12 +30,24 @@ import { readPrdSection } from '../prd/prd-coverage.js';
 import { PRD_SOURCE_KEY, parsePrdSource } from '../prd/prd-sections.js';
 import { normalizeDefinitionOfDone } from '../tasks/utils/acceptance-criteria.js';
 import { type ApprovedPaths, fileTree, sha256 } from './loop-trust-files.js';
+import { nestedInstructions } from './loop-trust-nested.js';
+import {
+	canonical,
+	DEFAULT_PROGRESS_FILE,
+	progressHash,
+	progressPath,
+	promptHash,
+	promptPath,
+	type RunFiles
+} from './loop-trust-run-files.js';
 
 interface TrustEntry {
 	path: string;
 	tasks: string;
 	/** Hash of each progress file a run used, as the approval or the run left it */
 	progress?: Record<string, string>;
+	/** The same for each custom prompt file, with the files it attaches */
+	prompts?: Record<string, string>;
 }
 
 const trustFile = (home: string) =>
@@ -62,15 +75,6 @@ function entryMatches(entry: unknown, root: string): boolean {
 
 const findEntry = (home: string, root: string) =>
 	readTrusted(home).find((e) => entryMatches(e, root));
-
-/** Symlinks and `..` must not make one path look like another */
-function canonical(projectRoot: string): string {
-	try {
-		return fs.realpathSync(projectRoot);
-	} catch {
-		return path.resolve(projectRoot);
-	}
-}
 
 /**
  * Progress marks taskgraph rewrites as work moves on, each with the values it
@@ -148,6 +152,31 @@ const CLAUDE_FILES = ['CLAUDE.md', '.taskgraph/CLAUDE.md', '.mcp.json'];
  */
 const LOCAL_FILES = ['CLAUDE.local.md', '.claude/settings.local.json'];
 
+/**
+ * What else Claude Code loads from each folder above the project, up to the
+ * repository's top level
+ */
+const FILES_ABOVE = [
+	'AGENTS.md',
+	'.mcp.json',
+	'.claude/AGENTS.md',
+	'.claude/agents',
+	'.claude/commands',
+	'.claude/output-styles',
+	'.claude/workflows'
+];
+
+/** Whether a path exists; one that can't be read counts, and hashes as its error */
+function isThere(file: string): boolean {
+	try {
+		fs.lstatSync(file);
+		return true;
+	} catch (error) {
+		const { code } = error as NodeJS.ErrnoException;
+		return code !== 'ENOENT' && code !== 'ENOTDIR';
+	}
+}
+
 /** Every tag's complexity report, under each name versions have used */
 const REPORTS_DIR = path.dirname(COMPLEXITY_REPORT_FILE);
 
@@ -184,7 +213,8 @@ function trackedFiles(
  * task, and the complexity reports, whose expansion prompts come with every
  * task. In a project below the repository's top level, also the
  * instructions, rules and skills of each folder above it, which Claude Code
- * loads at start. Also the files those instructions import (see `fileTree`)
+ * loads at start, and those below the project (`nestedInstructions`). Also
+ * the files those instructions import (see `fileTree`)
  * @returns The tasks, the rest, and where the rest was read from
  */
 function trustParts(
@@ -196,10 +226,15 @@ function trustParts(
 	const above = (folders?.slice(1) ?? []).filter(
 		(dir) => !isWithin(path.resolve(root, dir), home)
 	);
+	// Claude Code reads the local settings at the top of the repository
+	const topSettings = above.length
+		? `${above.at(-1)}/.claude/settings.local.json`
+		: undefined;
 	const tracked = folders
 		? trackedFiles(root, [
 				...LOCAL_FILES,
 				TASKGRAPH_LOCAL_CONFIG_FILE,
+				...(topSettings ? [topSettings] : []),
 				...above.map((dir) => `${dir}/CLAUDE.local.md`)
 			])
 		: () => false;
@@ -241,6 +276,9 @@ function trustParts(
 	const prd = [...sources].map((s) => readPrdSection(s, root) ?? null);
 	// Unset, the model settings add nothing, so approvals from before stay valid
 	const models = loopModelSettings(config);
+	const top = path.resolve(root, folders?.at(-1) ?? '');
+	// Empty without any, so approvals from before stay valid
+	const nested = nestedInstructions(root, folders && top);
 	const starts = [
 		'.claude',
 		...above.flatMap((dir) => [
@@ -248,12 +286,21 @@ function trustParts(
 			...(tracked(`${dir}/CLAUDE.local.md`) ? [`${dir}/CLAUDE.local.md`] : []),
 			`${dir}/.claude/CLAUDE.md`,
 			`${dir}/.claude/rules`,
-			`${dir}/.claude/skills`
+			`${dir}/.claude/skills`,
+			// Only when there, for the same reason
+			...FILES_ABOVE.map((file) => `${dir}/${file}`).filter((file) =>
+				isThere(path.join(root, file))
+			)
 		]),
+		...(topSettings &&
+		tracked(topSettings) &&
+		isThere(path.join(root, topSettings))
+			? [topSettings]
+			: []),
+		...(nested ?? []),
 		// Only when there: approvals from before stay valid without reports
 		...(fs.existsSync(path.join(root, REPORTS_DIR)) ? [REPORTS_DIR] : [])
 	];
-	const top = path.resolve(root, folders?.at(-1) ?? '');
 	const read = [
 		...CLAUDE_FILES,
 		...LOCAL_FILES,
@@ -273,7 +320,9 @@ function trustParts(
 		fileTree(root, top, tracked, starts, [...CLAUDE_FILES, ...local], paths),
 		[...doneItems],
 		prd,
-		...(models === undefined ? [] : [models])
+		...(models === undefined ? [] : [models]),
+		// Too many files to tell: never the same, so loop asks every time
+		...(nested ? [] : [randomUUID()])
 	];
 	return { tasks: text, instructions, paths };
 }
@@ -303,25 +352,6 @@ export function approvedPaths(
 	return trustParts(canonical(projectRoot), canonical(home)).paths;
 }
 
-export const DEFAULT_PROGRESS_FILE = '.taskgraph/progress.txt';
-
-/** The progress file with its folder's symlinks resolved */
-function progressPath(root: string, file: string): string {
-	const full = path.resolve(root, file);
-	return path.join(canonical(path.dirname(full)), path.basename(full));
-}
-
-/** Hash of a progress file: '' when missing or empty, undefined when it can't be read as a file */
-function progressHash(file: string): string | undefined {
-	try {
-		if (!fs.statSync(file).isFile()) return undefined; // A FIFO would block
-		const data = fs.readFileSync(file);
-		return data.length ? sha256(data) : '';
-	} catch (error) {
-		return (error as NodeJS.ErrnoException).code === 'ENOENT' ? '' : undefined;
-	}
-}
-
 /** Whether the progress file is as the approval, or an approved run since, left it */
 export function isProgressApproved(
 	projectRoot: string,
@@ -334,6 +364,33 @@ export function isProgressApproved(
 	if (hash === '') return true;
 	const entry = findEntry(home, root) as TrustEntry | undefined;
 	return hash !== undefined && entry?.progress?.[file] === hash;
+}
+
+/** Whether a custom prompt file is as the approval, or an approved run since, left it */
+export function isPromptApproved(
+	projectRoot: string,
+	run: RunFiles & { prompt: string },
+	home: string = os.homedir()
+): boolean {
+	const root = canonical(projectRoot);
+	const hash = promptHash(root, run);
+	if (hash === '') return true;
+	const entry = findEntry(home, root) as TrustEntry | undefined;
+	return (
+		hash !== undefined &&
+		entry?.prompts?.[promptPath(root, run.prompt)] === hash
+	);
+}
+
+/** The run's files that are as approved, for `keepLoopTrust` to carry over */
+export function approvedRunFiles(
+	projectRoot: string,
+	{ prompt, progressFile }: Required<RunFiles>
+): RunFiles {
+	return {
+		...(isProgressApproved(projectRoot, progressFile) && { progressFile }),
+		...(isPromptApproved(projectRoot, { prompt, progressFile }) && { prompt })
+	};
 }
 
 export function isLoopTrusted(
@@ -364,44 +421,58 @@ export function isGoTrusted(
 	return !plansTasks && isLoopTrusted(projectRoot, home);
 }
 
-/** Approve this project's tasks, instructions and progress file as they are now */
+/**
+ * Approve this project's tasks and instructions, and the run's progress and
+ * prompt files, as they are now
+ */
 export function trustLoop(
 	projectRoot: string,
 	home: string = os.homedir(),
-	progressFile: string = DEFAULT_PROGRESS_FILE
+	run: RunFiles = {}
 ): void {
 	const root = canonical(projectRoot);
 	updateTrusted(home, (trusted) =>
-		withEntry(trusted, root, home, progressFile)
+		withEntry(trusted, root, home, {
+			...run,
+			progressFile: run.progressFile ?? DEFAULT_PROGRESS_FILE
+		})
 	);
 }
 
 /**
  * The list with this project's entry for its tasks as they are now
- * @param progressFile - Recorded as it is now too; the others keep their hash
+ * @param run - Recorded as they are now too; other files keep their hash
  */
 function withEntry(
 	trusted: unknown[],
 	root: string,
 	home: string,
-	progressFile?: string
+	run: RunFiles
 ): unknown[] {
 	const old = trusted.find((e) => entryMatches(e, root)) as
 		| Partial<TrustEntry>
 		| undefined;
 	const progress = { ...old?.progress };
-	if (progressFile !== undefined) {
-		const file = progressPath(root, progressFile);
+	if (run.progressFile !== undefined) {
+		const file = progressPath(root, run.progressFile);
 		const hash = progressHash(file);
 		if (hash) progress[file] = hash;
 		else delete progress[file];
+	}
+	const prompts = { ...old?.prompts };
+	if (run.prompt !== undefined) {
+		const file = promptPath(root, run.prompt);
+		const hash = promptHash(root, run);
+		if (hash) prompts[file] = hash;
+		else delete prompts[file];
 	}
 	return [
 		...trusted.filter((e) => !entryMatches(e, root)),
 		{
 			path: root,
 			tasks: trustHash(root, canonical(home)),
-			...(Object.keys(progress).length ? { progress } : {})
+			...(Object.keys(progress).length ? { progress } : {}),
+			...(Object.keys(prompts).length ? { prompts } : {})
 		}
 	];
 }
@@ -414,7 +485,7 @@ export const TRUST_LOST =
  * Between iterations of an approved run: carry the approval over to the
  * tasks as the run left them (statuses, notes, subtasks Claude added).
  * @param run.progressFile - Carry it over to this file too: pass it only
- *   when it was approved before the run wrote to it
+ *   when it was approved before the run wrote to it. `run.prompt` likewise
  * @param run.instructions - From `instructionsHash` before the run. When
  *   they changed since, the approval stays as it was, so the next run asks:
  *   for a run whose work comes from containers
@@ -423,7 +494,7 @@ export const TRUST_LOST =
 export function keepLoopTrust(
 	projectRoot: string,
 	home: string = os.homedir(),
-	run: { progressFile?: string; instructions?: string } = {}
+	run: RunFiles & { instructions?: string } = {}
 ): boolean {
 	const root = canonical(projectRoot);
 	let kept = false;
@@ -432,9 +503,7 @@ export function keepLoopTrust(
 		const changed =
 			run.instructions !== undefined &&
 			run.instructions !== instructionsHash(root, home);
-		return kept && !changed
-			? withEntry(trusted, root, home, run.progressFile)
-			: undefined;
+		return kept && !changed ? withEntry(trusted, root, home, run) : undefined;
 	});
 	return kept;
 }

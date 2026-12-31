@@ -127,8 +127,11 @@ atomic rename.
 A `--container` run rolls the hash forward only while everything but the
 tasks is as it was at the start (`instructionsHash`). The entry also holds a
 hash per progress file, checked when the prompt attaches it
-(`attachesProgress`). A serial run rolls that one forward, after its last
-write too, only if the file was approved before the run first wrote to it.
+(`attachesProgress`), and one per custom prompt file in the repository, with
+the files it attaches (`isPromptApproved`). A serial run rolls each of those
+forward, after its last write too, only if it was approved before the run
+first wrote to it. The instructions include those in folders below the
+project (`loop-trust-nested.ts`).
 
 ## 11. Task worktree
 

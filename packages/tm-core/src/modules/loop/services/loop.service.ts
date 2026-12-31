@@ -1,5 +1,5 @@
 /**
- * @fileoverview Loop Service - Orchestrates running Claude Code iterations (sandbox or CLI mode)
+ * @fileoverview Runs Claude Code iterations (sandbox or CLI mode)
  */
 
 import { getLogger } from '../../../common/logger/index.js';
@@ -7,11 +7,12 @@ import type { TaskStatus } from '../../../common/types/index.js';
 import type { NothingReady } from '../../dependencies/index.js';
 import { isTaskPreset } from '../loop-task.js';
 import {
+	approvedRunFiles,
 	isLoopTrusted,
-	isProgressApproved,
 	keepLoopTrust,
 	TRUST_LOST
 } from '../loop-trust.js';
+import type { RunFiles } from '../loop-trust-run-files.js';
 import {
 	type ModelChoice,
 	modelArgs,
@@ -87,8 +88,8 @@ export class LoopService {
 	private _isRunning = false;
 	/** Approved via the trust file; re-stamped each iteration */
 	private approved = false;
-	/** The progress file, when it was approved before this run wrote to it */
-	private approvedProgress?: string;
+	/** Approved before this run wrote to them */
+	private approvedFiles: RunFiles = {};
 
 	constructor(options: LoopServiceOptions) {
 		this.projectRoot = options.projectRoot;
@@ -155,10 +156,7 @@ export class LoopService {
 
 		// Before the run writes to the progress file
 		this.approved = !config.sandbox && isLoopTrusted(this.projectRoot);
-		this.approvedProgress =
-			this.approved && isProgressApproved(this.projectRoot, config.progressFile)
-				? config.progressFile
-				: undefined;
+		this.approvedFiles = approvedRunFiles(this.projectRoot, config);
 		await initProgressFile(this.projectRoot, config);
 		let statuses = await this.readStatuses(config);
 		// Nothing for a task preset to work on: don't pay for an iteration to find that out
@@ -403,16 +401,12 @@ export class LoopService {
 			return await this.findReadyTask(config.tag);
 		} catch (error) {
 			// An unreadable tasks file shouldn't crash the run; trust the marker
-			this.reportError(
-				config.callbacks,
-				`Couldn't check for a ready task: ${error instanceof Error ? error.message : String(error)}`,
-				'warning'
-			);
+			this.warn(config, "Couldn't check for a ready task", error);
 			return undefined;
 		}
 	}
 
-	/** Why a task preset run over the tag has nothing to work on; undefined when it has, or that can't be told */
+	/** Why a task preset run over the tag has nothing to work on; undefined when it has or can't tell */
 	private async nothingReady(
 		config: LoopConfig
 	): Promise<NothingReady | undefined> {
@@ -420,11 +414,7 @@ export class LoopService {
 		try {
 			return await this.whyNothingReady?.(config.tag);
 		} catch (error) {
-			this.reportError(
-				config.callbacks,
-				`Couldn't check for a ready task: ${error instanceof Error ? error.message : String(error)}`,
-				'warning'
-			);
+			this.warn(config, "Couldn't check for a ready task", error);
 			return undefined;
 		}
 	}
@@ -461,12 +451,18 @@ export class LoopService {
 				config.tag
 			);
 		} catch (error) {
-			this.reportError(
-				config.callbacks,
-				`Couldn't add the iteration's spend to task ${taskId}: ${error instanceof Error ? error.message : String(error)}`,
-				'warning'
+			this.warn(
+				config,
+				`Couldn't add the iteration's spend to task ${taskId}`,
+				error
 			);
 		}
+	}
+
+	/** Report a failure the run carries on after */
+	private warn(config: LoopConfig, what: string, error: unknown): void {
+		const why = error instanceof Error ? error.message : String(error);
+		this.reportError(config.callbacks, `${what}: ${why}`, 'warning');
 	}
 
 	/** HEAD's commit, or null when there's no lookup or it fails */
@@ -474,18 +470,14 @@ export class LoopService {
 		return this.headCommit?.().catch(() => null) ?? Promise.resolve(null);
 	}
 
-	/** The tag's task statuses, or undefined when there's no lookup or the file can't be read */
+	/** The tag's task statuses; undefined with no lookup or an unreadable file */
 	private async readStatuses(
 		config: LoopConfig
 	): Promise<Map<string, TaskStatus> | undefined> {
 		try {
 			return await this.taskStatuses?.(config.tag);
 		} catch (error) {
-			this.reportError(
-				config.callbacks,
-				`Couldn't read task statuses: ${error instanceof Error ? error.message : String(error)}`,
-				'warning'
-			);
+			this.warn(config, "Couldn't read task statuses", error);
 			return undefined;
 		}
 	}
@@ -496,16 +488,15 @@ export class LoopService {
 		tasksCompleted: number,
 		idle: NothingReady
 	): Promise<LoopResult> {
-		return idle.reason === 'complete'
-			? this.finalize(config, iterations, tasksCompleted, 'all_complete')
-			: this.finalize(
-					config,
-					iterations,
-					tasksCompleted,
-					'nothing_ready',
-					undefined,
-					idle
-				);
+		const done = idle.reason === 'complete';
+		return this.finalize(
+			config,
+			iterations,
+			tasksCompleted,
+			done ? 'all_complete' : 'nothing_ready',
+			undefined,
+			done ? undefined : idle
+		);
 	}
 
 	private async finalize(
@@ -538,9 +529,7 @@ export class LoopService {
 	private keepTrust(): boolean {
 		return (
 			!this.approved ||
-			keepLoopTrust(this.projectRoot, undefined, {
-				progressFile: this.approvedProgress
-			})
+			keepLoopTrust(this.projectRoot, undefined, this.approvedFiles)
 		);
 	}
 
