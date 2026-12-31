@@ -49,8 +49,7 @@ export interface ResearchContextSummary {
 
 /** Where `research` saved the answer */
 export type ResearchSaveTarget =
-	| { kind: 'task'; id: string }
-	| { kind: 'file'; path: string };
+	{ kind: 'task'; id: string } | { kind: 'file'; path: string };
 
 /** Sorts `10, 2, 3.2` as `2, 3.2, 10` */
 export function sortTaskIds(ids: string[]): string[] {

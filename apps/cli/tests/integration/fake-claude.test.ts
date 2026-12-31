@@ -47,10 +47,18 @@ const userMessage = (text: string) => ({
 /** Run the fake once the way the SDK does and return what it wrote. */
 const run = (
 	messages: Message[],
-	{ schema, env = {} }: { schema?: object; env?: Record<string, string> } = {}
+	{
+		schema,
+		schemaArgs = (json) => ['--json-schema', json],
+		env = {}
+	}: {
+		schema?: object;
+		schemaArgs?: (json: string) => string[];
+		env?: Record<string, string>;
+	} = {}
 ) => {
 	const args = ['--output-format', 'stream-json', '--model', 'sonnet'];
-	if (schema) args.push('--json-schema', JSON.stringify(schema));
+	if (schema) args.push(...schemaArgs(JSON.stringify(schema)));
 	const res = spawnSync(process.execPath, [fakeClaude, ...args], {
 		input: `${messages.map((m) => JSON.stringify(m)).join('\n')}\n`,
 		encoding: 'utf8',
@@ -92,7 +100,10 @@ describe('fake claude program', () => {
 		]);
 	});
 
-	it('returns structured output built from the --json-schema flag', () => {
+	it.each([
+		['--json-schema <schema>', (json: string) => ['--json-schema', json]],
+		['--json-schema=<schema>', (json: string) => [`--json-schema=${json}`]]
+	])('returns structured output built from %s', (_form, schemaArgs) => {
 		const schema = {
 			type: 'object',
 			properties: {
@@ -101,7 +112,10 @@ describe('fake claude program', () => {
 			}
 		};
 
-		const { result } = run([initialize, userMessage('hi')], { schema });
+		const { result } = run([initialize, userMessage('hi')], {
+			schema,
+			schemaArgs
+		});
 
 		expect(result?.is_error).toBe(false);
 		expect(result?.structured_output).toEqual(sampleFromSchema(schema));

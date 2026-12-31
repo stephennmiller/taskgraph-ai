@@ -26,8 +26,7 @@ export interface LogObject {
  * Log callback can be either a function or a log object
  */
 export type LogCallback =
-	| ((level: string, message: string) => void)
-	| LogObject;
+	((level: string, message: string) => void) | LogObject;
 
 export interface LoggerConfig {
 	level?: LogLevel;

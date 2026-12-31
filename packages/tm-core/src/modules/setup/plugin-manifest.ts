@@ -18,8 +18,7 @@ export interface PluginManifest {
 
 /** What the installed CLI means for a plugin */
 export type PluginCliCheck =
-	| { ok: true }
-	| { ok: false; cliVersion: string; cliRange: string };
+	{ ok: true } | { ok: false; cliVersion: string; cliRange: string };
 
 /** Read `<pluginRoot>/.claude-plugin/plugin.json`, or null if it can't be */
 export function readPluginManifest(pluginRoot: string): PluginManifest | null {
