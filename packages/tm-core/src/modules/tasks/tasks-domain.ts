@@ -93,12 +93,10 @@ function nonEmpty(text: string, field: string, hint: string): string {
  * title or test strategy, a priority not in TASK_PRIORITIES or a value
  * that isn't a login.
  */
-function fieldEdits({
-	title,
-	priority,
-	assignee,
-	testStrategy
-}: FieldEditInput): TaskFieldUpdates | null {
+function fieldEdits(
+	{ title, priority, assignee, testStrategy }: FieldEditInput,
+	usesJira: boolean
+): TaskFieldUpdates | null {
 	const fields: TaskFieldUpdates = {};
 	if (title !== undefined) {
 		fields.title = nonEmpty(title, 'title', 'Give the new title as text');
@@ -122,7 +120,7 @@ function fieldEdits({
 		fields.priority = value as TaskPriority;
 	}
 	if (assignee !== undefined) {
-		fields.assignee = normalizeAssignee(assignee) ?? undefined;
+		fields.assignee = normalizeAssignee(assignee, usesJira) ?? undefined;
 	}
 	return Object.keys(fields).length > 0 ? fields : null;
 }
@@ -385,7 +383,10 @@ export class TasksDomain {
 		hooks: UpdateHooks & { onEdited?: (item: Task | Subtask) => void } = {}
 	): Promise<{ edited?: Task | Subtask; update?: UpdateTaskResult }> {
 		const { title, priority, assignee, testStrategy, ...rest } = input;
-		const fields = fieldEdits({ title, priority, assignee, testStrategy });
+		const fields = fieldEdits(
+			{ title, priority, assignee, testStrategy },
+			this.configManager.usesJira()
+		);
 		const hasPrompt = Boolean(rest.prompt?.trim());
 		if (!hasPrompt && !fields) {
 			throw Object.assign(

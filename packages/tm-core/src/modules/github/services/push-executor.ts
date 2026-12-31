@@ -262,6 +262,26 @@ export async function executePush(
 		await client.ensureLabels([...labels].map((l) => labelSpec(l, prefix)));
 	}
 
+	// One the tracker can't assign leaves the issue's assignee as it is
+	const reassigned = pending.flatMap((step) => {
+		const task = find(step)?.task;
+		const name = task && assigneeOf(task);
+		return name && name !== getLink(task, repo)?.assignee ? [name] : [];
+	});
+	const unassignable =
+		(await client.unassignable?.([...new Set(reassigned)])) ?? new Map();
+	if (unassignable.size > 0) {
+		counts.warnings.push(
+			`Not assigned in ${repo}: ${[...unassignable].map(([name, why]) => `${name} (${why})`).join(', ')}. Use an email or full name from the project`
+		);
+	}
+	const assigneeFor = (task: SyncTask['task']) => {
+		const name = assigneeOf(task);
+		return name && unassignable.has(name)
+			? getLink(task, repo)?.assignee
+			: name;
+	};
+
 	const creates = pending.filter((s) => s.action === 'create');
 	// A deferred or cancelled task's new issue stays out of the milestone (#1214)
 	const inMilestone = (step: PlanStep) =>
@@ -286,7 +306,7 @@ export async function executePush(
 		const target = find(step);
 		if (!target) continue;
 		const rendered = render(target, step);
-		const assignee = assigneeOf(target.task);
+		const assignee = assigneeFor(target.task);
 		const milestone = inMilestone(step) ? milestoneOf.get(step.tag) : undefined;
 		const type = typeOf.get(step.tag);
 		await pace();
@@ -337,7 +357,7 @@ export async function executePush(
 		const rendered = render(target, step);
 		const { base: status } = statusOf(target, step);
 		const hash = hashIssue(rendered);
-		const assignee = assigneeOf(target.task);
+		const assignee = assigneeFor(target.task);
 		const reassign = assignee !== link.assignee;
 		// An unchanged issue still records a details choice made now (links saved before #1181)
 		const remember =
@@ -439,6 +459,8 @@ export async function executePush(
 		);
 		if (closed) counts.closed++;
 	}
+
+	counts.warnings.push(...(client.notes ?? []));
 
 	if (refused.length > 0) {
 		throw errorWithHint(

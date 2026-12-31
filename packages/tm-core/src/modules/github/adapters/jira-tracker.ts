@@ -7,7 +7,7 @@ import {
 	ERROR_CODES,
 	errorWithHint
 } from '../../../common/errors/taskgraph-error.js';
-import type { IssueClient, IssueTracker } from './issue-tracker.interface.js';
+import type { IssueTracker } from './issue-tracker.interface.js';
 import { JiraClient, type JiraClientOptions } from './jira-client.js';
 import {
 	JIRA_SIGN_IN_HINT,
@@ -18,7 +18,6 @@ import {
 export class JiraTracker implements IssueTracker {
 	readonly name = 'Jira';
 	readonly signInHint = JIRA_SIGN_IN_HINT;
-	readonly noAssignees = true;
 	private readonly config: JiraConfig;
 
 	/**
@@ -53,9 +52,14 @@ export class JiraTracker implements IssueTracker {
 			);
 	}
 
-	/** Jira names people by account, which tasks don't hold yet (#1312) */
-	async viewer(): Promise<null> {
-		return null;
+	/** The account's display name: Jira has no logins */
+	async viewer(): Promise<string | null> {
+		return this.client(this.config.project, 10_000)
+			.viewerName()
+			.then(
+				(name) => name || null,
+				() => null
+			);
 	}
 
 	/** The project config.json names; a checkout doesn't say */
@@ -63,11 +67,10 @@ export class JiraTracker implements IssueTracker {
 		return this.config.project;
 	}
 
-	client(repo: string, timeoutMs?: number): IssueClient {
-		const { host, statuses } = this.config;
+	client(repo: string, timeoutMs?: number): JiraClient {
+		const { project: _, ...config } = this.config;
 		return new JiraClient(repo, {
-			host,
-			statuses,
+			...config,
 			labelPrefix: this.labelPrefix,
 			timeoutMs,
 			...this.overrides

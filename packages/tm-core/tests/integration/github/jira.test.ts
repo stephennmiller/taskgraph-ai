@@ -469,11 +469,4 @@ describe('Jira Cloud', () => {
 		});
 		expect(inJira()[1]).toBe('Done');
 	});
-
-	it('leaves task assignees alone', async () => {
-		await push();
-		await pull();
-
-		expect((await readTask('1')).assignee).toBe('jane');
-	});
 });

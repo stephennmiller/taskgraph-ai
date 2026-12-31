@@ -21,4 +21,13 @@ describe('normalizeAssignee', () => {
 			);
 		}
 	});
+
+	it('takes a name or an email for a project on Jira', () => {
+		expect(normalizeAssignee(' Zoë O’Neil ', true)).toBe('zoë o’neil');
+		expect(normalizeAssignee('Jane@Acme.test', true)).toBe('jane@acme.test');
+		expect(normalizeAssignee(' ', true)).toBeNull();
+		expect(() => normalizeAssignee('a\u001b[2Jb', true)).toThrow(
+			/isn't a name or email/
+		);
+	});
 });
