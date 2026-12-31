@@ -9,7 +9,8 @@ import {
 } from '../../../common/errors/taskgraph-error.js';
 import { stripTerminalControls } from '../../../common/utils/terminal-text.js';
 import type { IssueClient } from '../adapters/issue-tracker.interface.js';
-import type { RemoteIssue } from '../types.js';
+import type { IssueRef, RemoteIssue } from '../types.js';
+import { issueRef } from './issue-renderer.js';
 
 /**
  * Move the issue from the last synced assignee (`base`) to the task's,
@@ -30,7 +31,7 @@ export async function reassignIssue(
 		taskId
 	}: {
 		repo: string;
-		number: number;
+		number: IssueRef;
 		base: string | undefined;
 		assignee: string | undefined;
 		taskId: string;
@@ -48,7 +49,7 @@ export async function reassignIssue(
 		if (base && !heldBy(issue, assignee)) {
 			throw errorWithHint(
 				ERROR_CODES.API_ERROR,
-				`${stripTerminalControls(assignee)} could not be assigned to issue #${number}`,
+				`${stripTerminalControls(assignee)} could not be assigned to issue ${issueRef(number)}`,
 				assigneeHint(assignee, repo, taskId)
 			);
 		}

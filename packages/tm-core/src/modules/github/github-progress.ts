@@ -42,6 +42,7 @@ import { sentOf, writeProgress } from './services/progress-writer.js';
 import { getLink } from './services/sync-planner.js';
 import type {
 	GitHubLink,
+	IssueRef,
 	PullPlan,
 	PushPlan,
 	RemoteIssue,
@@ -421,7 +422,7 @@ export class GitHubProgress {
 		tag: string | undefined,
 		tasks: SyncTask[],
 		remote: RemoteIssue[],
-		linkedElsewhere: ReadonlySet<number>,
+		linkedElsewhere: ReadonlySet<IssueRef>,
 		dryRun = false
 	): Promise<SyncTask[]> {
 		if (!this.enabled) return tasks;

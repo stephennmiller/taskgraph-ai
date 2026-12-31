@@ -59,6 +59,18 @@ GitHub to GitLab, push opens new issues there and links the tasks to them.
 
 ## Self-managed GitLab
 
+A host without `gitlab` in its name needs the tracker named in
+`.taskgraph/config.json`:
+
+```json
+{
+  "issues": { "tracker": "gitlab" }
+}
+```
+
+`"github"` picks GitHub whatever the remote is. Without the setting, the
+`origin` remote decides.
+
 Sign in with `glab auth login --hostname gitlab.example.com`. A token in
 `GITLAB_TOKEN` is used only for `gitlab.com`, or for the host in `GITLAB_HOST`.
 A host on a custom HTTPS port isn't supported.

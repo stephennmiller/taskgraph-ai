@@ -11,13 +11,19 @@ import { assigneeOf } from '../../tasks/utils/assignee.js';
 import { parseTaskIds } from '../../tasks/validation/task-id.js';
 import type {
 	GitHubLink,
+	IssueRef,
 	OrphanIssue,
 	PlanStep,
 	PushPlan,
 	RemoteIssue,
 	SyncTask
 } from '../types.js';
-import { hashIssue, parseMarker, renderIssue } from './issue-renderer.js';
+import {
+	hashIssue,
+	issueRef,
+	parseMarker,
+	renderIssue
+} from './issue-renderer.js';
 import { sameStatus, statusFromIssue, statusToPush } from './issue-status.js';
 
 export interface PlanInput {
@@ -33,13 +39,13 @@ export interface PlanInput {
 	 * Issues linked to a task outside `tasks` (another tag's, or archived):
 	 * neither orphans nor free to relink, whatever their marker says (#1285)
 	 */
-	linkedElsewhere?: ReadonlySet<number>;
+	linkedElsewhere?: ReadonlySet<IssueRef>;
 	/** Login push runs as; a lost link is recovered only from its issues */
 	viewer?: string;
 	/** `github.labelPrefix`; defaults to `taskgraph` */
 	labelPrefix?: string;
 	/** An open pull request that closes the issue, by issue number (#1227) */
-	closing?: ReadonlyMap<number, number>;
+	closing?: ReadonlyMap<IssueRef, number>;
 }
 
 const keyOf = (tag: string, id: string) => `${tag}\u0000${id}`;
@@ -51,7 +57,10 @@ export const sameRepo = (a: string, b: string) =>
 /** The stored link to any repo, if it is one */
 export const storedLink = (task: Task) => {
 	const link = task.metadata?.github as GitHubLink | undefined;
-	return typeof link?.issueNumber === 'number' && typeof link.repo === 'string'
+	return link &&
+		(typeof link.issueNumber === 'number' ||
+			(typeof link.issueNumber === 'string' && link.issueNumber !== '')) &&
+		typeof link.repo === 'string'
 		? link
 		: undefined;
 };
@@ -89,7 +98,7 @@ export function closableIssues(
 	tasks: SyncTask[],
 	repo: string,
 	remote: RemoteIssue[]
-): number[] {
+): IssueRef[] {
 	const open = new Set(
 		remote.filter((i) => i.state === 'open').map((i) => i.number)
 	);
@@ -126,7 +135,7 @@ export function planSync(input: PlanInput): PushPlan {
 	}
 
 	// Pass 1: decide where each task's issue is (metadata, marker, or none)
-	const numbers = new Map<string, Map<string, number>>();
+	const numbers = new Map<string, Map<string, IssueRef>>();
 	const found = tasks.map(({ tag, task }) => {
 		const id = String(task.id);
 		const link = getLink(task, repo);
@@ -185,7 +194,7 @@ export function planSync(input: PlanInput): PushPlan {
 					? {}
 					: {
 							pullRequest,
-							reason: `#${number} stays open until pull request #${pullRequest} merges`
+							reason: `${issueRef(number)} stays open until pull request #${pullRequest} merges`
 						};
 			const hashWith = (s: Task['status']) =>
 				hashIssue(

@@ -4,7 +4,7 @@
  */
 
 import type { TasksDomain } from '../../tasks/tasks-domain.js';
-import type { GitHubLink, SyncTask } from '../types.js';
+import type { GitHubLink, RemoteIssue, SyncTask } from '../types.js';
 import { getLink, sameRepo, storedLink } from './sync-planner.js';
 
 /** Repos links point at other than `repo`, one per name: maybe its old names */
@@ -85,6 +85,32 @@ export async function followRenames(
 	return relinkRenamed(tasks, repo, oldNames);
 }
 
+/** Whether two links are to one issue, even if its key changed between them */
+const sameIssue = (a: GitHubLink, b: GitHubLink) =>
+	a.issueId !== undefined && b.issueId !== undefined
+		? a.issueId === b.issueId
+		: a.issueNumber === b.issueNumber;
+
+/**
+ * Point links at their issue's current key, in memory, by its stable ID:
+ * a key changes with its project's. The next push that writes the task saves it
+ */
+export function followMoves(tasks: SyncTask[], remote: RemoteIssue[]): void {
+	const byId = new Map(
+		remote.flatMap((i) => (i.id ? [[i.id, i] as const] : []))
+	);
+	if (byId.size === 0) return;
+	for (const { task } of tasks) {
+		const link = storedLink(task);
+		const issue = link?.issueId ? byId.get(link.issueId) : undefined;
+		if (!link || !issue || issue.number === link.issueNumber) continue;
+		task.metadata = {
+			...task.metadata,
+			github: { ...link, issueNumber: issue.number, url: issue.url }
+		};
+	}
+}
+
 /** Save the new repo name in the links followRenames changed, and nothing else */
 export async function saveRenamed(
 	tasks: Pick<TasksDomain, 'modifyTask'>,
@@ -92,13 +118,13 @@ export async function saveRenamed(
 	renamed: SyncTask[]
 ): Promise<void> {
 	for (const { tag, task } of renamed) {
-		const issueNumber = getLink(task, repo)?.issueNumber;
+		const issue = getLink(task, repo);
 		await tasks.modifyTask(
 			task.id,
 			(current) => {
 				const link = current.metadata?.github as GitHubLink | undefined;
 				// Unlinked or relinked since it was read: that change wins
-				if (!link || link.issueNumber !== issueNumber) return {};
+				if (!link || !(issue && sameIssue(link, issue))) return {};
 				return {
 					metadata: { ...current.metadata, github: renamedLink(link, repo) }
 				};

@@ -129,6 +129,12 @@ export class TmCore {
 			// Wire up cross-domain dependencies
 			// GitHubDomain reads and writes task links through TasksDomain
 			this._github = new GitHubDomain(this._projectPath, {
+				getTracker: () =>
+					(
+						this._configManager.getConfig() as {
+							issues?: { tracker?: unknown };
+						}
+					).issues?.tracker,
 				getActiveTag: () => this._configManager.getActiveTag(),
 				getMilestones: () => this._configManager.getGitHubMilestones(),
 				getIssueTypes: () => this._configManager.getGitHubIssueTypes(),

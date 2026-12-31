@@ -14,6 +14,6 @@ export { GitHubTracker } from './adapters/github-tracker.js';
 export { GitLabTracker } from './adapters/gitlab-tracker.js';
 export { GlabCliClient } from './adapters/glab-cli-client.js';
 export { GhCliClient } from './adapters/gh-cli-client.js';
-export { renderIssue } from './services/issue-renderer.js';
+export { issueRef, renderIssue } from './services/issue-renderer.js';
 export { planSync } from './services/sync-planner.js';
 export type * from './types.js';

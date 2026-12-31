@@ -12,7 +12,12 @@ import { assigneeOf } from '../../tasks/utils/assignee.js';
 import type { IssueClient } from '../adapters/issue-tracker.interface.js';
 import type { GitHubLink, PlanStep, RemoteIssue, SyncTask } from '../types.js';
 import { reassignIssue } from './issue-assignee.js';
-import { isTaskgraphLabel, labelSpec, renderIssue } from './issue-renderer.js';
+import {
+	issueRef,
+	isTaskgraphLabel,
+	labelSpec,
+	renderIssue
+} from './issue-renderer.js';
 import { statusToPush } from './issue-status.js';
 import { planProjectBoard, syncProjectBoard } from './project-board.js';
 import { closingPullRequests } from './push-checks.js';
@@ -76,7 +81,7 @@ export async function writeProgress(input: ProgressWrite): Promise<string[]> {
 				throw error;
 			}
 			warnings.push(
-				`Issue #${link.issueNumber} of task ${id} is gone; push recreates it`
+				`Issue ${issueRef(link.issueNumber)} of task ${id} is gone; push recreates it`
 			);
 			continue;
 		}

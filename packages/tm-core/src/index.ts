@@ -169,12 +169,14 @@ export {
 	GitLabTracker,
 	GhCliClient,
 	GlabCliClient,
+	issueRef,
 	renderIssue,
 	planSync
 } from './modules/github/index.js';
 export type {
 	BlockedByStep,
 	IssueClient,
+	IssueRef,
 	IssueTracker,
 	GitHubDomainOptions,
 	GitHubLink,

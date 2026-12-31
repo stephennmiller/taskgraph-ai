@@ -5,6 +5,7 @@
  */
 
 import type {
+	IssueRef,
 	IssueState,
 	IssueStateReason,
 	LabelSpec,
@@ -56,9 +57,9 @@ export interface ProjectIssue {
 /** The issue tracker a project syncs with, and how to reach it */
 export interface IssueTracker {
 	/** Name shown to people, such as `GitHub` */
-	readonly name: 'GitHub' | 'GitLab';
+	readonly name: string;
 	/** Its CLI, which sign-in and repo hints name: `gh` or `glab` */
-	readonly cli: 'gh' | 'glab';
+	readonly cli: string;
 	/** Saved in each link as `host`; GitHub links have none */
 	readonly linkHost?: string;
 	/** Is the tracker's CLI installed and signed in */
@@ -70,6 +71,15 @@ export interface IssueTracker {
 	client(repo: string): IssueClient;
 }
 
+/**
+ * What push, pull and import do to a tracker's issues. A method for
+ * something the tracker doesn't have (boards, milestones, closing pull
+ * requests, ...) throws NOT_IMPLEMENTED, and the sync goes on without it.
+ *
+ * An issue body's first line is the hidden marker naming its task (see
+ * `markerFor`). A tracker that can't hide a line in the body takes it off,
+ * keeps it elsewhere, and puts it back in every `RemoteIssue.body`.
+ */
 export interface IssueClient {
 	getRepo(): Promise<RepoInfo>;
 	/** Login of the account the client acts as */
@@ -77,12 +87,12 @@ export interface IssueClient {
 	/** Issues carrying the label (any label when omitted), open and closed by default */
 	listIssues(label?: string, state?: 'open' | 'all'): Promise<RemoteIssue[]>;
 	/** One issue, open or closed */
-	getIssue(number: number): Promise<RemoteIssue>;
+	getIssue(number: IssueRef): Promise<RemoteIssue>;
 	createIssue(input: CreateIssueInput): Promise<RemoteIssue>;
-	updateIssue(number: number, input: UpdateIssueInput): Promise<RemoteIssue>;
+	updateIssue(number: IssueRef, input: UpdateIssueInput): Promise<RemoteIssue>;
 	/** Add or remove these assignees, leaving the issue's others alone */
 	changeAssignees(
-		number: number,
+		number: IssueRef,
 		change: 'add' | 'remove',
 		logins: string[]
 	): Promise<RemoteIssue>;
@@ -97,13 +107,13 @@ export interface IssueClient {
 	 * that doesn't exist is left out. Throws where GitHub has no issue
 	 * dependencies
 	 */
-	getBlockedBy(numbers: number[]): Promise<Map<number, IssueRelations>>;
+	getBlockedBy(numbers: IssueRef[]): Promise<Map<IssueRef, IssueRelations>>;
 	/**
 	 * The open pull requests that close each issue when they merge (a
 	 * closing keyword or a manual link), by issue number; issues with none
 	 * are left out (#1227)
 	 */
-	getClosingPullRequests(numbers: number[]): Promise<Map<number, number[]>>;
+	getClosingPullRequests(numbers: IssueRef[]): Promise<Map<IssueRef, number[]>>;
 	/** Add or remove one "blocked by" relationship, by node ids */
 	changeBlockedBy(
 		change: 'add' | 'remove',
@@ -121,10 +131,10 @@ export interface IssueClient {
 	): Promise<ProjectBoard | null>;
 	/** Each issue's node id and item on board `projectId`; missing issues left out */
 	getProjectItems(
-		numbers: number[],
+		numbers: IssueRef[],
 		projectId: string,
 		fieldNames: Record<BoardField, string>
-	): Promise<Map<number, ProjectIssue>>;
+	): Promise<Map<IssueRef, ProjectIssue>>;
 	/** Add an issue to a board; returns the new item's id */
 	addToProject(projectId: string, contentId: string): Promise<string>;
 	/** Set a single-select field on a board item */

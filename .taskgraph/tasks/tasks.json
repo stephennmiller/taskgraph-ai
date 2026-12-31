@@ -1751,6 +1751,75 @@
         "updatedAt": "2026-12-19T16:54:32.009Z",
         "createdAt": "2026-12-19T16:09:26.452Z",
         "id": "134"
+      },
+      {
+        "title": "Jira integration (#1309)",
+        "description": "Sync tasks with Jira Cloud issues as issues sync does with GitHub and GitLab. Phases #1310-#1313.",
+        "status": "pending",
+        "priority": "medium",
+        "dependencies": [
+          "139"
+        ],
+        "details": "",
+        "testStrategy": "",
+        "subtasks": [],
+        "createdAt": "2026-12-31T21:14:11.417Z",
+        "id": "135"
+      },
+      {
+        "title": "Jira phase 1: trackers with string keys, outside the git remote (#1310)",
+        "description": "IssueRef keys and stable IDs in links, issues.tracker in config.json, trackers that lack boards, milestones or closing pull requests.",
+        "status": "done",
+        "priority": "medium",
+        "dependencies": [],
+        "details": "",
+        "testStrategy": "",
+        "subtasks": [],
+        "updatedAt": "2026-12-31T21:14:27.474Z",
+        "createdAt": "2026-12-31T21:14:11.548Z",
+        "id": "136"
+      },
+      {
+        "title": "Jira phase 2: push, pull and import with Jira Cloud (#1311)",
+        "description": "REST v3 client, sign-in from environment variables, ADF bodies, issue-property marker, workflow transitions.",
+        "status": "pending",
+        "priority": "medium",
+        "dependencies": [
+          "136"
+        ],
+        "details": "",
+        "testStrategy": "",
+        "subtasks": [],
+        "createdAt": "2026-12-31T21:14:11.683Z",
+        "id": "137"
+      },
+      {
+        "title": "Jira phase 3: dependencies, priority, assignee and issue type (#1312)",
+        "description": "Issue links for dependencies, priority names, accountId assignees, issue type config.",
+        "status": "pending",
+        "priority": "medium",
+        "dependencies": [
+          "137"
+        ],
+        "details": "",
+        "testStrategy": "",
+        "subtasks": [],
+        "createdAt": "2026-12-31T21:14:11.799Z",
+        "id": "138"
+      },
+      {
+        "title": "Jira phase 4: command, docs and a live run (#1313)",
+        "description": "Command text, docs, and a live run on a Jira Cloud site.",
+        "status": "pending",
+        "priority": "medium",
+        "dependencies": [
+          "138"
+        ],
+        "details": "",
+        "testStrategy": "",
+        "subtasks": [],
+        "createdAt": "2026-12-31T21:14:11.963Z",
+        "id": "139"
       }
     ],
     "metadata": {
@@ -1762,7 +1831,7 @@
       "tags": [
         "master"
       ],
-      "highestId": 129
+      "highestId": 139
     }
   }
 }

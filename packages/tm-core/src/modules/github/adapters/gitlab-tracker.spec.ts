@@ -57,6 +57,23 @@ describe('detectTracker', () => {
 		expect(detectTracker(repoWithOrigin()).name).toBe('GitHub');
 	});
 
+	it('goes by issues.tracker from config.json before the remote', async () => {
+		const dir = repoWithOrigin('git@code.example.com:acme/app.git');
+		const gitlab = detectTracker(dir, 'gitlab');
+		expect(gitlab.name).toBe('GitLab');
+		expect(gitlab.linkHost).toBe('code.example.com');
+		expect(await gitlab.detectRepo()).toBe('acme/app');
+		expect(
+			detectTracker(repoWithOrigin('git@gitlab.com:a/b.git'), 'github').name
+		).toBe('GitHub');
+	});
+
+	it('names the setting when it is not a tracker', () => {
+		expect(() => detectTracker(repoWithOrigin(), 'jra')).toThrow(
+			/issues\.tracker in \.taskgraph\/config\.json is "jra"/
+		);
+	});
+
 	it('asks a host nothing until glab is signed in to it', async () => {
 		const dir = repoWithOrigin('https://gitlab.evil.test/x/y.git');
 		const log = path.join(dir, 'calls');

@@ -24,7 +24,7 @@ import {
 	planBlockedBy
 } from './services/blocked-by.js';
 import { importedDetails, planImport } from './services/import-planner.js';
-import { DEFAULT_LABEL_PREFIX } from './services/issue-renderer.js';
+import { DEFAULT_LABEL_PREFIX, issueRef } from './services/issue-renderer.js';
 import {
 	type BoardPlan,
 	planProjectBoard,
@@ -35,10 +35,15 @@ import { recordAssignee, recordPull } from './services/pull-recorder.js';
 import {
 	branchWarning,
 	closingPullRequests,
+	isNotImplemented,
 	viewerOf
 } from './services/push-checks.js';
 import { executePush } from './services/push-executor.js';
-import { followRenames, saveRenamed } from './services/repo-rename.js';
+import {
+	followMoves,
+	followRenames,
+	saveRenamed
+} from './services/repo-rename.js';
 import {
 	assertStillNew,
 	closableIssues,
@@ -90,11 +95,13 @@ export class GitHubDomain {
 
 	/** Read on first use, so commands that never sync don't run git */
 	private get tracker(): IssueTracker {
-		this.detected ??= this.options.tracker ?? detectTracker(this.projectRoot);
+		this.detected ??=
+			this.options.tracker ??
+			detectTracker(this.projectRoot, this.options.getTracker?.());
 		return this.detected;
 	}
 
-	/** GitHub or GitLab, from the git remote */
+	/** GitHub or GitLab, from config.json or the git remote */
 	get trackerName(): IssueTracker['name'] {
 		return this.tracker.name;
 	}
@@ -313,10 +320,12 @@ export class GitHubDomain {
 		const assigneeOf = (step: ImportStep) =>
 			byNumber.get(step.issueNumber)?.assignees[0];
 		const host = this.tracker.linkHost;
+		const issueIdOf = (step: ImportStep) => byNumber.get(step.issueNumber)?.id;
 		const linkFor = (step: ImportStep, assignee?: string): GitHubLink => ({
 			repo,
 			...(host && { host }),
 			issueNumber: step.issueNumber,
+			...(issueIdOf(step) && { issueId: issueIdOf(step) }),
 			url: step.url,
 			syncedAt,
 			lastPushedStatus: 'pending',
@@ -354,8 +363,8 @@ export class GitHubDomain {
 		const stored = await tasksDomain.append(
 			creates.map((step, i) => ({
 				id: String(firstId + i),
-				title: `${step.title} (#${step.issueNumber})`,
-				description: `${this.trackerName} issue #${step.issueNumber}`,
+				title: `${step.title} (${issueRef(step.issueNumber)})`,
+				description: `${this.trackerName} issue ${issueRef(step.issueNumber)}`,
 				details: importedDetails(
 					step,
 					this.trackerName,
@@ -440,9 +449,10 @@ export class GitHubDomain {
 		const renamed = (
 			await this.followRenames(repo, [...tasks, ...elsewhere])
 		).filter((t) => tasks.includes(t));
-		const linkedElsewhere = new Set(linkedIssueNumbers(elsewhere, repo));
 		const labelPrefix = this.options.getLabelPrefix?.() ?? DEFAULT_LABEL_PREFIX;
 		const remote = await client.listIssues(labelPrefix);
+		followMoves([...tasks, ...elsewhere], remote);
+		const linkedElsewhere = new Set(linkedIssueNumbers(elsewhere, repo));
 		const wanted = wantedTaskIds(options.taskIds, tasks);
 		tasks = await this.progress.relink(
 			repo,
@@ -514,10 +524,7 @@ export class GitHubDomain {
 			);
 			plan.blockedBy = planBlockedBy(repo, plan.steps, tasks, relations);
 		} catch (error) {
-			if (
-				!(error instanceof TaskGraphError) ||
-				error.code !== ERROR_CODES.NOT_IMPLEMENTED
-			) {
+			if (!isNotImplemented(error)) {
 				plan.warnings = [...warnings, blockedByWarning(error)];
 			}
 		}
