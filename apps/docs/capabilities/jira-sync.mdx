@@ -34,7 +34,8 @@ Data Center and custom domains aren't supported.
    it out of `config.json`.
 
 4. Run `taskgraph doctor`. Its Jira line says whether the project can be
-   opened, and what to fix when it can't.
+   opened, and what to fix when it can't. Without the two variables, `doctor`
+   exits 1.
 
 A `jira` section makes `taskgraph issues` use Jira. To keep the section and use
 GitHub or GitLab, set `"issues": { "tracker": "github" }` or `"gitlab"`.
@@ -64,10 +65,13 @@ takes a project key: `--repo OPS`.
 | Dependencies | `Blocks` links | Yes | No |
 | Tag | Label | Yes | No |
 
-Push doesn't undo what someone changed in Jira. Someone assigned there stays,
-and the push says so. A priority changed there stays until the task's own
-priority changes. A link someone made stays, and one they removed isn't made
-again.
+Pushing a changed task overwrites its issue's summary and description, so put
+notes in a Jira comment instead. When the status changed on both sides, the
+task's status wins.
+
+Push keeps other changes made in Jira. Someone assigned there stays, and the
+push says so. A priority changed there stays until the task's own priority
+changes. A link someone made stays, and one they removed isn't made again.
 
 Milestones, project boards and `taskgraph issues progress on` don't work with
 Jira.

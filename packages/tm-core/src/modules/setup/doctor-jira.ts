@@ -10,6 +10,7 @@ import {
 import { ConfigManager } from '../config/managers/config-manager.js';
 import type { JiraClientOptions } from '../github/adapters/jira-client.js';
 import { JiraTracker } from '../github/adapters/jira-tracker.js';
+import { labelPrefixFrom } from '../github/services/issue-renderer.js';
 import type { DoctorCheck, DoctorProblem } from './doctor.js';
 
 const PROBLEMS: Record<string, DoctorProblem> = {
@@ -31,9 +32,13 @@ export async function checkJira(
 		return [];
 	}
 	if (!config.usesJira()) return [];
-	const { jira } = config.getConfig() as { jira?: unknown };
+	const { jira, github } = config.getConfig() as {
+		jira?: unknown;
+		github?: unknown;
+	};
 	try {
-		const detail = await new JiraTracker(jira, '', overrides).check();
+		const labels = labelPrefixFrom(github);
+		const detail = await new JiraTracker(jira, labels, overrides).check();
 		return [{ name: 'jira', status: 'pass', detail }];
 	} catch (error) {
 		const { message, code, hint } = error as TaskGraphError & { hint?: string };

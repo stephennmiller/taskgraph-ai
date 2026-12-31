@@ -59,4 +59,16 @@ describe('checkJira', () => {
 			}
 		]);
 	});
+
+	it('fails on a label prefix Jira would refuse, as push does', async () => {
+		const [found] = await check({
+			jira: JIRA,
+			github: { labelPrefix: 'my tg' }
+		});
+		expect(found).toMatchObject({
+			status: 'fail',
+			problem: 'invalid',
+			reason: { message: expect.stringContaining("can't hold spaces") }
+		});
+	});
 });
