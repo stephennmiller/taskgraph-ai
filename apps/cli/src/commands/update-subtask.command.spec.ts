@@ -75,8 +75,7 @@ describe('update-subtask', () => {
 				id: '5.2',
 				prompt: 'Aliases',
 				research: true,
-				tag: 'feature',
-				outputType: 'cli'
+				tag: 'feature'
 			},
 			expect.any(Object)
 		);

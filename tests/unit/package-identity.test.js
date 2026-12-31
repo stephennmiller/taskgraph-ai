@@ -17,7 +17,7 @@ const read = (relPath) => fs.readFileSync(path.join(rootDir, relPath), 'utf8');
 const PREVIOUS_NAME = new RegExp(['task', '[-_ ]?', 'master'].join(''), 'i');
 
 // Files where the package name or repo owner does real work at runtime
-// (registry lookups, installs, root detection, MCP launch, release links).
+// (registry lookups, installs, root detection, release links).
 const IDENTITY_FILES = [
 	'package.json',
 	'.github/scripts/utils.mjs',
@@ -29,8 +29,6 @@ const IDENTITY_FILES = [
 	'apps/cli/src/utils/auto-update/install.ts',
 	'apps/cli/src/utils/auto-update/restart.ts',
 	'apps/cli/src/ui/components/brand-banner.component.ts',
-	'.mcp.json',
-	'apps/mcp/src/shared/utils.ts',
 	'packages/tm-core/src/common/constants/index.ts',
 	'packages/tm-core/src/modules/loop/presets/default.ts',
 	'packages/claude-code-plugin/commands/init.md',
@@ -41,7 +39,6 @@ const IDENTITY_FILES = [
 const SOURCE_DIRS = [
 	'scripts',
 	'apps/cli/src',
-	'apps/mcp/src',
 	'packages/tm-core/src',
 	'packages/tm-profiles/src'
 ];
@@ -72,17 +69,13 @@ describe('package identity', () => {
 	});
 
 	test('ships the taskgraph binaries', () => {
-		expect(Object.keys(pkg.bin).sort()).toEqual([
-			'taskgraph',
-			'taskgraph-ai',
-			'taskgraph-mcp'
-		]);
+		expect(Object.keys(pkg.bin).sort()).toEqual(['taskgraph', 'taskgraph-ai']);
 	});
 
-	test('`npx -y taskgraph-ai` launches the MCP server', () => {
-		// npx runs the bin named like the package, and generated MCP configs rely on it
-		expect(pkg.bin[pkg.name]).toBe('dist/mcp-server.js');
-		expect(pkg.bin['taskgraph-mcp']).toBe(pkg.bin[pkg.name]);
+	test('`npx taskgraph-ai` runs the CLI', () => {
+		// npx runs the bin named like the package
+		expect(pkg.bin[pkg.name]).toBe('dist/taskgraph.js');
+		expect(pkg.bin.taskgraph).toBe(pkg.bin[pkg.name]);
 	});
 
 	test('repository and bugs point at this repo, homepage not at upstream', () => {

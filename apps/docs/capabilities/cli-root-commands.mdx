@@ -37,8 +37,6 @@ With the plugin installed, ask Claude in plain language. The same actions as sla
 | Plan and build this PRD     | (terminal only)                       | `taskgraph go <prd-file>`                          |
 | Research ...                | (research skill)                      | `taskgraph research "JWT best practices"`          |
 
-If you use the MCP server instead, research, tags and the dependency editing tools (`add_dependency`, `remove_dependency`, `validate_dependencies`, `fix_dependencies`) load only with `TASKGRAPH_TOOLS=all`. `dependency_analysis` is in `standard` (see [MCP tool tiers](/capabilities/mcp#tool-tiers-at-a-glance)), and everything else here works with `standard`.
-
 ### Slash commands
 
 Install the plugin and they appear as `/taskgraph:<name>`. `taskgraph init` does not write slash commands. To see them all, type `/taskgraph` in Claude Code.
@@ -86,7 +84,7 @@ For Tab completion of commands, flags, task IDs, tags and statuses in bash, zsh 
 
 ### Keep it organized
 
-- **Tags** keep separate task lists per branch, feature or experiment. Ask Claude `Make a tag for the auth rewrite`. The CLI commands are `taskgraph tags`, `taskgraph tags add` and `taskgraph tags use` (MCP: `list_tags`, `add_tag`, `use_tag`).
+- **Tags** keep separate task lists per branch, feature or experiment. Ask Claude `Make a tag for the auth rewrite`. The CLI commands are `taskgraph tags`, `taskgraph tags add` and `taskgraph tags use`.
 - **Dependencies** decide what counts as "next". If the graph looks wrong, ask Claude `Check the task dependencies and fix any problems`.
 - **Statuses:** `pending`, `in-progress`, `review`, `done`, `blocked`, `deferred`, `cancelled`.
 - **Task IDs** look like `3` for a task and `3.2` for a subtask.

@@ -32,7 +32,7 @@ export const MAX_CLARIFYING_QUESTIONS = 5;
 
 export const CLARIFICATIONS_HEADING = '## Clarifications';
 
-/** The most answers one `--answers` file or MCP call may save */
+/** The most answers one `--answers` file may save */
 export const MAX_CLARIFICATION_ANSWERS = 25;
 
 /** The longest question or answer, in characters, that is saved in the PRD */
@@ -285,7 +285,7 @@ function invalidAnswers(message: string): TaskGraphError {
 }
 
 /**
- * Read answers given as JSON (`parse-prd --answers`, MCP `clarifications`).
+ * Read answers given as JSON (`parse-prd --answers`).
  *
  * Takes the output of `parse-prd --clarify --json` with an `answer` added to
  * each question, or a plain array of `{question, answer}`. A question with no

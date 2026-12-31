@@ -171,8 +171,7 @@ export class AddTaskCommand extends Command {
 					research: options.research,
 					acceptanceCriteria: options.ac,
 					assignee: options.assignee,
-					tag,
-					outputType: 'cli'
+					tag
 				},
 				{
 					onWarning: (message) =>

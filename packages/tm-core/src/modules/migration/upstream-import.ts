@@ -55,7 +55,6 @@ const CLAUDE_MODELS = ['opus', 'sonnet', 'haiku'] as const;
 const KEPT_CLAUDE_CODE_SETTINGS = ['maxTurns', 'disallowedTools'];
 
 const KEPT_GLOBAL_SETTINGS = [
-	'logLevel',
 	'debug',
 	'defaultNumTasks',
 	'defaultSubtasks',

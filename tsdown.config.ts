@@ -38,23 +38,16 @@ const shared = mergeConfig(baseConfig, {
 	env: getBuildTimeEnvs()
 });
 
-// The CLI and the MCP server are built separately so they share no chunks.
-// The CLI imports most of its code on demand (#248), and from one build
-// rolldown placed modules both need in dist/mcp-server.js, so running a CLI
-// command started the MCP server.
-export default defineConfig([
-	{
-		...shared,
-		entry: { taskgraph: 'scripts/dev.js' },
-		copy: ['assets'],
-		// @tm/core in one chunk. Left to itself, rolldown may put a core module
-		// in the chunk of whichever lazy import uses it, such as the AI
-		// provider's, and loading core then loads the AI SDK too.
-		outputOptions: {
-			codeSplitting: {
-				groups: [{ name: 'tm-core', test: /[\\/]packages[\\/]tm-core[\\/]/ }]
-			}
+export default defineConfig({
+	...shared,
+	entry: { taskgraph: 'scripts/dev.js' },
+	copy: ['assets'],
+	// @tm/core in one chunk. Left to itself, rolldown may put a core module
+	// in the chunk of whichever lazy import uses it, such as the AI
+	// provider's, and loading core then loads the AI SDK too.
+	outputOptions: {
+		codeSplitting: {
+			groups: [{ name: 'tm-core', test: /[\\/]packages[\\/]tm-core[\\/]/ }]
 		}
-	},
-	{ ...shared, entry: { 'mcp-server': 'apps/mcp/src/main.ts' } }
-]);
+	}
+});

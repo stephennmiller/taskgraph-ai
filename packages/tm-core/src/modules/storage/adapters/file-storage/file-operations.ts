@@ -32,7 +32,7 @@ import { resolvesWithin } from '../../../migration/import-paths.js';
  */
 const LOCK_OPTIONS = {
 	stale: 10000, // Consider lock stale after 10 seconds
-	// About 10 s: another process (the CLI next to a busy MCP server) can wait
+	// About 10 s: another process (the CLI next to a busy loop) can wait
 	// behind several writes in a row (#697). Randomized so waiters don't retry in step
 	retries: {
 		retries: 14,
@@ -45,9 +45,8 @@ const LOCK_OPTIONS = {
 };
 
 /**
- * Tail of the in-process write queue for one resolved path. One MCP server
- * runs tool calls at the same time, and each call builds its own
- * FileOperations, so the queue has to live on the module. A failed write
+ * Tail of the in-process write queue for one resolved path. One process
+ * can hold several FileOperations that write at the same time, so the queue has to live on the module. A failed write
  * does not block the rest: the tail always settles.
  */
 const writeQueueTails = new Map<string, Promise<void>>();

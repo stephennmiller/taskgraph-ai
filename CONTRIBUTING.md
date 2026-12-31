@@ -32,7 +32,6 @@ belongs:
 - **Business logic**: `packages/tm-core` (`@tm/core`). All logic goes here.
 - **CLI commands**: `apps/cli/src/commands/`, registered in
   `apps/cli/src/command-registry.ts`. Call `@tm/core` and format the result.
-- **MCP tools**: `apps/mcp/src/tools/`, also a thin layer over `@tm/core`.
 - **Claude Code plugin**: `packages/claude-code-plugin/` (markdown and JSON
   only, so the Claude plugin directory accepts it) and its hooks in
   `packages/claude-code-hooks/` (JSON and POSIX shell).
@@ -56,7 +55,7 @@ Claude Code agents can run them without a permission prompt:
   change left unused rather than adding it to `knip.jsonc`.
 - `npm run build`: the tsdown production build.
 - `npm test`: the root `tests/` suite.
-- `npm run test -w @tm/cli`: one workspace (also `@tm/mcp`, `@tm/profiles`).
+- `npm run test -w @tm/cli`: one workspace (also `@tm/profiles`).
 - `npm run test:coverage -w @tm/core`: `@tm/core` with its 80% coverage
   thresholds.
 

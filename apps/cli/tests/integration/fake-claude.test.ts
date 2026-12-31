@@ -1,6 +1,6 @@
 /**
  * @fileoverview Tests for the fake `claude` program used to run the built CLI
- * and MCP server without real AI calls.
+ * without real AI calls.
  *
  * The fake speaks the stream-json protocol that ai-sdk-provider-claude-code
  * uses with the Claude Code executable: it answers the `initialize` control

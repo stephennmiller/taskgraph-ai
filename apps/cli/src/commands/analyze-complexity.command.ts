@@ -139,8 +139,7 @@ export class AnalyzeComplexityCommand extends Command {
 					threshold: options.threshold,
 					research: options.research,
 					output: options.output,
-					tag,
-					outputType: 'cli'
+					tag
 				},
 				{
 					onWarning: (message) =>

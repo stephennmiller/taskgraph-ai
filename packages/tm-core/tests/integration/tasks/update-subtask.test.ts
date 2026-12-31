@@ -1,7 +1,7 @@
 /**
  * @fileoverview tasks.updateSubtask against a real tasks.json. Only the AI
  * call is mocked: the prompt inputs (against captures from the legacy
- * update-subtask-by-id.js), ID checks, the timestamped save, metadata, an
+ * update-subtask-by-id.js), ID checks, the timestamped save, an
  * empty answer, and edits made while the AI was writing.
  */
 
@@ -244,7 +244,7 @@ describe('tasks.updateSubtask', () => {
 		expect(fs.readFileSync(tasksPath, 'utf8')).toBe(before);
 	});
 
-	it('refuses an empty prompt without metadata', async () => {
+	it('refuses an empty prompt', async () => {
 		await expect(
 			tmCore.tasks.updateSubtask({ id: '2.2', prompt: '  ' })
 		).rejects.toThrow('Prompt cannot be empty');
@@ -262,52 +262,6 @@ describe('tasks.updateSubtask', () => {
 
 		expect(result.added).toBe('');
 		expect(fs.readFileSync(tasksPath, 'utf8')).toBe(before);
-	});
-
-	it('merges metadata without the AI, never the reserved link keys', async () => {
-		const data = fixture();
-		(data.master.tasks[1].subtasks[0] as any).metadata = {
-			taskLinks: { 3: 'related' }
-		};
-		write(data);
-
-		const result = await tmCore.tasks.updateSubtask({
-			id: '2.1',
-			metadata: { owner: 'kim', taskLinks: { 9: 'related' } }
-		});
-
-		expect(generateText).not.toHaveBeenCalled();
-		expect(subtaskIn(readFile(), 2, 1).metadata).toEqual({
-			taskLinks: { 3: 'related' },
-			owner: 'kim'
-		});
-		expect(result).toMatchObject({
-			telemetryData: null,
-			tagInfo: { tag: 'master' }
-		});
-	});
-
-	it('saves metadata with the notes, and alone when the AI returns none', async () => {
-		await tmCore.tasks.updateSubtask({
-			id: '2.2',
-			prompt: 'Aliases',
-			metadata: { owner: 'kim' }
-		});
-		expect(subtaskIn(readFile(), 2, 2)).toMatchObject({
-			metadata: { owner: 'kim' },
-			details: expect.stringContaining('Map ls to list.')
-		});
-
-		generateText.mockResolvedValue(answer('') as any);
-		await tmCore.tasks.updateSubtask({
-			id: '2.3',
-			prompt: 'Aliases',
-			metadata: { owner: 'lee' }
-		});
-		expect(subtaskIn(readFile(), 2, 3)).toMatchObject({
-			metadata: { owner: 'lee' },
-			details: ''
-		});
 	});
 
 	it('keeps edits made while the AI was writing', async () => {

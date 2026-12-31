@@ -29,8 +29,8 @@ interface GitOptions {
  * prints (#1100); no bare repository found by walking up; no fetch of an
  * object the repository lacks, which starts the `uploadpack` program a
  * partial clone's remote names (#1138); and on Windows no git.exe from the
- * project folder for a hook or shell git starts (GHSA-3fgc; the CLI and MCP
- * entry points set the same for the lookup of git itself). So in a real
+ * project folder for a hook or shell git starts (GHSA-3fgc; the CLI's
+ * entry point sets the same for the lookup of git itself). So in a real
  * partial clone a call that needs a missing object fails.
  */
 function gitCall(args: string[], options: GitOptions) {

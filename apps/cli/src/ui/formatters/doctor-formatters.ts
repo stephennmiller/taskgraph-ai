@@ -10,7 +10,6 @@
  *     In Claude Code, run /plugin marketplace add stephennmiller/taskgraph-ai
  *     then /plugin install taskgraph@taskgraph
  *     and /plugin install taskgraph-hooks@taskgraph for its hooks
- *   – MCP server      optional; add it with taskgraph init --mcp
  *
  * With only the Claude Code bundled with TaskGraph (no `claude` on PATH), the
  * row reads `2.1.309, bundled with taskgraph`, and signing in starts with
@@ -19,9 +18,9 @@
  * A data file that doesn't parse, or a task that breaks a rule, is listed
  * under its row with the fix when `doctor --fix` can't make it:
  *
- *   ✗ Data files      1 can't be read
+ *   ✗ Data files      1 problem
  *     .taskgraph/config.json has a git conflict marker on line 3
- *       Resolve the conflict in the file, then run taskgraph doctor again
+ *       Resolve the conflict in the file, then try again
  *   ✗ Tasks           2 problems in .taskgraph/tasks/tasks.json
  *     Task 3 has status "finished"
  *       Run taskgraph set-status --id=3 --status=pending --tag=master, then set
@@ -42,7 +41,7 @@
  *     Task 6 no longer depends on 99, which doesn't exist
  *
  * Checks skipped because an earlier one failed (sign-in and plugin without
- * Claude Code, MCP outside a project) get no line: the failure above already
+ * Claude Code) get no line: the failure above already
  * says what to fix first.
  */
 
@@ -72,8 +71,7 @@ const LABELS: Record<DoctorCheckName, string> = {
 	'data-files': 'Data files',
 	tasks: 'Tasks',
 	'merge-driver': 'Merge driver',
-	plugin: 'Plugin',
-	mcp: 'MCP server'
+	plugin: 'Plugin'
 };
 
 export interface DoctorFormatOptions {
@@ -183,9 +181,6 @@ function row(
 			value: theme.muted(withCode(value)),
 			fix
 		});
-		if (check.problem === 'not-set-up') {
-			return optional('optional; add it with `taskgraph init --mcp`');
-		}
 		if (check.problem === 'not-installed') {
 			return optional('optional; not installed', [
 				`In Claude Code, run \`/plugin marketplace add ${PLUGIN_MARKETPLACE}\``,

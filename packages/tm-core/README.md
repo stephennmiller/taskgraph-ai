@@ -1,6 +1,6 @@
 # @tm/core
 
-All of TaskGraph's business logic: tasks, dependencies, tags, config, git, GitHub sync and the loop. The CLI (`apps/cli`) and the MCP server (`apps/mcp`) are thin layers over it, and the legacy JS in `scripts/` calls into it too.
+All of TaskGraph's business logic: tasks, dependencies, tags, config, git, GitHub sync and the loop. The CLI (`apps/cli`) is a thin layer over it, and the legacy JS in `scripts/` calls into it too.
 
 `@tm/core` is a private workspace package. It isn't published to npm; other workspaces depend on it by name. It is ESM only and ships its TypeScript source (`exports` points at `src/`), which the root `tsdown` build bundles into the CLI.
 
@@ -32,9 +32,9 @@ await tmCore.close(); // releases file locks
 | `tmCore.config` | Project config: `getConfig`, `getModelConfig`, `getActiveTag`, `setActiveTag`, `updateConfig`                                                               |
 | `tmCore.github` | Sync with GitHub Issues: `status`, `planPush`/`push`, `planPull`/`pull`, `unlink`                                                                           |
 | `tmCore.loop`   | Run Claude Code over tasks one at a time (`run`) or in parallel worktrees (`runParallel`)                                                                   |
-| `tmCore.logger` | The logger. Pass `loggerConfig` to `createTmCore` to route it; the MCP server sends it to the MCP log                                                       |
+| `tmCore.logger` | The logger. Pass `loggerConfig` to `createTmCore` to route it                                                                                               |
 
-`@tm/core` also exports the types, Zod schemas, errors (`TaskGraphError`, `ERROR_CODES`) and pure helpers the CLI and MCP share, such as `selectNextTask`, `buildPrimeContext` and the dependency and PRD utilities. See `src/index.ts` for the full list.
+`@tm/core` also exports the types, Zod schemas, errors (`TaskGraphError`, `ERROR_CODES`) and pure helpers the CLI uses, such as `selectNextTask`, `buildPrimeContext` and the dependency and PRD utilities. See `src/index.ts` for the full list.
 
 ## Layout
 

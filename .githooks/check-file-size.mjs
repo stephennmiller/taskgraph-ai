@@ -17,7 +17,6 @@ IGNORED_PATTERNS.push(/^evals\/baseline\.json$/);
 
 for (const path of [
 	// Over the limit when the Jest -> Vitest migration (#71) had to touch it
-	'.claude/rules/mcp.md',
 	// Over the limit on main; a one-line default or parameter change must be
 	// committable until it is split.
 	'packages/tm-core/src/modules/ai/prompts/README.md',

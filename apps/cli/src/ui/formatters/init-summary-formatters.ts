@@ -109,7 +109,6 @@ export interface InitDryRun {
 	/** The shell startup file the `tm` alias would go in, as shown */
 	aliasFile: string | null;
 	claudeCode: boolean;
-	mcp: boolean;
 	/** `--file-size-hook`: .githooks/ and package.json's prepare script */
 	fileSizeHook?: boolean;
 }
@@ -149,11 +148,7 @@ export function formatInitDryRun(plan: InitDryRun): string {
 		lines.push(`  add the tm alias to ${terminalSafe(plan.aliasFile)}`);
 	}
 	if (plan.claudeCode) {
-		lines.push(
-			plan.mcp
-				? '  import TaskGraph’s guide in CLAUDE.md and add the MCP server to .mcp.json'
-				: '  import TaskGraph’s guide in CLAUDE.md'
-		);
+		lines.push('  import TaskGraph’s guide in CLAUDE.md');
 	}
 	return lines.join('\n');
 }

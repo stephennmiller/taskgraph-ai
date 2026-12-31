@@ -89,7 +89,7 @@ async function removeTasks(
 		tag: options.tag
 	});
 	const { found, missing } = preview;
-	// One unknown ID refuses the whole list, as MCP and tm-core do: it was
+	// One unknown ID refuses the whole list, as tm-core does: it was
 	// probably mistyped, and the rest may have been chosen with it in mind
 	if (missing.length > 0) {
 		printError(

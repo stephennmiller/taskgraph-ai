@@ -14,7 +14,7 @@ ID types and the bugs reviews keep finding are in
 
 ## Layout
 
-- `tasks-domain.ts` is the facade the CLI and MCP call as `tmCore.tasks`.
+- `tasks-domain.ts` is the facade the CLI calls as `tmCore.tasks`.
   It hands calls to `tasks-status-commands.ts` (status and the done
   gate), `tasks-edit-commands.ts` (no-AI edits), `tasks-ai-commands.ts`
   (add, expand, scope, research, update, parse-prd, analyze-complexity),

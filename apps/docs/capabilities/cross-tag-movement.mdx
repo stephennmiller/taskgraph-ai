@@ -53,7 +53,7 @@ A task keeps its ID in the target tag when that tag doesn't use it. When the ID 
   Task 1 is now task 4 (1 was taken in sprint)
 ```
 
-Dependencies among the moved tasks, links between them, and their subtasks' references to them follow the new IDs. The MCP `move_task` reply lists each task in `movedTasks` with its `id` as asked and its `newId` in the target tag, and its `message` names the renumbered ones.
+Dependencies among the moved tasks, links between them, and their subtasks' references to them follow the new IDs.
 
 ## Dependency Resolution
 
@@ -128,8 +128,7 @@ tag and needs `--to`.
 
 A move to another tag keeps task IDs, so `--to` together with a different
 `--to-tag` is refused and nothing moves. Leave out `--to` to move to the tag,
-or `--to-tag` to renumber within the source tag. The MCP `move_task` tool
-refuses `to` with `toTag` the same way.
+or `--to-tag` to renumber within the source tag.
 
 ## Best Practices
 
@@ -195,32 +194,6 @@ If `--from-tag` is not provided, the current tag is used:
 # Uses current tag as source
 taskgraph move --from=5 --to-tag=in-progress
 ```
-
-## MCP Integration
-
-The cross-tag move functionality is also available through MCP tools:
-
-```javascript
-// Move task with dependencies
-await moveTask({
-  from: "5",
-  fromTag: "backlog", 
-  toTag: "in-progress",
-  withDependencies: true
-});
-
-// Break dependencies
-await moveTask({
-  from: "5",
-  fromTag: "backlog",
-  toTag: "in-progress", 
-  ignoreDependencies: true
-});
-```
-
-As on the CLI, `fromTag` defaults to `tag`, else the current tag, so `moveTask({ from: "5", toTag: "in-progress" })` moves task 5 out of the current tag.
-
-A move refused for dependency conflicts returns an error that lists each conflict and says what to retry with: `withDependencies: true` or `ignoreDependencies: true`, or, for an archived dependency, `archive_tasks` with `restore` first (or `taskgraph archive restore <id>` when that tool isn't loaded), and for one the source tag doesn't have, `fix_dependencies` (or `taskgraph fix-dependencies`).
 
 ## Troubleshooting
 

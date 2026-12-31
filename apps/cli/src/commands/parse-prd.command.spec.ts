@@ -108,8 +108,7 @@ describe('parse-prd', () => {
 				append: false,
 				research: true,
 				tag: 'master',
-				stream: true,
-				outputType: 'cli'
+				stream: true
 			},
 			expect.any(Object)
 		);

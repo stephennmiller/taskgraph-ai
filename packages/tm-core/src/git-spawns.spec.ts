@@ -1,5 +1,5 @@
 /**
- * Guard: tm-core, the CLI and the MCP server start git only through runGit or
+ * Guard: tm-core and the CLI start git only through runGit or
  * runGitSync (common/utils/git-utils.ts), which never use a shell, refuse to
  * run the repository's fsmonitor program, disable prompts and pagers, and
  * time out. Call sites that hardened git by hand kept differing.
@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
-const ROOTS = ['packages/tm-core/src', 'apps/cli/src', 'apps/mcp/src'];
+const ROOTS = ['packages/tm-core/src', 'apps/cli/src'];
 
 /** `execFile('git', args)` style, or `exec('git status')` through a shell */
 const GIT_SPAWN =

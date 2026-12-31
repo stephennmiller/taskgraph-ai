@@ -5,8 +5,6 @@
 export {
 	TASK_ID_PATTERN,
 	isValidTaskIdFormat,
-	taskIdSchema,
-	taskIdsSchema,
 	parseTaskIds,
 	extractParentId,
 	isSubtaskId,

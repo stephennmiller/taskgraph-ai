@@ -37,7 +37,6 @@ export function trackedPaths(targetDir: string): string[] {
 		path.join(targetDir, GITIGNORE_FILE),
 		path.join(targetDir, GITATTRIBUTES_FILE),
 		path.join(targetDir, 'CLAUDE.md'),
-		path.join(targetDir, '.mcp.json'),
 		...shellConfigFiles()
 	];
 }
@@ -104,11 +103,6 @@ export function describeInitChanges(
 			'CLAUDE.md',
 			"loads TaskGraph's instructions in Claude Code",
 			"now imports TaskGraph's instructions"
-		],
-		[
-			'.mcp.json',
-			'TaskGraph MCP server for Claude Code',
-			'added or updated the TaskGraph MCP server'
 		]
 	];
 	for (const [relative, createdNote, changedNote] of projectFiles) {

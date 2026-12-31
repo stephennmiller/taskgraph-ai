@@ -86,15 +86,6 @@ export interface AnalyzeComplexityInput {
 	output?: string;
 	/** The active tag when left out */
 	tag?: string;
-	/**
-	 * Analyze the tasks named by `ids` whatever their status (scope-up/down
-	 * re-scores the task it just changed, even one in review or done)
-	 */
-	anyStatus?: boolean;
-	/** The MCP session, for its env */
-	session?: unknown;
-	/** 'cli' or 'mcp', for usage telemetry */
-	outputType?: string;
 }
 
 export interface AnalyzeComplexityHooks {
@@ -283,17 +274,6 @@ export function readComplexityReport(
 	return { report, reportPath };
 }
 
-/** How many of the AI's scores are high (8+), medium (5-7) and low; placeholders aren't scores */
-export function countComplexity(entries: readonly ComplexityAnalysisItem[]) {
-	const scores = withoutPlaceholders(entries).map((e) => e.complexityScore);
-	return {
-		taskCount: scores.length,
-		highComplexityTasks: scores.filter((s) => s >= 8).length,
-		mediumComplexityTasks: scores.filter((s) => s >= 5 && s < 8).length,
-		lowComplexityTasks: scores.filter((s) => s < 5).length
-	};
-}
-
 export class AnalyzeComplexityService {
 	constructor(private readonly configManager: ConfigManager) {}
 
@@ -347,9 +327,7 @@ export class AnalyzeComplexityService {
 		// Already broken down, so expand --all skips it too; --id still scores it
 		const expanded = (task: Task) =>
 			!named && isActive(task) && (task.subtasks?.length ?? 0) > 0;
-		const counts = (task: Task) =>
-			(isActive(task) && !expanded(task)) ||
-			(input.anyStatus === true && named);
+		const counts = (task: Task) => isActive(task) && !expanded(task);
 		const tasks = allTasks.filter((task) => counts(task) && inScope(task));
 		const skipped = allTasks.filter(
 			(task) => inScope(task) && !counts(task)
@@ -427,10 +405,7 @@ export class AnalyzeComplexityService {
 				tasks: tasks.map(({ complexity: _score, spend: _s, ...task }) => task),
 				gatheredContext,
 				useResearch,
-				hasCodebaseAnalysis: aiConfig.hasCodebaseAnalysis(
-					useResearch,
-					input.session
-				),
+				hasCodebaseAnalysis: aiConfig.hasCodebaseAnalysis(useResearch),
 				projectRoot
 			},
 			'default'
@@ -439,14 +414,12 @@ export class AnalyzeComplexityService {
 		hooks.onAiCall?.({ taskCount: tasks.length });
 		const response = await new AiService(aiConfig.toHost()).generateObject({
 			role: useResearch ? 'research' : 'main',
-			session: input.session,
 			projectRoot,
 			schema: COMMAND_SCHEMAS['analyze-complexity'],
 			objectName: 'complexityAnalysis',
 			systemPrompt,
 			prompt: userPrompt,
-			commandName: 'analyze-complexity',
-			outputType: input.outputType ?? 'cli'
+			commandName: 'analyze-complexity'
 		});
 		// expand feeds the report's expansionPrompt to the AI
 		untrustLoopIfResearch(response, projectRoot);

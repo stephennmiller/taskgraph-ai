@@ -304,7 +304,7 @@ export function filterBySearch<T extends Searchable & { subtasks?: unknown }>(
 /**
  * The statuses a `--status` value names (`pending` or `pending,review`), or
  * undefined for `all` or no value. Throws a VALIDATION_ERROR naming the valid
- * statuses when one is unknown, so CLI and MCP refuse the same values.
+ * statuses when one is unknown.
  */
 export function parseStatusFilter(status?: string): TaskStatus[] | undefined {
 	if (!status || status === 'all') return undefined;

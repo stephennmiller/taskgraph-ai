@@ -33,7 +33,7 @@ SETUP: If taskgraph command not found, run: npm i -g taskgraph-ai \
 TASK: Implement ONE task/subtask for the tm loop feature. \
 \
 PROCESS: \
-1. Run taskgraph next (or use MCP) to get the next available task/subtask. \
+1. Run taskgraph next to get the next available task/subtask. \
 2. Read task details with taskgraph show <id>. \
 3. Implement following codebase patterns (CLI in apps/cli/src/commands/, core in packages/tm-core/src/modules/). \
 4. Write tests alongside implementation. \

@@ -86,8 +86,7 @@ describe('tasks.analyzeComplexity', () => {
 					to: s.to,
 					threshold: s.threshold,
 					research: s.research,
-					tag: s.tag,
-					outputType: 'mcp'
+					tag: s.tag
 				});
 
 				const call = load.mock.calls.find((c) => c[0] === 'analyze-complexity');
@@ -368,22 +367,6 @@ describe('tasks.analyzeComplexity', () => {
 			}
 			expect(generate).not.toHaveBeenCalled();
 		});
-	});
-
-	it('analyzes named tasks whatever their status with anyStatus', async () => {
-		const generate = vi
-			.spyOn(AiService.prototype, 'generateObject')
-			.mockResolvedValue(answerFor({ name: '', ids: '2' }) as any);
-		const core = await setUp();
-
-		const result = await core.tasks.analyzeComplexity({
-			ids: '1',
-			anyStatus: true
-		});
-
-		const sent = generate.mock.calls[0]?.[0];
-		expect(sent?.prompt).toContain('Set up project scaffolding');
-		expect(result).toMatchObject({ skipped: 0, unchanged: false });
 	});
 
 	it('warns about IDs with no active task', async () => {

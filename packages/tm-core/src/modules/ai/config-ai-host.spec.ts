@@ -160,12 +160,11 @@ describe('AiConfig', () => {
 			vi.stubEnv('TASKGRAPH_ENABLE_CODEBASE_ANALYSIS', 'false');
 
 			expect(aiConfig({}).hasCodebaseAnalysis(false)).toBe(false);
+			vi.stubEnv('TASKGRAPH_ENABLE_CODEBASE_ANALYSIS', '1');
 			expect(
 				aiConfig({
 					global: { enableCodebaseAnalysis: false }
-				}).hasCodebaseAnalysis(false, {
-					env: { TASKGRAPH_ENABLE_CODEBASE_ANALYSIS: '1' }
-				})
+				}).hasCodebaseAnalysis(false)
 			).toBe(true);
 		});
 

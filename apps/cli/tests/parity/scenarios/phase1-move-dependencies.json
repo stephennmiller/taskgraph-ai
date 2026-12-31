@@ -19,26 +19,6 @@
 			"--from-tag=master",
 			"--to-tag=scratch",
 			"--with-dependencies"
-		],
-		{
-			"mcp": "move_task",
-			"input": {
-				"projectRoot": "<project>",
-				"from": "5",
-				"fromTag": "master2",
-				"toTag": "scratch4",
-				"ignoreDependencies": true
-			}
-		},
-		{
-			"mcp": "move_task",
-			"input": {
-				"projectRoot": "<project>",
-				"from": "4",
-				"fromTag": "master2",
-				"toTag": "scratch3",
-				"withDependencies": true
-			}
-		}
+		]
 	]
 }

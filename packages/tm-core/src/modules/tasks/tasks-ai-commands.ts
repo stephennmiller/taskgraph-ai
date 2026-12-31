@@ -176,7 +176,7 @@ export class TaskAiCommands {
 
 	/**
 	 * Have the AI write notes for a subtask ("5.2") from a prompt, appended
-	 * to its details as a timestamped block; `metadata` alone skips the AI.
+	 * to its details as a timestamped block.
 	 * The AI call runs without the file lock; the save changes only that
 	 * subtask, and an empty answer saves no notes.
 	 */
@@ -221,8 +221,7 @@ export class TaskAiCommands {
 
 	/**
 	 * Rewrite a top-level task with the AI from `prompt`, or with `append`
-	 * add the AI's text to its details; `metadata` alone saves without a
-	 * call. A done task is skipped. The AI call runs without the file lock;
+	 * add the AI's text to its details. A done task is skipped. The AI call runs without the file lock;
 	 * the save applies only what the rewrite changed.
 	 */
 	async updateWithPrompt(
@@ -299,10 +298,7 @@ export class TaskAiCommands {
 
 	/** The questions worth asking about gaps in a PRD before parsing it */
 	async findPrdGaps(
-		input: Pick<
-			ParsePrdInput,
-			'prdPath' | 'research' | 'session' | 'outputType'
-		>,
+		input: Pick<ParsePrdInput, 'prdPath' | 'research'>,
 		hooks?: Pick<ParsePrdHooks, 'onWarning' | 'onDebug'>
 	): Promise<PrdGapsResult> {
 		return new ParsePrdService(this.taskService, this.configManager).findGaps(

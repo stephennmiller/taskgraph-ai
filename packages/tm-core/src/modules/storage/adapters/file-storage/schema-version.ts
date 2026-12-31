@@ -132,7 +132,7 @@ const warned = new Set<string>();
 /**
  * Warn (never reject) when a tag was written by a newer schema or carries a
  * malformed version. Goes to stderr, not the logger: the logger is silent by
- * default and in MCP mode, and stderr never touches the MCP stdout stream.
+ * default.
  */
 export function warnIfUnsupportedSchema(
 	metadata: Pick<TaskMetadata, 'schemaVersion'> | null | undefined,

@@ -83,20 +83,11 @@ export interface ExpandOptions {
 	complexityReportPath?: string;
 	/** The active tag when left out */
 	tag?: string;
-	/** The MCP session, for its env */
-	session?: unknown;
-	/** 'cli' or 'mcp', for usage telemetry */
-	outputType?: string;
 }
 
 export interface ExpandTaskInput extends ExpandOptions {
 	/** A top-level task ID */
 	id: string | number;
-	/**
-	 * MCP expand_task's rules: refuse a done task, and leave a task that
-	 * already has subtasks as it is unless `force` or `append`
-	 */
-	keepExpanded?: boolean;
 }
 
 /** Calls made while a task is expanded, so a caller can show progress */
@@ -115,11 +106,8 @@ export interface ExpandTaskResult {
 	tag: string;
 	/** The new subtasks only */
 	addedSubtasks: Subtask[];
-	/**
-	 * Why nothing was added: the complexity report recommends no subtasks,
-	 * or the task has some already (keepExpanded)
-	 */
-	skipped?: 'complexity-report' | 'has-subtasks';
+	/** Why nothing was added: the complexity report recommends no subtasks */
+	skipped?: 'complexity-report';
 	/** The task had subtasks before; with force they were replaced */
 	hadSubtasks: boolean;
 	telemetryData: AiTelemetryData | null;
@@ -160,7 +148,7 @@ interface TaskAnalysis {
 
 const logger = getLogger('ExpandTask');
 
-/** Report names the legacy MCP tools also looked for, after the default */
+/** Report names older versions wrote, after the default */
 const LEGACY_REPORT_NAMES = ['task-complexity', 'complexity-report'];
 
 /** An expansion that failed after its AI call, with that call's usage */
@@ -205,18 +193,6 @@ export class ExpandTaskService {
 			telemetryData: null,
 			tagInfo: null
 		});
-		if (input.keepExpanded) {
-			if (stored.status === 'done') {
-				throw new TaskGraphError(
-					`Task ${taskId} is already marked as done and cannot be expanded`,
-					ERROR_CODES.TASK_STATUS_ERROR
-				);
-			}
-			if (hadSubtasks && !input.force && !input.append) {
-				return skip('has-subtasks');
-			}
-		}
-
 		// force: the prompt and the search see the task without its subtasks
 		const task: Task =
 			input.force && hadSubtasks ? { ...stored, subtasks: [] } : stored;
@@ -264,10 +240,7 @@ export class ExpandTaskService {
 				...context,
 				useResearch,
 				expansionPrompt,
-				hasCodebaseAnalysis: aiConfig.hasCodebaseAnalysis(
-					useResearch,
-					input.session
-				),
+				hasCodebaseAnalysis: aiConfig.hasCodebaseAnalysis(useResearch),
 				projectRoot: projectRoot || ''
 			},
 			expansionPrompt
@@ -281,14 +254,12 @@ export class ExpandTaskService {
 		const callAi = () =>
 			new AiService(aiConfig.toHost()).generateObject({
 				role: useResearch ? 'research' : 'main',
-				session: input.session,
 				projectRoot,
 				schema: COMMAND_SCHEMAS['expand-task'],
 				objectName: 'subtasks',
 				systemPrompt,
 				prompt: userPrompt,
-				commandName: 'expand-task',
-				outputType: input.outputType ?? 'cli'
+				commandName: 'expand-task'
 			});
 		let response = await callAi();
 		const firstProblem = degenerateReply(

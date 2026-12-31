@@ -10,9 +10,7 @@ import {
 	isSubtaskId,
 	isValidTaskIdFormat,
 	parseTaskIds,
-	TASK_ID_PATTERN,
-	taskIdSchema,
-	taskIdsSchema
+	TASK_ID_PATTERN
 } from './task-id.js';
 
 describe('Task ID Validation', () => {
@@ -64,39 +62,6 @@ describe('Task ID Validation', () => {
 			expect(isValidTaskIdFormat('abc')).toBe(false);
 			expect(isValidTaskIdFormat('1.a')).toBe(false);
 			expect(isValidTaskIdFormat('HAM-123')).toBe(false);
-		});
-	});
-
-	describe('taskIdSchema', () => {
-		it('parses valid single IDs', () => {
-			expect(taskIdSchema.parse('1')).toBe('1');
-			expect(taskIdSchema.parse('15.2')).toBe('15.2');
-		});
-
-		it('throws on invalid IDs', () => {
-			expect(() => taskIdSchema.parse('')).toThrow();
-			expect(() => taskIdSchema.parse('abc')).toThrow();
-			expect(() => taskIdSchema.parse('HAM-123')).toThrow();
-		});
-	});
-
-	describe('taskIdsSchema', () => {
-		it('parses single ID', () => {
-			expect(taskIdsSchema.parse('1')).toBe('1');
-		});
-
-		it('parses comma-separated IDs', () => {
-			expect(taskIdsSchema.parse('1,2,3')).toBe('1,2,3');
-			expect(taskIdsSchema.parse('1.2, 3.4')).toBe('1.2, 3.4');
-		});
-
-		it('throws on invalid IDs', () => {
-			expect(() => taskIdsSchema.parse('abc')).toThrow();
-			expect(() => taskIdsSchema.parse('1,abc,3')).toThrow();
-			expect(() => taskIdsSchema.parse('1,HAM-123')).toThrow();
-			// get_task/set_task_status: rejected by the schema, with its hint
-			expect(() => taskIdsSchema.parse('1.2.3')).toThrow();
-			expect(() => taskIdsSchema.parse('1,1.2.3')).toThrow();
 		});
 	});
 

@@ -35,7 +35,7 @@ describe('check-startup-time', () => {
 		expect(task.details).toMatch(/<p>/);
 	});
 
-	it('names the heavy packages and MCP server code a command loaded', () => {
+	it('names the heavy packages a command loaded', () => {
 		const nm = 'file:///repo/node_modules';
 		const urls = [
 			'file:///repo/dist/taskgraph.js',
@@ -45,14 +45,12 @@ describe('check-startup-time', () => {
 			`${nm}/ai/dist/internal.mjs`,
 			`${nm}/@ai-sdk/provider/dist/index.mjs`,
 			`${nm}/marked-terminal/index.js`,
-			`${nm}/ai-sdk-provider-claude-code/node_modules/zod/index.js`,
-			'file:///repo/dist/mcp-server.js'
+			`${nm}/ai-sdk-provider-claude-code/node_modules/zod/index.js`
 		];
 
 		expect(findHeavyImports(urls)).toEqual([
 			'@ai-sdk/provider',
 			'ai',
-			'dist/mcp-server.js',
 			'marked-terminal'
 		]);
 	});

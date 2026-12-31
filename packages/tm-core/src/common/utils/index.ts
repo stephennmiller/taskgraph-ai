@@ -40,7 +40,6 @@ export {
 	PROJECT_ROOT_ENV,
 	findProjectRoot,
 	isTaskGraphProject,
-	namedProjectRoot,
 	normalizeProjectRoot,
 	resolveProjectRoot
 } from './project-root-finder.js';
@@ -84,7 +83,6 @@ export {
 	formatTaskData,
 	neutralizeTag,
 	neutralizeTaskData,
-	TASK_DATA_NOTE,
 	TASK_DATA_TAG
 } from './prompt-tag.js';
 

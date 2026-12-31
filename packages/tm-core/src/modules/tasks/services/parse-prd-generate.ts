@@ -2,7 +2,7 @@
  * @fileoverview The AI call that writes parse-prd's tasks. Streamed when the
  * caller shows progress, so each task can appear as soon as the model
  * finishes it; anything that goes wrong with the stream falls back to one
- * generateObject call, which is also what MCP uses.
+ * generateObject call.
  */
 
 import { isAbort, isAccountError } from '../../ai/ai-errors.js';
@@ -199,8 +199,7 @@ async function streamTelemetry(
 				modelId: response.modelId,
 				inputTokens: usage?.inputTokens ?? usage?.promptTokens ?? 0,
 				outputTokens: usage?.outputTokens ?? usage?.completionTokens ?? 0,
-				cachedInputTokens: usage?.inputTokenDetails?.cacheReadTokens ?? 0,
-				outputType: context.params.outputType
+				cachedInputTokens: usage?.inputTokenDetails?.cacheReadTokens ?? 0
 			})) || previous
 		);
 	} catch (error) {
@@ -237,20 +236,16 @@ export function parsePrdServiceParams(
 	prompts: { systemPrompt: string; userPrompt: string },
 	options: {
 		research: boolean;
-		session?: unknown;
 		projectRoot: string;
-		outputType: string;
 	}
 ): AiServiceParams {
 	return {
 		role: options.research ? 'research' : 'main',
-		session: options.session,
 		projectRoot: options.projectRoot,
 		schema: ParsePrdResponseSchema,
 		objectName: 'tasks_data',
 		systemPrompt: prompts.systemPrompt,
 		prompt: prompts.userPrompt,
-		commandName: 'parse-prd',
-		outputType: options.outputType
+		commandName: 'parse-prd'
 	};
 }

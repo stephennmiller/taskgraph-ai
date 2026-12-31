@@ -8,9 +8,8 @@ paths:
 
 # CLI commands
 
-The CLI is TaskGraph's main interface; the MCP server is optional. A command
-is a thin layer over `@tm/core` (see "Business Logic Separation" in
-[CLAUDE.md](../../CLAUDE.md)). How output looks is in [ui.md](ui.md);
+The CLI is TaskGraph's interface. A command is a thin layer over `@tm/core`
+(see "Business Logic Separation" in [CLAUDE.md](../../CLAUDE.md)). How output looks is in [ui.md](ui.md);
 commands that delete data are in
 [commands-removal.md](commands-removal.md). Copy the nearest existing
 command, such as `note.command.ts` or `removal.command.ts`.

@@ -51,7 +51,6 @@ export const DEFAULT_PROJECT_CONFIG = {
 		}
 	},
 	global: {
-		logLevel: 'info',
 		debug: false,
 		// 0: parse-prd sizes the task list to the PRD
 		defaultNumTasks: 0,
@@ -302,17 +301,4 @@ export function readDefinitionOfDone(rootPath: string): string[] {
 	} catch {
 		return [];
 	}
-}
-
-/**
- * The project's global.logLevel, lower-cased: config.local.json over
- * config.json, 'info' when neither sets it. A file that isn't valid JSON is
- * skipped. Read synchronously, for a logger set up at startup.
- * @throws When a file can't be read (permissions, a directory)
- */
-export function readLogLevel(rootPath: string): string {
-	const level = readProjectConfig(rootPath).global?.logLevel;
-	return typeof level === 'string'
-		? level.toLowerCase()
-		: DEFAULT_PROJECT_CONFIG.global.logLevel;
 }

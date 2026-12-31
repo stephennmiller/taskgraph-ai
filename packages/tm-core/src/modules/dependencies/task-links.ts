@@ -10,8 +10,7 @@
  * Decision: non-blocking links live outside `dependencies[]`, in the reserved
  * metadata key `taskLinks` (`{ "5": "related", "3": "discovered-from" }`).
  * Every consumer of `dependencies[]` (next, why, blocked counts, the critical
- * path, loop checks, validate/fix-dependencies, the legacy scripts and the MCP
- * tools) treats each entry as a blocker. Keeping non-blocking links in that
+ * path, loop checks, validate/fix-dependencies) treats each entry as a blocker. Keeping non-blocking links in that
  * array would need a filter in each of them, and one missed filter would let
  * a "related" link block work. Kept apart, none of that code can see them.
  * `metadata` already survives every storage operation and AI rewrite, which

@@ -1,6 +1,5 @@
 /**
- * @fileoverview Setting up a project: `taskgraph init` and the MCP
- * `initialize_project` tool
+ * @fileoverview Setting up a project: `taskgraph init`
  */
 
 export {

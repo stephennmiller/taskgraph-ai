@@ -55,7 +55,6 @@
 - [ ] Format check passes: `npm run format-check`
 - [ ] Added tests for new functionality
 - [ ] Manually tested in CLI mode
-- [ ] Manually tested in MCP mode (if applicable)
 
 ---
 

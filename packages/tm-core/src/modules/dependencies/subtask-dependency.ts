@@ -13,7 +13,7 @@
  * as a number, as old projects with 100+ tasks have. The cost is that a
  * sibling numbered 100 or more must be written dotted; no parent
  * has that many subtasks in practice. Anything that reads a subtask's
- * dependencies goes through here so the CLI, MCP and the legacy scripts agree.
+ * dependencies goes through here so every reader agrees.
  */
 
 /** Highest bare number read as a sibling subtask */

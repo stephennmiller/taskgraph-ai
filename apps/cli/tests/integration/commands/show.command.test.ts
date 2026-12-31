@@ -476,7 +476,7 @@ describe('show command output', () => {
 		expect(res.stdout).not.toContain('Sessions table');
 	});
 
-	// #1070: CLI text, --json and MCP each filtered differently, and any value passed
+	// #1070: CLI text and --json filtered differently, and any value passed
 	it('filters subtasks by several statuses, the same in text and --json', () => {
 		const text = show('2', '--status=done,pending');
 		const json = show('2', '--status=done', '--json');

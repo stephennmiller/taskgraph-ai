@@ -8,8 +8,8 @@
  * SDK spawns the path without a shell, which can run neither a shell script
  * nor a `.cmd` (#524).
  *
- * The returned `env` must be set on the process that runs the CLI or MCP
- * server. It also blanks the credentials and points Claude's config at the
+ * The returned `env` must be set on the process that runs the CLI.
+ * It also blanks the credentials and points Claude's config at the
  * work directory, so a setting the app rejects cannot quietly fall back to a
  * real, signed-in Claude Code. Tests should still check the trace grew.
  */

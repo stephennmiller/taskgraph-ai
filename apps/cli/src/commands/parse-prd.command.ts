@@ -288,8 +288,7 @@ export class ParsePrdCommand extends Command {
 					append: options.append === true,
 					research,
 					tag,
-					stream: true,
-					outputType: 'cli'
+					stream: true
 				},
 				this.hooks(prdPath, research)
 			);

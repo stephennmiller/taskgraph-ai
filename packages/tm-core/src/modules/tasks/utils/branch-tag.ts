@@ -155,7 +155,7 @@ async function saveStateFile(
 }
 
 const UNSET_TAG_ENV =
-	"Unset TASKGRAPH_TAG (in your shell, the project's .env or the MCP server's env)";
+	"Unset TASKGRAPH_TAG (in your shell or the project's .env)";
 
 /**
  * Refuse to make `tagName` current while TASKGRAPH_TAG names another tag: the

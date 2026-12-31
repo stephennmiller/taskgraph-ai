@@ -157,8 +157,7 @@ describe('update-task and update', () => {
 				prompt: 'Use SQLite',
 				research: true,
 				append: undefined,
-				tag: 'master',
-				outputType: 'cli'
+				tag: 'master'
 			},
 			expect.any(Object)
 		);
@@ -238,8 +237,7 @@ describe('update-task and update', () => {
 				from: '3',
 				prompt: 'Use TypeScript',
 				research: undefined,
-				tag: 'master',
-				outputType: 'cli'
+				tag: 'master'
 			},
 			expect.any(Object)
 		);

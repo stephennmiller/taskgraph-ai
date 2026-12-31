@@ -1,5 +1,5 @@
 /**
- * @fileoverview The dependency views (`graph`, `why`, `dependency_analysis`)
+ * @fileoverview The dependency views (`graph`, `why`)
  * against a real tasks.json: real FileStorage + TasksDomain on a temp dir,
  * nothing mocked.
  */
@@ -64,9 +64,6 @@ describe('dependency views', () => {
 		await setup(project());
 
 		await expect(
-			tmCore.tasks.analyzeDependencies({ tag: 'nope' })
-		).rejects.toThrow('Tag "nope" not found');
-		await expect(
 			tmCore.tasks.getDependencyTree({ tag: 'nope' })
 		).rejects.toThrow('Tag "nope" not found');
 		await expect(
@@ -77,9 +74,11 @@ describe('dependency views', () => {
 	it('reads a tag the project has', async () => {
 		await setup(project());
 
-		const analysis = await tmCore.tasks.analyzeDependencies({ tag: 'feature' });
+		const explanation = await tmCore.tasks.explainBlockers('1', {
+			tag: 'feature'
+		});
 
-		expect(analysis.criticalPath).toEqual(['1']);
+		expect(explanation.blocked).toBe(false);
 	});
 
 	it('explains a subtask through its parent', async () => {

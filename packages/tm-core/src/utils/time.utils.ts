@@ -1,6 +1,5 @@
 /**
  * @fileoverview Time utilities for formatting timestamps
- * Shared across CLI, MCP, extension, and other interfaces
  */
 
 import { format, formatDistanceToNow } from 'date-fns';

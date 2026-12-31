@@ -1,12 +1,11 @@
 {
 	"name": "taskgraph-ai",
 	"version": "0.64.20",
-	"description": "Task management for AI-driven development, built for Claude Code: plan from a PRD, then work tasks one at a time with slash commands, a CLI or an MCP server.",
+	"description": "Task management for AI-driven development, built for Claude Code: plan from a PRD, then work tasks one at a time with slash commands or a CLI.",
 	"type": "module",
 	"bin": {
 		"taskgraph": "dist/taskgraph.js",
-		"taskgraph-mcp": "dist/mcp-server.js",
-		"taskgraph-ai": "dist/mcp-server.js"
+		"taskgraph-ai": "dist/taskgraph.js"
 	},
 	"publishConfig": {
 		"provenance": true,
@@ -31,15 +30,12 @@
 		"test": "cross-env NODE_ENV=test vitest run -c vitest.root.config.ts",
 		"evals": "tsx evals/run.ts",
 		"evals:review": "tsx evals/review.ts",
-		"smoke:mcp": "node apps/mcp/tests/smoke/mcp-stdio.smoke.mjs --tools all",
 		"test:unit": "cross-env NODE_ENV=test vitest run -c vitest.root.config.ts unit",
 		"test:integration": "cross-env NODE_ENV=test vitest run -c vitest.root.config.ts integration",
 		"test:watch": "cross-env NODE_ENV=test vitest -c vitest.root.config.ts",
 		"test:coverage": "cross-env NODE_ENV=test vitest run -c vitest.root.config.ts --coverage",
 		"test:ci": "cross-env NODE_ENV=test vitest run -c vitest.root.config.ts --coverage",
-		"postpack": "chmod +x dist/taskgraph.js dist/mcp-server.js",
-		"inspector": "npx @modelcontextprotocol/inspector node dist/mcp-server.js",
-		"mcp-server": "node dist/mcp-server.js",
+		"postpack": "chmod +x dist/taskgraph.js",
 		"format-check": "biome check .",
 		"format": "biome check . --write",
 		"knip": "npm run build:build-config && knip",
@@ -58,8 +54,6 @@
 		"task-graph",
 		"dependency-graph",
 		"prd",
-		"mcp",
-		"model-context-protocol",
 		"cli",
 		"llm"
 	],
@@ -74,7 +68,6 @@
 		"chalk": "6.0.1",
 		"cli-table3": "^0.6.5",
 		"commander": "^15.0.0",
-		"fastmcp": "^4.22.4",
 		"fuse.js": "^7.5.0",
 		"gradient-string": "^3.0.0",
 		"inquirer": "^16.0.2",
@@ -117,7 +110,6 @@
 		"@tm/build-config": "*",
 		"@tm/cli": "*",
 		"@tm/core": "*",
-		"@tm/mcp": "*",
 		"@vitest/coverage-v8": "^5.0.5",
 		"cross-env": "^10.0.0",
 		"dotenv": "^18.0.7",

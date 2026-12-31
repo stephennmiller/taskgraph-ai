@@ -108,8 +108,7 @@ export class UpdateSubtaskCommand extends Command {
 					id: options.id,
 					prompt: options.prompt,
 					research: options.research,
-					tag,
-					outputType: 'cli'
+					tag
 				},
 				{
 					onWarning: (message) =>

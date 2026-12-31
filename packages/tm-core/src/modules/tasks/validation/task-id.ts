@@ -1,6 +1,5 @@
 /**
- * @fileoverview Task ID validation utilities and Zod schemas
- * Provides validation for task IDs used in MCP tools and CLI
+ * @fileoverview Task ID validation utilities
  *
  * Supported formats:
  * - Main tasks: "1", "2", "15"
@@ -8,7 +7,6 @@
  * - Sub-subtasks: "1.2.3", "15.3.1"
  */
 
-import { z } from 'zod';
 import {
 	ERROR_CODES,
 	errorWithHint
@@ -79,54 +77,7 @@ export function normalizeTaskId(id: string | number): string {
 	return canonicalTaskId(id) ?? String(id).trim();
 }
 
-/**
- * Zod schema for a single task ID
- * Validates format: numeric task or numeric subtask
- * This schema is used in MCP tool definitions which can't have transforms.
- */
-export const taskIdSchema = z
-	.string()
-	.min(1, 'Task ID cannot be empty')
-	.refine(isValidTaskIdFormat, {
-		message:
-			"Invalid task ID format. Expected numeric (e.g., '15') or subtask (e.g., '15.2')"
-	});
-
-/**
- * Zod schema for comma-separated task IDs
- * Validates that each ID in the comma-separated list is valid
- *
- * @example
- * ```typescript
- * taskIdsSchema.parse("1");        // valid
- * taskIdsSchema.parse("1,2,3");    // valid
- * taskIdsSchema.parse("1.2, 3.4"); // valid (spaces trimmed)
- * taskIdsSchema.parse("abc");      // throws
- * taskIdsSchema.parse("1.2.3");    // throws (subtasks are one level deep)
- * taskIdsSchema.parse("ABC-123");  // throws (prefixed IDs are not supported)
- * ```
- */
-export const taskIdsSchema = z
-	.string()
-	.min(1, 'Task ID(s) cannot be empty')
-	.refine(
-		(value) => {
-			const ids = value
-				.split(',')
-				.map((id) => id.trim())
-				.filter((id) => id.length > 0);
-			// One level, as parseTaskIds checks: `1.2.3` fails here, with the hint
-			return (
-				ids.length > 0 && ids.every((id) => TaskIdSchema.safeParse(id).success)
-			);
-		},
-		{
-			message:
-				"Invalid task ID format. Expected numeric (e.g., '15') or subtask (e.g., '15.2'). Multiple IDs should be comma-separated."
-		}
-	);
-
-/** The fix for an ID that isn't one, as the CLI and MCP print it */
+/** The fix for an ID that isn't one, as the CLI prints it */
 const TASK_ID_HINT = 'Use a number like `3`, or `3.1` for a subtask';
 
 /**

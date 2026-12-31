@@ -5,8 +5,7 @@
  * records.
  *
  * Claude Code sets CLAUDE_CODE_SESSION_ID and CLAUDE_PID for Bash commands
- * and hooks. An MCP server only gets the session ID it was started with,
- * which /clear outdates, so a claim made there records no process.
+ * and hooks.
  */
 
 import { createHash } from 'node:crypto';
@@ -39,7 +38,7 @@ const isPid = (pid: unknown): pid is number =>
 
 const claudePid = (env: NodeJS.ProcessEnv): number | undefined => {
 	const pid = Number(env.CLAUDE_PID);
-	return env.TASKGRAPH_MCP !== 'true' && isPid(pid) ? pid : undefined;
+	return isPid(pid) ? pid : undefined;
 };
 
 /** The session this process runs in; undefined at a plain terminal */
@@ -91,8 +90,8 @@ function reusedSince(pid: number, claimedAt: unknown): boolean {
 	try {
 		// Against this process, whose start is known: a container's uptime may
 		// not count from the same boot as /proc/<pid>/stat. 100 ticks a second.
-		// Not process.uptime(), which stops while a laptop sleeps: an MCP server
-		// or loop left running would then see every process as started later.
+		// Not process.uptime(), which stops while a laptop sleeps: a loop
+		// left running would then see every process as started later.
 		const later = (startTicks(pid) - startTicks('self')) * 10;
 		return performance.timeOrigin + later > latest;
 	} catch {
@@ -102,7 +101,7 @@ function reusedSince(pid: number, claimedAt: unknown): boolean {
 
 /**
  * Whether the process behind a claim runs. `unknown` when the claim names
- * none (made over MCP, at a terminal or by an older version), when it ran on
+ * none (made at a terminal or by an older version), when it ran on
  * another host, or when this process can't see its own Claude Code (a
  * sandboxed command), so not other sessions' either.
  */

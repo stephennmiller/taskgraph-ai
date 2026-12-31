@@ -23,8 +23,7 @@ const allPass: DoctorCheck[] = [
 	{ name: 'claude', status: 'pass', detail: '2.1.309' },
 	{ name: 'signed-in', status: 'pass' },
 	{ name: 'project', status: 'pass', detail: CWD },
-	{ name: 'plugin', status: 'pass', detail: '0.58.0' },
-	{ name: 'mcp', status: 'pass', detail: '.mcp.json' }
+	{ name: 'plugin', status: 'pass', detail: '0.58.0' }
 ];
 
 describe('formatDoctorReport', () => {
@@ -35,8 +34,7 @@ describe('formatDoctorReport', () => {
 				'✓ Claude Code     2.1.309',
 				'✓ Claude sign-in  signed in',
 				'✓ Project         .',
-				'✓ Plugin          0.58.0',
-				'✓ MCP server      .mcp.json'
+				'✓ Plugin          0.58.0'
 			].join('\n')
 		);
 	});
@@ -62,16 +60,6 @@ describe('formatDoctorReport', () => {
 		]);
 	});
 
-	it('marks an unset MCP server as optional, with how to add it', () => {
-		const output = format([
-			{ name: 'mcp', status: 'skip', problem: 'not-set-up' }
-		]);
-
-		expect(output).toBe(
-			'– MCP server  optional; add it with taskgraph init --mcp'
-		);
-	});
-
 	it('names the bundled Claude Code, and says to install Claude Code to sign in (#709)', () => {
 		const output = format([
 			{ name: 'claude', status: 'pass', detail: '2.1.309', bundled: true },
@@ -94,8 +82,7 @@ describe('formatDoctorReport', () => {
 			{ name: 'claude', status: 'fail', problem: 'not-found' },
 			{ name: 'signed-in', status: 'skip' },
 			{ name: 'project', status: 'pass', detail: CWD },
-			{ name: 'plugin', status: 'skip' },
-			{ name: 'mcp', status: 'skip', problem: 'not-set-up' }
+			{ name: 'plugin', status: 'skip' }
 		]);
 
 		expect(output).toBe(
@@ -103,8 +90,7 @@ describe('formatDoctorReport', () => {
 				'✓ Node         22.13.0',
 				'✗ Claude Code  not found',
 				'  Install it: npm install -g @anthropic-ai/claude-code',
-				'✓ Project      .',
-				'– MCP server   optional; add it with taskgraph init --mcp'
+				'✓ Project      .'
 			].join('\n')
 		);
 	});

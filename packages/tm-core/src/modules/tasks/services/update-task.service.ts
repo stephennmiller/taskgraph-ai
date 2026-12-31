@@ -30,8 +30,7 @@ import {
 import type { ConfigManager } from '../../config/managers/config-manager.js';
 import {
 	assignMetadata,
-	reconcileDependencySources,
-	withoutReservedMetadata
+	reconcileDependencySources
 } from '../../dependencies/dependency-provenance.js';
 import { untrustLoopIfResearch } from '../../loop/untrust-after-research.js';
 import { keepStoredFields } from '../utils/stored-fields.js';
@@ -55,21 +54,15 @@ interface UpdateBase {
 	research?: boolean;
 	/** The active tag when left out */
 	tag?: string;
-	/** The MCP session, for its env */
-	session?: unknown;
-	/** 'cli' or 'mcp', for usage telemetry */
-	outputType?: string;
 }
 
 export interface UpdateTaskInput extends UpdateBase {
 	/** A top-level task ID (`tasks.updateTask` also takes a subtask's, to assign it) */
 	id: string | number;
-	/** What changed; may be empty only when `metadata` is given */
+	/** What changed; may be left out only when `tasks.updateTask` sets a field */
 	prompt?: string;
 	/** Add the AI's text to the details instead of rewriting the task */
 	append?: boolean;
-	/** Merged into the task's metadata (the reserved keys are ignored) */
-	metadata?: Record<string, unknown> | null;
 }
 
 export interface UpdateFromInput extends UpdateBase {
@@ -103,7 +96,7 @@ export interface UpdateTaskResult {
 	skipped?: 'done';
 	/** With `append`: the text added, empty when the AI returned none */
 	appended?: string;
-	/** Null when no AI call was made (metadata only, or skipped) */
+	/** Null when no AI call was made (skipped) */
 	telemetryData: AiTelemetryData | null;
 	tagInfo: AiTagInfo | null;
 }
@@ -136,10 +129,9 @@ export class UpdateTaskService {
 				: 'Use a number like `3`'
 		);
 		const prompt = input.prompt ?? '';
-		const metadata = withoutReservedMetadata(input.metadata);
-		if (prompt.trim() === '' && !metadata) {
+		if (prompt.trim() === '') {
 			throw new TaskGraphError(
-				'Prompt cannot be empty unless metadata is provided for update.',
+				'Prompt cannot be empty.',
 				ERROR_CODES.VALIDATION_ERROR
 			);
 		}
@@ -158,13 +150,6 @@ export class UpdateTaskService {
 			tagInfo: null
 		});
 		if (stored.status === 'done') return { ...result(stored), skipped: 'done' };
-		const mergeMetadata = (task: Task) => {
-			if (metadata) task.metadata = { ...(task.metadata || {}), ...metadata };
-		};
-		// Metadata only: no AI call
-		if (prompt.trim() === '') {
-			return result(await this.patch(taskId, tag, mergeMetadata));
-		}
 
 		const warn = (message: string) => hooks.onWarning?.(message);
 		const aiConfig = new AiConfig(this.configManager, (level, message) =>
@@ -189,10 +174,7 @@ export class UpdateTaskService {
 					[taskId],
 					warn
 				),
-				hasCodebaseAnalysis: aiConfig.hasCodebaseAnalysis(
-					useResearch,
-					input.session
-				),
+				hasCodebaseAnalysis: aiConfig.hasCodebaseAnalysis(useResearch),
 				projectRoot
 			},
 			// The default prompt has the research wording; there is no research variant
@@ -202,12 +184,10 @@ export class UpdateTaskService {
 		hooks.onAiCall?.([stored]);
 		const request = {
 			role: useResearch ? 'research' : 'main',
-			session: input.session,
 			projectRoot,
 			systemPrompt,
 			prompt: userPrompt,
-			commandName: 'update-task',
-			outputType: input.outputType ?? 'cli'
+			commandName: 'update-task'
 		};
 		const ai = new AiService(aiConfig.toHost());
 		if (append) {
@@ -217,7 +197,7 @@ export class UpdateTaskService {
 				typeof response.mainResult === 'string'
 					? response.mainResult.trim()
 					: '';
-			// Nothing to add leaves the task as it was, apart from metadata
+			// Nothing to add leaves the task as it was
 			const saved = await this.patch(taskId, tag, (task) => {
 				if (text) {
 					const at = new Date().toISOString();
@@ -227,7 +207,6 @@ export class UpdateTaskService {
 						task.description += ` [Updated: ${new Date().toLocaleDateString()}]`;
 					}
 				}
-				mergeMetadata(task);
 			});
 			return {
 				...result(saved),
@@ -249,7 +228,6 @@ export class UpdateTaskService {
 		const { updated, relabel } = this.rewrite(
 			stored,
 			response.mainResult?.task,
-			metadata,
 			warn,
 			debug
 		);
@@ -313,7 +291,6 @@ export class UpdateTaskService {
 	private rewrite(
 		stored: Task,
 		aiTask: any,
-		metadata: Record<string, unknown> | undefined,
 		warn: (message: string) => void,
 		debug: (message: string) => void
 	): { updated: Task; relabel: (task: Task) => Task } {
@@ -373,13 +350,8 @@ export class UpdateTaskService {
 		// The schema has only some fields and sends null for the ones the AI
 		// has nothing to say about; keep the stored value of each
 		keepStoredFields(updated, stored);
-		// Dependencies the AI added are inferred (earlier marks stay), plus
-		// the caller's metadata
-		const marks = reconcileDependencySources(updated, stored);
-		assignMetadata(
-			updated,
-			marks || metadata ? { ...(marks || {}), ...(metadata || {}) } : undefined
-		);
+		// Dependencies the AI added are inferred (earlier marks stay)
+		assignMetadata(updated, reconcileDependencySources(updated, stored));
 		return { updated: updated as Task, relabel };
 	}
 
@@ -439,10 +411,7 @@ export class UpdateTaskService {
 					toUpdate.map((t) => String(t.id)),
 					warn
 				),
-				hasCodebaseAnalysis: aiConfig.hasCodebaseAnalysis(
-					useResearch,
-					input.session
-				),
+				hasCodebaseAnalysis: aiConfig.hasCodebaseAnalysis(useResearch),
 				projectRoot
 			}
 		);
@@ -450,14 +419,12 @@ export class UpdateTaskService {
 		hooks.onAiCall?.(toUpdate);
 		const response = await new AiService(aiConfig.toHost()).generateObject({
 			role: useResearch ? 'research' : 'main',
-			session: input.session,
 			projectRoot,
 			systemPrompt,
 			prompt: userPrompt,
 			schema: COMMAND_SCHEMAS['update-tasks'],
 			objectName: 'tasks',
-			commandName: 'update-tasks',
-			outputType: input.outputType ?? 'cli'
+			commandName: 'update-tasks'
 		});
 		untrustLoopIfResearch(response, projectRoot);
 		const returned = response.mainResult?.tasks;

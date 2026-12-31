@@ -54,8 +54,6 @@ The plugin is the only way to get slash commands: `taskgraph init --rules claude
 - `task-executor`: implements a task
 - `task-checker`: verifies a finished task (uses the `taskgraph show` CLI)
 
-The plugin does not register an MCP server. To add one, see the [README](README.md#4-optional-add-the-mcp-server).
-
 ## For contributors
 
 To change the plugin, edit the files under `packages/claude-code-plugin/commands/`, `agents/` or `skills/`, then commit and push. Users get the update with:

@@ -29,10 +29,7 @@ import {
 import { dropReferences } from '../../dependencies/removed-references.js';
 import { untrustLoopIfResearch } from '../../loop/untrust-after-research.js';
 import { fullSubtaskId } from '../validation/task-id.js';
-import {
-	AnalyzeComplexityService,
-	readComplexityReport
-} from './analyze-complexity.service.js';
+import { readComplexityReport } from './analyze-complexity.service.js';
 import {
 	RegeneratedSubtasksSchema,
 	regenerateSubtasksPrompt,
@@ -58,13 +55,6 @@ export interface ScopeTaskInput {
 	research?: boolean;
 	/** The active tag when left out */
 	tag?: string;
-	/**
-	 * The MCP session, for its env. Only a call with one re-scores the task
-	 * in the complexity report afterwards, as the legacy MCP tools did.
-	 */
-	session?: unknown;
-	/** 'cli' or 'mcp', for usage telemetry */
-	outputType?: string;
 }
 
 export interface ScopeTaskHooks {
@@ -84,8 +74,6 @@ export interface ScopedTask {
 	/** Subtasks kept because work had started on them */
 	preserved: number;
 	generated: number;
-	/** The report's score before, and after the re-score (MCP only) */
-	complexity?: { before: number; after: number };
 }
 
 export interface ScopeTaskResult {
@@ -176,13 +164,11 @@ export class ScopeAdjustmentService {
 		) => {
 			const response = await ai.generateObject({
 				role: input.research ? 'research' : 'main',
-				session: input.session,
 				projectRoot,
 				schema,
 				objectName,
 				...prompts,
-				commandName: `scope-${direction}`,
-				outputType: input.outputType ?? 'cli'
+				commandName: `scope-${direction}`
 			});
 			untrustLoopIfResearch(response, projectRoot);
 			return response;
@@ -248,20 +234,6 @@ export class ScopeAdjustmentService {
 					preserved: saved.preserved,
 					generated: generated?.length ?? 0
 				};
-				// The legacy CLI never re-scored (it had no session); MCP did
-				if (input.session !== undefined && before) {
-					const after = await this.rescore(
-						id,
-						tag,
-						before.reportPath,
-						input,
-						telemetry,
-						warn
-					);
-					if (after !== null) {
-						scoped.complexity = { before: before.score, after };
-					}
-				}
 				done.push(scoped);
 			} catch (error) {
 				// Tasks scoped before this one are saved; say so
@@ -404,47 +376,6 @@ export class ScopeAdjustmentService {
 			warn(`${(error as Error).message}; scoping without its score`);
 			return null;
 		}
-	}
-
-	/** Re-score the saved task in the report; null (with a warning) when that fails */
-	private async rescore(
-		id: string,
-		tag: string,
-		reportPath: string,
-		input: ScopeTaskInput,
-		telemetry: AiTelemetryData[],
-		warn: (message: string) => void
-	): Promise<number | null> {
-		try {
-			const result = await new AnalyzeComplexityService(
-				this.configManager
-			).analyze(
-				{
-					ids: id,
-					anyStatus: true,
-					output: reportPath,
-					tag,
-					session: input.session,
-					outputType: input.outputType
-				},
-				{ onWarning: warn }
-			);
-			if (result.telemetryData) telemetry.push(result.telemetryData);
-			// This run's entry only: the report's older entry isn't a new score
-			const entry = result.analyses.find((a) => String(a.taskId) === id);
-			if (entry?.placeholder) {
-				warn(
-					`The AI returned no complexity analysis for task ${id}; its score was not updated`
-				);
-			} else if (entry) {
-				return entry.complexityScore;
-			} else {
-				warn(`Could not find updated complexity analysis for task ${id}`);
-			}
-		} catch (error) {
-			warn(`Failed to re-analyze task complexity: ${(error as Error).message}`);
-		}
-		return null;
 	}
 }
 

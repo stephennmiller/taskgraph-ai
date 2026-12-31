@@ -16,9 +16,6 @@ taskgraph init --from-taskmaster
 # Skip the Claude Code integration (CLAUDE.md import)
 taskgraph init --no-claude
 
-# Also register the MCP server in the project's .mcp.json
-taskgraph init --mcp
-
 # Only set up Git to merge tasks.json and archive.json by task
 # (existing projects; once per clone, and again after upgrading)
 taskgraph init --merge-driver
@@ -34,7 +31,7 @@ taskgraph init --file-size-hook
 
 `init` sets up the Claude Code integration by default: it copies TaskGraph's agent guide to `.taskgraph/CLAUDE.md` and imports it from your `CLAUDE.md`. `--no-claude` skips it. Slash commands and session hooks come from the plugin.
 
-`init` writes no `.mcp.json` unless you pass `--mcp`, because the CLI and the plugin need no MCP server. `--mcp` needs the Claude Code integration, so it can't be combined with `--no-claude`. The server it adds runs `npx -y taskgraph-ai@<version>`, pinned to the CLI you ran, so a committed `.mcp.json` doesn't pick up whatever npm tags `latest`. Run `taskgraph init --mcp` again after an upgrade to move the pin; a dist-tag (`@next`), range or local path you wrote yourself is left as it is. `--rules claude` still works; `claude` is the only rule profile.
+`--rules claude` still works; `claude` is the only rule profile.
 
 Inside a Git repository, `init` also sets up the [tasks.json merge driver](/capabilities/merge-driver), so two branches that both add or archive tasks merge without an ID clash.
 
@@ -95,7 +92,7 @@ A first run, with every task still pending, prints no such line.
 
 ```bash
 # Check Node, Claude Code and its sign-in, the project, its data files,
-# tasks and merge driver, the plugin and the MCP server
+# tasks and merge driver, and the plugin
 taskgraph doctor
 
 # Also repair the task problems that have one safe answer, and set up a
@@ -106,7 +103,7 @@ taskgraph doctor --fix
 taskgraph doctor --json
 ```
 
-Each check gets one line: `✓` when it passed, `✗` with the fix under it when it failed, and `–` for the plugin when it isn't installed and the MCP server when it isn't set up, since both are optional. Checks that need Claude Code are left out when it isn't installed, and the project's own checks outside a project.
+Each check gets one line: `✓` when it passed, `✗` with the fix under it when it failed, and `–` for the plugin when it isn't installed, since it is optional. Checks that need Claude Code are left out when it isn't installed, and the project's own checks outside a project.
 
 `doctor` exits 0 when no check failed and 1 when one did. With `--fix` the exit code is for what is left after the repair. It works outside a project.
 
@@ -121,7 +118,6 @@ Each check gets one line: `✓` when it passed, `✗` with the fix under it when
   In Claude Code, run /plugin marketplace add stephennmiller/taskgraph-ai
   then /plugin install taskgraph@taskgraph
   and /plugin install taskgraph-hooks@taskgraph for its hooks
-– MCP server      optional; add it with taskgraph init --mcp
 ```
 
 In a Git repository whose `.gitattributes` routes `tasks.json` or `archive.json` to the [merge driver](/capabilities/merge-driver), doctor checks that this clone's git config defines it. A fresh clone gets the committed `.gitattributes` but not `.git/config`, so without the driver Git merges `tasks.json` line by line and says nothing:
@@ -134,7 +130,7 @@ In a Git repository whose `.gitattributes` routes `tasks.json` or `archive.json`
 
 `doctor --fix` sets it up the way `taskgraph init --merge-driver` does. Outside a Git repository, or without such a `.gitattributes` line, there's no merge driver line.
 
-The CLI works without the plugin, so a missing one doesn't fail. The plugin check fails when the plugin is installed but disabled, or when this CLI is older than the installed plugin needs. The MCP check looks in the project's `.mcp.json` and in Claude Code's own config (`claude mcp add`), without starting the server.
+The CLI works without the plugin, so a missing one doesn't fail. The plugin check fails when the plugin is installed but disabled, or when this CLI is older than the installed plugin needs.
 
 ### Data files and tasks
 
@@ -176,7 +172,7 @@ Commands can no longer save such a value: a write that would add an unknown stat
 
 ### JSON
 
-The JSON has `ok`, `cliVersion` and `checks`, each with `name` (`node`, `claude`, `signed-in`, `project`, `data-files`, `tasks`, `merge-driver`, `plugin`, `mcp`), `status` (`pass`, `fail`, `skip`) and, when they apply, `detail`, `problem` and `required`. A failed `data-files` or `tasks` check has `findings`: each with `kind` (`unreadable-file`, `not-writable`, `unknown-status`, `unknown-priority`, `bad-id`, `duplicate-id`, `dependency`, `unchecked`), `file`, `message`, `fixable` (whether `--fix` repairs it) and, when they apply, `line`, `tag`, `taskId` and `fix`. With `--fix`, the `tasks` check has `repaired` (each with `tag`, `taskId` and `message`) when it changed something, or `repairError` when it couldn't. The `merge-driver` check has `fixed` when `--fix` set the driver up, or `repairError` when it couldn't.
+The JSON has `ok`, `cliVersion` and `checks`, each with `name` (`node`, `claude`, `signed-in`, `project`, `data-files`, `tasks`, `merge-driver`, `plugin`), `status` (`pass`, `fail`, `skip`) and, when they apply, `detail`, `problem` and `required`. A failed `data-files` or `tasks` check has `findings`: each with `kind` (`unreadable-file`, `not-writable`, `unknown-status`, `unknown-priority`, `bad-id`, `duplicate-id`, `dependency`, `unchecked`), `file`, `message`, `fixable` (whether `--fix` repairs it) and, when they apply, `line`, `tag`, `taskId` and `fix`. With `--fix`, the `tasks` check has `repaired` (each with `tag`, `taskId` and `message`) when it changed something, or `repairError` when it couldn't. The `merge-driver` check has `fixed` when `--fix` set the driver up, or `repairError` when it couldn't.
 
 ## Rewrite tasks.json in the current layout
 

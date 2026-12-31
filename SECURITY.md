@@ -9,7 +9,7 @@ Report it privately through GitHub:
 1. Go to the [Security tab](https://github.com/stephennmiller/taskgraph-ai/security) of this repository.
 2. Choose **Report a vulnerability** to open a private advisory.
 
-Include the affected version (`taskgraph --version`), steps to reproduce, and the impact you see. If you can, say whether the problem needs a malicious `tasks.json`, PRD file, or MCP client to trigger.
+Include the affected version (`taskgraph --version`), steps to reproduce, and the impact you see. If you can, say whether the problem needs a malicious `tasks.json` or PRD file to trigger.
 
 ## What to expect
 
@@ -21,6 +21,6 @@ Only the latest published release of `taskgraph-ai` receives security fixes.
 
 ## Scope
 
-In scope: the `taskgraph` CLI, the `taskgraph-mcp` server, and the Claude Code plugin in this repository.
+In scope: the `taskgraph` CLI and the Claude Code plugin in this repository.
 
 Out of scope: vulnerabilities in third-party dependencies with no exploitable path through TaskGraph (report those upstream), and issues that need an attacker who already controls your machine or your Claude Code session.

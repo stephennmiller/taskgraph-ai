@@ -6,15 +6,13 @@
  */
 
 import cliConfig from '../../../apps/cli/vitest.config';
-import mcpConfig from '../../../apps/mcp/vitest.config';
 import coreConfig from '../../../packages/tm-core/vitest.config';
 import sharedConfig from '../../../vitest.config';
 
 const configs = [
 	['shared vitest.config.ts', sharedConfig],
 	['@tm/core', coreConfig],
-	['@tm/cli', cliConfig],
-	['@tm/mcp', mcpConfig]
+	['@tm/cli', cliConfig]
 ] as const;
 
 describe('package Vitest coverage config', () => {

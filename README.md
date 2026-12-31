@@ -82,8 +82,7 @@ plan and progress stored in your repo.
 > Master](https://github.com/eyaltoledano/claude-task-master) by Eyal Toledano
 > ([@eyaltoledano](https://x.com/eyaltoledano)) and Ralph Khreish
 > ([@RalphEcom](https://x.com/RalphEcom)). It is named `taskgraph-ai` with
-> `taskgraph` and `taskgraph-mcp` binaries, so it can sit next to the original,
-> and it keeps the original license and copyright notices (see
+> a `taskgraph` command, so it can sit next to the original, and it keeps the original license and copyright notices (see
 > [Licensing](#licensing)). Coming from Task Master, or already using
 > TaskGraph's earlier slash commands? See [Upgrading](#upgrading).
 
@@ -123,8 +122,8 @@ claude
 npm install -g taskgraph-ai
 ```
 
-This gives you the `taskgraph` command (the CLI) and `taskgraph-mcp`, the
-optional MCP server. To try it without installing, run any command through npx:
+This gives you the `taskgraph` command. To try it without installing, run any
+command through npx:
 
 ```bash
 npx -y -p taskgraph-ai taskgraph list
@@ -162,29 +161,13 @@ slash commands (as `/taskgraph:<name>`) and two agents (`task-executor`,
 ```
 
 Then check the setup from your project folder. `taskgraph doctor` checks Node,
-Claude Code and its sign-in, the project, its data files and tasks, the plugin
-and the MCP server, and prints the fix under each one that failed
+Claude Code and its sign-in, the project, its data files and tasks, and the
+plugin, and prints the fix under each one that failed
 (`taskgraph doctor --fix` repairs the task problems that have one safe answer):
 
 ```bash
 taskgraph doctor
 ```
-
-### 4. (Optional) Add the MCP server
-
-Most people can skip this. The plugin and the CLI cover everything; the MCP
-server gives Claude TaskGraph's tools directly instead of through the CLI.
-
-```bash
-claude mcp add taskgraph-ai --scope user \
-  --env TASKGRAPH_TOOLS=standard \
-  -- npx -y taskgraph-ai
-```
-
-Restart Claude Code and run `/mcp` to check that `taskgraph-ai` is connected.
-`standard` loads 16 tools, enough for everything in
-[How to use it](#how-to-use-it). The [installation guide][installation] has
-the shared `.mcp.json` setup, and [MCP tool tiers][mcp-tiers] the others.
 
 ## How to use it
 
@@ -278,12 +261,11 @@ On the docs site:
 
 - [Commands][quick-reference]: every slash command and CLI command, a cheat
   sheet, tags, dependencies and statuses.
-- [MCP tool tiers][mcp-tiers]: what `TASKGRAPH_TOOLS` loads.
 - [Models][models]: the main, research and fallback roles.
 - [GitHub sync][github-sync]: issues, project boards and progress on
   GitHub.
-- [Troubleshooting][troubleshooting]: `doctor`, sign-in, MCP connection
-  problems and building from source.
+- [Troubleshooting][troubleshooting]: `doctor`, sign-in and building from
+  source.
 - [Benchmarks][benchmarks]: the full results behind
   [Pros and cons](#pros-and-cons).
 
@@ -340,7 +322,6 @@ See [LICENSE](LICENSE) and [licensing details](docs/licensing.md).
 [benchmarks]: https://taskgraph-ai.com/best-practices/benchmarks
 [github-sync]: https://taskgraph-ai.com/capabilities/github-sync
 [installation]: https://taskgraph-ai.com/getting-started/installation
-[mcp-tiers]: https://taskgraph-ai.com/capabilities/mcp#tool-tiers-at-a-glance
 [migrating]: https://taskgraph-ai.com/migrating-from-taskmaster
 [models]: https://taskgraph-ai.com/capabilities/claude-code#models
 [privacy]: https://taskgraph-ai.com/privacy

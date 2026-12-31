@@ -87,7 +87,7 @@ npm run format
 
 Your PR **must pass all CI checks**:
 
-- **Tests**: `npm test`, plus `npm run test -w <package>` for each package you touched (`@tm/core`, `@tm/cli`, `@tm/mcp`, `@tm/profiles`)
+- **Tests**: `npm test`, plus `npm run test -w <package>` for each package you touched (`@tm/core`, `@tm/cli`, `@tm/profiles`)
 - **Types**: `npm run turbo:typecheck`
 - **Scripts and evals types**: `npm run typecheck:root` (checks `scripts/dev.js` and `evals/`, which no workspace typecheck covers)
 - **Build**: `npm run build`
@@ -193,7 +193,6 @@ npm run test:coverage
 # turns it on and checks the coverage thresholds)
 npm run test -w @tm/core
 npm run test -w @tm/cli
-npm run test -w @tm/mcp
 npm run test -w @tm/profiles
 ```
 
@@ -245,7 +244,6 @@ GitHub fills in the description from `.github/PULL_REQUEST_TEMPLATE.md`. Say wha
 taskgraph-ai/
 ├── apps/
 │   ├── cli/                  # @tm/cli: command-line interface
-│   ├── mcp/                  # @tm/mcp: MCP server
 │   └── docs/                 # Mintlify docs site (this page)
 ├── packages/
 │   ├── tm-core/              # @tm/core: all business logic
@@ -262,11 +260,10 @@ taskgraph-ai/
 
 ### Where Changes Go
 
-All business logic belongs in `@tm/core`. `@tm/cli` and `@tm/mcp` are thin layers that call it and format the result, so don't parse, validate or transform data in them. Logic needed by both goes in `@tm/core` once.
+All business logic belongs in `@tm/core`. `@tm/cli` is a thin layer that calls it and formats the result, so don't parse, validate or transform data in it.
 
 - **Business logic**: `packages/tm-core/src/`
 - **CLI commands**: `apps/cli/src/commands/`
-- **MCP tools**: `apps/mcp/src/`
 - **Tests**: next to the code as `<file>.spec.ts`; integration tests in the package's `tests/integration/`. Write them in TypeScript, not in the older root `tests/` suite.
 
 ## Reporting Issues

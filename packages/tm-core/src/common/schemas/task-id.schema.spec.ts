@@ -48,7 +48,7 @@ describe('TaskIdSchema', () => {
 		});
 	});
 
-	it('should not export the display ID normalizer or the MCP-only variants', () => {
+	it('should not export the display ID normalizer or its variants', () => {
 		expect('normalizeDisplayId' in taskIdSchemas).toBe(false);
 		expect('TaskIdSchemaForMcp' in taskIdSchemas).toBe(false);
 		expect('MainTaskIdSchemaForMcp' in taskIdSchemas).toBe(false);

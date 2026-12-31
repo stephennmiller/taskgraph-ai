@@ -26,7 +26,6 @@ import {
 	gatherTaskContext
 } from '../../ai/task-context.js';
 import type { ConfigManager } from '../../config/managers/config-manager.js';
-import { withoutReservedMetadata } from '../../dependencies/dependency-provenance.js';
 import { resolveSubtaskDependency } from '../../dependencies/subtask-dependency.js';
 import { untrustLoopIfResearch } from '../../loop/untrust-after-research.js';
 import type { TaskService } from './task-service.js';
@@ -37,18 +36,12 @@ const MAX_RELATED_TASKS = 5;
 export interface UpdateSubtaskInput {
 	/** The subtask, as "parentId.subtaskId" ("5.2") */
 	id: string;
-	/** What the notes should cover; may be left out when `metadata` is given */
-	prompt?: string;
+	/** What the notes should cover */
+	prompt: string;
 	/** Use the research role */
 	research?: boolean;
-	/** Merged into the subtask's metadata (reserved keys are dropped) */
-	metadata?: Record<string, unknown>;
 	/** The active tag when left out */
 	tag?: string;
-	/** The MCP session, for its env */
-	session?: unknown;
-	/** 'cli' or 'mcp', for usage telemetry */
-	outputType?: string;
 }
 
 /** Calls made while updating, so a caller can show progress */
@@ -74,7 +67,7 @@ export interface UpdateSubtaskResult {
 	/** The notes appended, trimmed; empty when the AI returned none */
 	added: string;
 	telemetryData: AiTelemetryData | null;
-	tagInfo: AiTagInfo | { tag: string } | null;
+	tagInfo: AiTagInfo | null;
 	tag: string;
 }
 
@@ -124,12 +117,11 @@ export class UpdateSubtaskService {
 		hooks: UpdateSubtaskHooks = {}
 	): Promise<UpdateSubtaskResult> {
 		const warn = (message: string) => hooks.onWarning?.(message);
-		const metadata = withoutReservedMetadata(input.metadata);
 		const prompt = typeof input.prompt === 'string' ? input.prompt : '';
 		const { id, parentId, subId } = parseSubtaskId(input.id);
-		if (!prompt.trim() && !metadata) {
+		if (!prompt.trim()) {
 			throw new TaskGraphError(
-				'Prompt cannot be empty unless metadata is provided. Please provide context for the subtask update or metadata to merge.',
+				'Prompt cannot be empty. Say what the notes should cover.',
 				ERROR_CODES.VALIDATION_ERROR
 			);
 		}
@@ -160,21 +152,6 @@ export class UpdateSubtaskService {
 			);
 		}
 		const subtask = subtasks[index];
-		const mergeMetadata = (item: { metadata?: Record<string, unknown> }) =>
-			metadata ? { metadata: { ...(item.metadata ?? {}), ...metadata } } : {};
-
-		if (!prompt.trim()) {
-			const saved = await this.taskService.modifyTask(id, mergeMetadata, tag);
-			return {
-				id,
-				parentId,
-				subtask: withFullDependencies(parentId, saved as Subtask),
-				added: '',
-				telemetryData: null,
-				tagInfo: { tag },
-				tag
-			};
-		}
 
 		let gatheredContext = '';
 		try {
@@ -207,10 +184,7 @@ export class UpdateSubtaskService {
 				updatePrompt: prompt,
 				useResearch,
 				gatheredContext,
-				hasCodebaseAnalysis: aiConfig.hasCodebaseAnalysis(
-					useResearch,
-					input.session
-				),
+				hasCodebaseAnalysis: aiConfig.hasCodebaseAnalysis(useResearch),
 				projectRoot
 			},
 			// The template has no research variant: useResearch above covers it
@@ -220,12 +194,10 @@ export class UpdateSubtaskService {
 		hooks.onAiCall?.({ id, title: subtask.title, research: useResearch });
 		const response = await new AiService(aiConfig.toHost()).generateText({
 			role: useResearch ? 'research' : 'main',
-			session: input.session,
 			projectRoot,
 			systemPrompt,
 			prompt: userPrompt,
-			commandName: 'update-subtask',
-			outputType: input.outputType ?? 'cli'
+			commandName: 'update-subtask'
 		});
 		untrustLoopIfResearch(response, projectRoot);
 		const added =
@@ -233,7 +205,7 @@ export class UpdateSubtaskService {
 				? response.mainResult.trim()
 				: '';
 
-		// An empty answer saves nothing but the metadata you passed
+		// An empty answer saves nothing.
 		// As the legacy command did, a short prompt marks the description
 		const stamp = (item: { description?: string }) =>
 			item.description && prompt.length < 100
@@ -247,15 +219,9 @@ export class UpdateSubtaskService {
 				id,
 				added,
 				tag,
-				(item) => ({ ...stamp(item), ...mergeMetadata(item) })
+				stamp
 			);
 			saved = appended.saved as Subtask;
-		} else if (metadata) {
-			saved = (await this.taskService.modifyTask(
-				id,
-				mergeMetadata,
-				tag
-			)) as Subtask;
 		}
 
 		return {

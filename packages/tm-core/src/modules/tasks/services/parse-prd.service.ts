@@ -80,10 +80,6 @@ interface PrdInput {
 	prdPath?: string;
 	/** Use the research role */
 	research?: boolean;
-	/** The MCP session, for its env */
-	session?: unknown;
-	/** 'cli' or 'mcp', for usage telemetry */
-	outputType?: string;
 }
 
 export interface ParsePrdInput extends PrdInput {
@@ -273,14 +269,12 @@ export class ParsePrdService {
 		);
 		const response = await new AiService(aiConfig.toHost()).generateObject({
 			role: input.research ? 'research' : 'main',
-			session: input.session,
 			projectRoot: this.projectRoot,
 			schema: COMMAND_SCHEMAS['parse-prd-clarify'],
 			objectName: 'clarifying_questions',
 			systemPrompt,
 			prompt: userPrompt,
-			commandName: 'parse-prd',
-			outputType: input.outputType ?? 'cli'
+			commandName: 'parse-prd'
 		});
 		// generateObject results arrive as either { questions } or { object: { questions } }
 		const result = response?.mainResult;
@@ -439,10 +433,7 @@ export class ParsePrdService {
 						'prd'
 					)
 				: '',
-			hasCodebaseAnalysis: aiConfig.hasCodebaseAnalysis(
-				research,
-				input.session
-			),
+			hasCodebaseAnalysis: aiConfig.hasCodebaseAnalysis(research),
 			projectRoot: projectRoot || ''
 		});
 
@@ -451,9 +442,7 @@ export class ParsePrdService {
 			aiConfig,
 			params: parsePrdServiceParams(prompts, {
 				research,
-				session: input.session,
-				projectRoot,
-				outputType: input.outputType ?? 'cli'
+				projectRoot
 			}),
 			numTasks: promptNumTasks,
 			startId: nextId,

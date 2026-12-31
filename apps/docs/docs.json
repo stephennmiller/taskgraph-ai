@@ -43,7 +43,6 @@
 			{
 				"group": "Reference",
 				"pages": [
-					"capabilities/mcp",
 					"capabilities/claude-code",
 					{
 						"group": "CLI Commands",
@@ -70,8 +69,7 @@
 					"capabilities/github-project-board",
 					"capabilities/github-progress",
 					"capabilities/merge-driver",
-					"capabilities/json-output",
-					"capabilities/grok-bot"
+					"capabilities/json-output"
 				]
 			}
 		],
@@ -86,6 +84,14 @@
 		}
 	},
 	"redirects": [
+		{
+			"source": "/capabilities/mcp",
+			"destination": "/upgrading#14-the-mcp-server-is-gone"
+		},
+		{
+			"source": "/capabilities/grok-bot",
+			"destination": "/upgrading#14-the-mcp-server-is-gone"
+		},
 		{
 			"source": "/command-reference",
 			"destination": "/capabilities/cli-root-commands"

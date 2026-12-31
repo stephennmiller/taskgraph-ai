@@ -1,7 +1,7 @@
 /**
  * @fileoverview Keeps the build-comparison scenarios (tests/parity/scenarios)
  * honest: every file is a valid scenario, the README names it, and the Phase 1
- * commands and MCP tools each appear in at least one.
+ * commands each appear in at least one.
  *
  * @integration
  */
@@ -24,23 +24,6 @@ const scenarios = files.map((file) => ({
 }));
 const readme = fs.readFileSync(path.join(parity, 'README.md'), 'utf8');
 
-const PHASE1_TOOLS = [
-	'add_dependency',
-	'remove_dependency',
-	'validate_dependencies',
-	'fix_dependencies',
-	'clear_subtasks',
-	'remove_task',
-	'remove_subtask',
-	'add_subtask',
-	'move_task',
-	'list_tags',
-	'use_tag',
-	'add_tag',
-	'delete_tag',
-	'rename_tag',
-	'copy_tag'
-];
 const PHASE1_COMMANDS = [
 	'add-dependency',
 	'remove-dependency',
@@ -68,10 +51,7 @@ const PHASE1_TAGS_SUBCOMMANDS = [
 
 type Step = {
 	args?: string[];
-	mcp?: string;
-	input?: { tag?: string };
 	expectExit?: number;
-	expectError?: boolean;
 };
 const steps = (s: unknown): Step[] =>
 	(s as { steps: unknown[] }).steps.map((x) =>
@@ -90,18 +70,6 @@ const TAG_FLAG_COMMANDS = [
 	'add-subtask',
 	'move'
 ];
-const TAG_FLAG_TOOLS = [
-	'add_dependency',
-	'remove_dependency',
-	'validate_dependencies',
-	'fix_dependencies',
-	'clear_subtasks',
-	'remove_task',
-	'remove_subtask',
-	'add_subtask',
-	'move_task'
-];
-
 describe('parity scenarios', () => {
 	it('has scenario files to check', () => {
 		expect(files.length).toBeGreaterThan(0);
@@ -124,22 +92,15 @@ describe('parity scenarios', () => {
 		}
 	);
 
-	it.each(PHASE1_TOOLS)('MCP tool %s is called by a scenario', (tool) => {
-		expect(allSteps.some((s) => s.mcp === tool && !s.expectError)).toBe(true);
-	});
-
 	it.each(PHASE1_COMMANDS)('command %s runs in a scenario', (command) => {
 		expect(allSteps.some((s) => s.args?.[0] === command && !s.expectExit)).toBe(
 			true
 		);
 	});
 
-	it.each([...PHASE1_TOOLS, ...PHASE1_COMMANDS])(
-		'the README coverage table names %s',
-		(name) => {
-			expect(readme).toContain(`\`${name}\``);
-		}
-	);
+	it.each(PHASE1_COMMANDS)('the README coverage table names %s', (name) => {
+		expect(readme).toContain(`\`${name}\``);
+	});
 
 	it.each(TAG_FLAG_COMMANDS)('%s runs with --tag in a scenario', (command) => {
 		expect(
@@ -147,12 +108,6 @@ describe('parity scenarios', () => {
 				(s) =>
 					s.args?.[0] === command && !s.expectExit && s.args.includes('--tag')
 			)
-		).toBe(true);
-	});
-
-	it.each(TAG_FLAG_TOOLS)('%s is called with a tag in a scenario', (tool) => {
-		expect(
-			allSteps.some((s) => s.mcp === tool && !s.expectError && s.input?.tag)
 		).toBe(true);
 	});
 

@@ -2,7 +2,7 @@
  * @fileoverview tasks.updateWithPrompt (update-task) against a real
  * tasks.json. Only the AI call is mocked: what the rewrite keeps (stored
  * fields, ID, status, done subtasks, links, dependency marks), append mode,
- * metadata, the refusals made before any call, and the save that keeps
+ * the refusals made before any call, and the save that keeps
  * changes made while the AI was writing.
  */
 
@@ -252,7 +252,7 @@ describe('tasks.updateWithPrompt', () => {
 		expect(saved().status).toBe('review');
 	});
 
-	it('keeps related and discovered-from links, which --metadata cannot replace', async () => {
+	it('keeps related and discovered-from links', async () => {
 		const links = { 4: 'related', 6: 'discovered-from' };
 		write(
 			stored({
@@ -262,35 +262,13 @@ describe('tasks.updateWithPrompt', () => {
 		);
 		answer(fromAi({ subtasks: [sub(1)] }));
 
-		await update({ metadata: { sprint: 2, taskLinks: { 9: 'related' } } });
+		await update();
 
 		expect(saved().metadata).toEqual({
 			owner: 'sam',
-			sprint: 2,
 			taskLinks: links
 		});
 		expect(saved().subtasks[0].metadata).toEqual({
-			taskLinks: { 4: 'related' }
-		});
-	});
-
-	it('saves metadata alone without an AI call, ignoring the reserved keys', async () => {
-		write(stored({ metadata: { owner: 'sam', taskLinks: { 4: 'related' } } }));
-
-		const result = await update({
-			prompt: '',
-			metadata: {
-				sprint: 2,
-				taskLinks: {},
-				dependencySources: { 9: 'inferred' }
-			}
-		});
-
-		expect(generateObject).not.toHaveBeenCalled();
-		expect(result.telemetryData).toBeNull();
-		expect(saved().metadata).toEqual({
-			owner: 'sam',
-			sprint: 2,
 			taskLinks: { 4: 'related' }
 		});
 	});
@@ -342,7 +320,7 @@ describe('tasks.updateWithPrompt', () => {
 		[{ id: '1.2' }, '"1.2" isn\'t a task ID'],
 		[{ id: 'abc' }, '"abc" isn\'t a task ID'],
 		[{ id: '9' }, 'Task 9 not found'],
-		[{ prompt: '  ' }, 'Prompt cannot be empty unless metadata is provided']
+		[{ prompt: '  ' }, 'Prompt cannot be empty']
 	])('refuses %o before any AI call', async (input, message) => {
 		await expect(update(input)).rejects.toThrow(message);
 		expect(generateObject).not.toHaveBeenCalled();

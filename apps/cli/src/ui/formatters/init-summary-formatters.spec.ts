@@ -151,8 +151,7 @@ describe('formatInitDryRun', () => {
 		mergeDriver: false,
 		storeTasksInGit: false,
 		aliasFile: null,
-		claudeCode: false,
-		mcp: false
+		claudeCode: false
 	};
 
 	it('lists only the steps that would run', () => {
@@ -174,7 +173,6 @@ describe('formatInitDryRun', () => {
 			storeTasksInGit: true,
 			aliasFile: '~/.zshrc',
 			claudeCode: true,
-			mcp: true,
 			fileSizeHook: true
 		});
 
@@ -187,7 +185,7 @@ describe('formatInitDryRun', () => {
 			'  keep tasks in Git',
 			'  add a pre-commit hook for files over 5,000 tokens (.githooks/)',
 			'  add the tm alias to ~/.zshrc',
-			'  import TaskGraph’s guide in CLAUDE.md and add the MCP server to .mcp.json'
+			'  import TaskGraph’s guide in CLAUDE.md'
 		]);
 		for (const line of text.split('\n')) expect(line.length).toBeLessThan(80);
 	});

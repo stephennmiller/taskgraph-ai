@@ -188,10 +188,9 @@ export class TasksDomain {
 
 	/**
 	 * Throw NOT_FOUND, naming the path, when the project has no tasks.json.
-	 * list() and getNext() read a missing file as no tasks; call this first
-	 * where that would hide a wrong project root.
+	 * list() reads a missing file as no tasks.
 	 */
-	requireTasksFile(): void {
+	private requireTasksFile(): void {
 		const tasksPath = path.join(
 			this.configManager.getProjectRoot(),
 			TASKGRAPH_TASKS_FILE
@@ -258,8 +257,6 @@ export class TasksDomain {
 
 	getDependencyTree: TaskDependencyViews['getDependencyTree'] = (...a) =>
 		this.views.getDependencyTree(...a);
-	analyzeDependencies: TaskDependencyViews['analyzeDependencies'] = (...a) =>
-		this.views.analyzeDependencies(...a);
 	explainBlockers: TaskDependencyViews['explainBlockers'] = (...a) =>
 		this.views.explainBlockers(...a);
 	whyNothingReady: TaskDependencyViews['whyNothingReady'] = (...a) =>
@@ -375,13 +372,12 @@ export class TasksDomain {
 		this.ai.updateWithPrompt(...a);
 
 	/**
-	 * What `update <id>` and the MCP `update_task` tool run: set `title`,
+	 * What `update <id>` runs: set `title`,
 	 * `priority`, `testStrategy` and `assignee` ('' clears it) as given,
-	 * then rewrite the task with the AI or merge `metadata`
-	 * (`updateWithPrompt`), which starts from the values just saved. The
+	 * then rewrite the task with the AI (`updateWithPrompt`), which starts from the values just saved. The
 	 * fields are checked and saved first, so a bad value fails before the AI
 	 * call is paid for. Throws VALIDATION_ERROR when there is nothing to do. A subtask ID (`3.2`)
-	 * works only without a prompt or metadata.
+	 * works only without a prompt.
 	 * @returns `edited` when a field was set; `update` unless only edited
 	 */
 	async updateTask(
@@ -391,18 +387,17 @@ export class TasksDomain {
 		const { title, priority, assignee, testStrategy, ...rest } = input;
 		const fields = fieldEdits({ title, priority, assignee, testStrategy });
 		const hasPrompt = Boolean(rest.prompt?.trim());
-		if (!hasPrompt && !rest.metadata && !fields) {
+		if (!hasPrompt && !fields) {
 			throw Object.assign(
 				new TaskGraphError(
-					'Nothing to update: give a prompt, metadata, a title, a priority, a test strategy or an assignee',
+					'Nothing to update: give a prompt, a title, a priority, a test strategy or an assignee',
 					ERROR_CODES.VALIDATION_ERROR
 				),
 				{ hint: 'Say what changed, or set a field directly' }
 			);
 		}
-		const rewrites = hasPrompt || Boolean(rest.metadata);
 		// updateWithPrompt takes only top-level IDs: refuse before editing
-		if (rewrites && String(rest.id).includes('.')) {
+		if (hasPrompt && String(rest.id).includes('.')) {
 			throw Object.assign(
 				new TaskGraphError(
 					`Task ${rest.id} is a subtask`,
@@ -416,7 +411,7 @@ export class TasksDomain {
 			edited = await this.modifyTask(rest.id, () => fields, rest.tag);
 			hooks.onEdited?.(edited);
 		}
-		if (!rewrites) return { edited };
+		if (!hasPrompt) return { edited };
 		return { edited, update: await this.updateWithPrompt(rest, hooks) };
 	}
 	updateFrom: TaskAiCommands['updateFrom'] = (...a) => this.ai.updateFrom(...a);
