@@ -94,7 +94,14 @@ export class JiraPeople {
 			(u) =>
 				assigneeNameOf(u) === name || u.emailAddress?.toLowerCase() === name
 		);
-		const matches = exact.length > 0 ? exact : users;
+		// Jira finds `sam` in Samantha too: only a whole part of a name will
+		// do. A hidden email can't be compared, so what it finds counts
+		const close = users.filter(
+			(u) =>
+				(name.includes('@') && !u.emailAddress) ||
+				assigneeNameOf(u).split(' ').includes(name)
+		);
+		const matches = exact.length > 0 ? exact : close;
 		return matches.length === 1
 			? { id: matches[0].accountId, reason: '' }
 			: {

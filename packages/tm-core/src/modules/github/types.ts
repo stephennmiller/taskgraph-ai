@@ -85,6 +85,8 @@ export interface RemoteIssue {
 	author?: string;
 	/** GitHub's author_association: OWNER, MEMBER, COLLABORATOR, NONE, ... */
 	authorAssociation?: string;
+	/** Something the last push had to leave out can be written now */
+	incomplete?: boolean;
 }
 
 export interface RepoInfo {

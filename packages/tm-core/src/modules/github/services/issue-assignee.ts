@@ -16,7 +16,7 @@ import { issueRef } from './issue-renderer.js';
  * Move the issue from the last synced assignee (`base`) to the task's,
  * leaving anyone else assigned on GitHub alone. The add goes first: GitHub
  * ignores a login it can't assign without an error, and the old assignee
- * stays until the new one has taken. On Jira the add replaces them
+ * stays until the new one has taken
  * @param pace Runs before each write
  * @returns The new base: the task's assignee if GitHub kept it
  */
@@ -37,6 +37,10 @@ export async function reassignIssue(
 		taskId: string;
 	}
 ): Promise<string | undefined> {
+	if (client.reassign) {
+		await pace();
+		return client.reassign(number, base, assignee);
+	}
 	let issue: RemoteIssue | undefined;
 	if (assignee) {
 		await pace();
@@ -54,7 +58,7 @@ export async function reassignIssue(
 			);
 		}
 	}
-	if (base && base !== assignee && issue?.assignees.includes(base) !== false) {
+	if (base && base !== assignee) {
 		await pace();
 		issue = await client.changeAssignees(number, 'remove', [base]);
 	}

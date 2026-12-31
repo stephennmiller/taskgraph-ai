@@ -79,6 +79,9 @@ export class FakeJira {
 	];
 	showEmails = false;
 	canAssign = true;
+	/** Issues that refuse any assignee, such as by their security level */
+	unassignable: string[] = [];
+	defaultAssignee?: FakeUser;
 	priorities = ['Highest', 'High', 'Medium', 'Low', 'Lowest'];
 	/** Fields no screen has, so a write that names one is refused */
 	offScreen: string[] = [];
@@ -269,6 +272,9 @@ export class FakeJira {
 		if (sub === 'transitions') return this.transition(method, issue, body);
 		if (sub === 'assignee') {
 			if (!this.canAssign) return fail(403, 'You cannot assign issues');
+			if (this.unassignable.includes(issue.key)) {
+				return fail(400, '', { assignee: 'User cannot be assigned issues.' });
+			}
 			issue.fields.assignee =
 				this.users.find((u) => u.accountId === body.accountId) ?? null;
 			return json(204);
@@ -318,7 +324,7 @@ export class FakeJira {
 
 	private create(body: any): Response {
 		const missing = Object.entries(this.required).filter(
-			([id]) => body.fields[id] === undefined
+			([id]) => id === 'project' || body.fields[id] === undefined
 		);
 		if (missing.length > 0) {
 			return fail(400, '', Object.fromEntries(missing));
@@ -329,7 +335,10 @@ export class FakeJira {
 		const refused = this.refused(body);
 		if (refused) return refused;
 		const { project: _, ...fields } = body.fields;
-		const issue = this.add('', { creator: { accountId: 'jane-id' } });
+		const issue = this.add('', {
+			creator: { accountId: 'jane-id' },
+			assignee: this.defaultAssignee
+		});
 		this.write(issue, { fields, properties: body.properties });
 		return json(201, { id: issue.id, key: issue.key });
 	}

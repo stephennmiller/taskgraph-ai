@@ -35,7 +35,11 @@ import {
 	refusedFields,
 	statusOfFailure
 } from './jira-api.js';
-import { assertProjectKey, type JiraConfig } from './jira-config.js';
+import {
+	assertProjectKey,
+	type JiraConfig,
+	PUSHED_FIELDS
+} from './jira-config.js';
 import { JiraLinks } from './jira-links.js';
 import { assigneeNameOf, JiraPeople, type JiraUser } from './jira-people.js';
 import { type JiraPriority, pickPriority } from './jira-priority.js';
@@ -49,6 +53,9 @@ import {
 
 /** The issue property that holds the marker's tag and task ID */
 const PROPERTY = 'taskgraph';
+/** The one that holds the task priority push last sent */
+const PRIORITY = 'taskgraph-priority';
+const PROPERTIES = [PROPERTY, PRIORITY];
 const FIELDS = [
 	'summary',
 	'description',
@@ -125,6 +132,8 @@ export class JiraClient implements IssueClient {
 	private readonly api: JiraApi;
 	private readonly links: JiraLinks;
 	private readonly people: JiraPeople;
+	/** Keys of the issues this client created */
+	private readonly created = new Set<string>();
 	/** What writes left out, one line each */
 	readonly notes = new Set<string>();
 
@@ -176,7 +185,7 @@ export class JiraClient implements IssueClient {
 			const page = await this.api.request('POST', 'search/jql', {
 				jql: `${jql} ORDER BY created ASC`,
 				fields: FIELDS,
-				properties: [PROPERTY],
+				properties: PROPERTIES,
 				maxResults: PAGE_SIZE,
 				...(nextPageToken && { nextPageToken })
 			});
@@ -189,7 +198,7 @@ export class JiraClient implements IssueClient {
 			const fresh = await this.api.request('POST', 'issue/bulkfetch', {
 				issueIdsOrKeys: written.slice(at, at + PAGE_SIZE),
 				fields: FIELDS,
-				properties: [PROPERTY]
+				properties: PROPERTIES
 			});
 			for (const issue of fresh.issues as RawIssue[]) {
 				const inProject = issue.key.startsWith(`${project.key}-`);
@@ -198,9 +207,19 @@ export class JiraClient implements IssueClient {
 				else byId.delete(issue.id);
 			}
 		}
-		return [...byId.values()]
-			.map((issue) => this.toRemote(issue))
-			.filter((issue) => state === 'all' || issue.state === 'open');
+		const issues: RemoteIssue[] = [];
+		for (const raw of byId.values()) {
+			const issue = this.toRemote(raw);
+			if (state === 'open' && issue.state !== 'open') continue;
+			// Such as once config names the priority the last push lacked
+			const priority = this.labelled('priority', issue.labels);
+			const incomplete =
+				priority !== undefined &&
+				raw.properties?.[PRIORITY] !== priority &&
+				Boolean((await this.priorityFor(priority)).id);
+			issues.push(incomplete ? { ...issue, incomplete } : issue);
+		}
+		return issues;
 	}
 
 	async getIssue(issue: IssueRef): Promise<RemoteIssue> {
@@ -222,7 +241,7 @@ export class JiraClient implements IssueClient {
 		const properties = this.properties(input.body);
 		const { id, key } = await this.withPriority(
 			this.labelled('priority', input.labels),
-			(priority) =>
+			(priority, sent) =>
 				this.api.request('POST', 'issue', {
 					fields: {
 						...this.options.fields,
@@ -231,15 +250,18 @@ export class JiraClient implements IssueClient {
 						...fields,
 						...priority
 					},
-					properties
+					properties: [...properties, ...sent]
 				})
 		).catch((error) => {
-			const field = refusedFields(error).find((f) => !(f in fields));
+			const field = refusedFields(error).find(
+				(f) => !PUSHED_FIELDS.includes(f)
+			);
 			if (!field) throw error;
 			throw Object.assign(error, {
 				hint: `Give the field a fixed value in .taskgraph/config.json, such as "jira": { "fields": { ${JSON.stringify(field)}: { "value": "Web" } } }, or make it optional in the Jira project`
 			});
 		});
+		this.created.add(key);
 		// Without its key the next push would create it again: a failed read
 		// must not lose that, and pass on what was sent
 		const raw = await this.readIssue(`issue/${id}`).catch(
@@ -280,10 +302,10 @@ export class JiraClient implements IssueClient {
 		const raw = await this.readIssue(path);
 		const { fields } = raw;
 		const labels = input.labels ?? fields.labels ?? [];
-		// Only a change made here is sent: one made in Jira stays
-		const priority = this.labelled('priority', labels);
-		const reprioritized =
-			priority !== this.labelled('priority', fields.labels ?? []);
+		// Only one not sent yet: a priority changed in Jira since then stays
+		const priority = this.labelled('priority', input.labels ?? []);
+		const unsent = raw.properties?.[PRIORITY] !== priority;
+		const properties = this.properties(input.body ?? '');
 		let status = this.statusOf(raw);
 		if (input.state) {
 			status = statusFromIssue(
@@ -298,20 +320,18 @@ export class JiraClient implements IssueClient {
 		if (input.body !== undefined) {
 			fields.description = this.description(input.body);
 			raw.properties = Object.fromEntries(
-				this.properties(input.body).map((p) => [p.key, p.value])
+				properties.map((p) => [p.key, p.value])
 			);
 		}
-		await this.withPriority(reprioritized ? priority : undefined, (sent) =>
+		await this.withPriority(unsent ? priority : undefined, (field, sent) =>
 			this.api.request('PUT', path, {
 				fields: {
 					labels: fields.labels,
 					...(input.title !== undefined && { summary: fields.summary }),
 					...(input.body !== undefined && { description: fields.description }),
-					...sent
+					...field
 				},
-				...(input.body !== undefined && {
-					properties: this.properties(input.body)
-				})
+				properties: [...properties, ...sent]
 			})
 		);
 		return this.toRemote(raw);
@@ -328,36 +348,45 @@ export class JiraClient implements IssueClient {
 		return this.people.unassignable(names);
 	}
 
-	/** An issue has one assignee: adding one replaces whoever it had */
-	async changeAssignees(
+	/**
+	 * An issue has one assignee, so this moves it only from `base`, the last
+	 * one synced: someone else's name there was set in Jira, and stays
+	 */
+	async reassign(
 		issue: IssueRef,
-		change: 'add' | 'remove',
-		[name]: string[]
-	): Promise<RemoteIssue> {
+		base: string | undefined,
+		name: string | undefined
+	): Promise<string | undefined> {
 		const path = issuePath(issue);
-		const raw = await this.readIssue(path);
-		const assign = (accountId: string | null) =>
-			this.api.request('PUT', `${path}/assignee`, { accountId });
-		if (change === 'add') {
-			await assign(await this.people.accountOf(name));
-			// By the name it was given, which can be an email Jira doesn't show
-			return { ...this.toRemote(raw), assignees: [name] };
+		const { key, fields } = await this.readIssue(path);
+		const holder = fields.assignee;
+		const holds = async (who: string | undefined) =>
+			Boolean(holder && who && (await this.people.is(holder, who)));
+		if (await holds(name)) return name;
+		if (!holder && !name) return undefined;
+		// A project can assign its new issues to someone by default
+		if (holder && !this.created.has(key) && !(await holds(base))) {
+			if (!name) return undefined;
+			this.notes.add(
+				`${key} is still assigned to ${assigneeNameOf(holder)}, who was set in Jira, and not to ${name}`
+			);
+			return base;
 		}
-		const { assignee } = raw.fields;
-		if (assignee && (await this.people.is(assignee, name))) {
-			try {
-				await assign(null);
-				raw.fields.assignee = null;
-			} catch (error) {
-				const status = statusOfFailure(error);
-				if (status !== 400 && status !== 403) throw error;
-				this.notes.add(
-					`${raw.key} is still assigned to ${assigneeNameOf(assignee)}: ${(error as Error).message}`
-				);
-			}
+		const accountId = name ? await this.people.accountOf(name) : null;
+		try {
+			await this.api.request('PUT', `${path}/assignee`, { accountId });
+			return name;
+		} catch (error) {
+			const status = statusOfFailure(error);
+			if (status !== 400 && status !== 403 && status !== 404) throw error;
+			this.notes.add(
+				`The assignee of ${key} is unchanged: ${(error as Error).message}`
+			);
+			return base;
 		}
-		return this.toRemote(raw);
 	}
+
+	changeAssignees = lacks('assignee lists');
 
 	getBlockedBy(numbers: IssueRef[]): Promise<Map<IssueRef, IssueRelations>> {
 		return this.links.blockedBy(numbers);
@@ -445,48 +474,54 @@ export class JiraClient implements IssueClient {
 	 */
 	private async withPriority<T>(
 		wanted: string | undefined,
-		send: (fields: { priority?: { id: string } }) => Promise<T>
+		send: (
+			field: { priority?: { id: string } },
+			properties: Array<{ key: string; value: string }>
+		) => Promise<T>
 	): Promise<T> {
-		const id = wanted && (await this.priorityId(wanted));
-		if (!id) return send({});
+		if (!wanted) return send({}, []);
+		const { id, lacks: why } = await this.priorityFor(wanted);
+		if (why) this.notes.add(why);
+		if (!id) return send({}, []);
+		const sent = [{ key: PRIORITY, value: wanted }];
 		try {
-			return await send({ priority: { id } });
+			return await send({ priority: { id } }, sent);
 		} catch (error) {
 			// Refused whole, so nothing was written
 			if (!refusedFields(error).includes('priority')) throw error;
 			this.notes.add(
 				`Priority is not set in ${this.key}: its issue screen doesn't have the field`
 			);
-			return send({});
+			return send({}, sent);
 		}
 	}
 
-	private async priorityId(wanted: string): Promise<string | undefined> {
-		if (!TASK_PRIORITIES.includes(wanted as TaskPriority)) return undefined;
+	/** The project's priority for a task's, or why there is none */
+	private async priorityFor(
+		wanted: string
+	): Promise<{ id?: string; lacks?: string }> {
+		if (!TASK_PRIORITIES.includes(wanted as TaskPriority)) return {};
 		this.priorities ??= this.readProject()
 			.then(({ id }) =>
 				this.api.request('GET', `priority/search?projectId=${id}`)
 			)
 			.then((page) => page.values);
-		let offered: JiraPriority[];
 		try {
-			offered = await this.priorities;
+			const offered = await this.priorities;
+			const { priorities } = this.options;
+			const picked = pickPriority(wanted as TaskPriority, offered, priorities);
+			if (picked) return { id: picked.id };
+			const names = offered.map((p) => p.name).join(', ') || 'no priorities';
+			return {
+				lacks: `Priority ${wanted} is not set in ${this.key}, which has ${names}. Name one in jira.priorities in .taskgraph/config.json`
+			};
 		} catch (error) {
 			const status = statusOfFailure(error);
 			if (status !== 400 && status !== 403 && status !== 404) throw error;
-			this.notes.add(
-				`Priority is not set in ${this.key}: ${(error as Error).message}`
-			);
-			return undefined;
+			return {
+				lacks: `Priority is not set in ${this.key}: ${(error as Error).message}`
+			};
 		}
-		const names = this.options.priorities;
-		const picked = pickPriority(wanted as TaskPriority, offered, names);
-		if (!picked) {
-			this.notes.add(
-				`Priority ${wanted} is not set in ${this.key}, which has ${offered.map((p) => p.name).join(', ') || 'no priorities'}. Name one in jira.priorities in .taskgraph/config.json`
-			);
-		}
-		return picked?.id;
 	}
 
 	/**
@@ -569,7 +604,7 @@ export class JiraClient implements IssueClient {
 	private readIssue(path: string): Promise<RawIssue> {
 		return this.api.request(
 			'GET',
-			`${path}?fields=${FIELDS.join(',')}&properties=${PROPERTY}`
+			`${path}?fields=${FIELDS.join(',')}&properties=${PROPERTIES.join(',')}`
 		);
 	}
 

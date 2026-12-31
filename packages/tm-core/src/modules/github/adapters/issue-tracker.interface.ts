@@ -118,6 +118,16 @@ export interface IssueClient {
 	 * assignees alone. Left out by a tracker that takes logins as they are
 	 */
 	unassignable?(names: string[]): Promise<Map<string, string>>;
+	/**
+	 * Move the issue's one assignee from `base`, the last synced, to `name`,
+	 * instead of changeAssignees, on a tracker whose issues have only one
+	 * @returns The new base: `name`, or `base` when someone else holds the issue
+	 */
+	reassign?(
+		number: IssueRef,
+		base: string | undefined,
+		name: string | undefined
+	): Promise<string | undefined>;
 	/** Add or remove these assignees, leaving the issue's others alone */
 	changeAssignees(
 		number: IssueRef,

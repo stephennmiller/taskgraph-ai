@@ -31,7 +31,7 @@ export const picksJira = (choice: unknown, jira: unknown): boolean =>
 	choice === 'jira' || (choice === undefined && jira !== undefined);
 
 /** The fields push writes on every new issue, so config can't fix them */
-const PUSHED_FIELDS = [
+export const PUSHED_FIELDS = [
 	'project',
 	'issuetype',
 	'summary',

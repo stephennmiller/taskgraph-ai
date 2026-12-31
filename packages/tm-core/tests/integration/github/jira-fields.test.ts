@@ -175,6 +175,13 @@ describe('Jira fields', () => {
 			expect(warnings).toEqual([
 				expect.stringMatching(/Priority low is not set.*P0, P1, P2/)
 			]);
+
+			// Following the hint is enough; the others are not sent again
+			jira.issues[0].fields.priority = { id: 'P2' };
+			const all = domainWith({ priorities: { ...names, low: 'P2' } });
+			expect(await push(all)).toMatchObject({ updated: 1, warnings: [] });
+			expect(priorities()).toEqual(['P2', 'P2', 'P1']);
+			expect(await push(all)).toMatchObject({ updated: 0 });
 		});
 
 		it('pushes the rest when the screen has no priority', async () => {
@@ -233,6 +240,61 @@ describe('Jira fields', () => {
 			expect(assignees()[0]).toBe('jane-id');
 		});
 
+		it.each([undefined, 'jane doe'])(
+			'keeps someone set in Jira over a change from %j here, and says so',
+			async (before) => {
+				if (before) await tmCore.tasks.assign('1', before, 'master');
+				await push();
+				jira.users.push({
+					accountId: 'cy-id',
+					displayName: 'Cy Fox',
+					emailAddress: 'cy@acme.test'
+				});
+				jira.issues[0].fields.assignee = jira.users[2];
+				await tmCore.tasks.assign('1', 'bob ray', 'master');
+
+				for (let i = 0; i < 2; i++) {
+					expect(await push()).toMatchObject({
+						updated: 0,
+						warnings: [expect.stringMatching(/still assigned to cy fox/)]
+					});
+				}
+				expect(assignees()[0]).toBe('cy-id');
+				await tmCore.tasks.assign('1', 'cy fox', 'master');
+				expect((await push()).warnings).toEqual([]);
+			}
+		);
+
+		it("replaces the project's default assignee on a new issue", async () => {
+			jira.defaultAssignee = BOB;
+			await tmCore.tasks.assign('1', 'jane doe', 'master');
+			expect((await push()).warnings).toEqual([]);
+			expect(assignees()).toEqual(['jane-id', 'bob-id', 'bob-id']);
+		});
+
+		it('pushes the rest when Jira refuses one issue its assignee', async () => {
+			jira.unassignable = ['PROJ-1'];
+			await tmCore.tasks.assign('1', 'jane doe', 'master');
+			await tmCore.tasks.assign('3', 'jane doe', 'master');
+			const { warnings, blockedByAdded } = await push();
+			expect(warnings).toEqual([
+				expect.stringContaining('The assignee of PROJ-1 is unchanged')
+			]);
+			expect(blockedByAdded).toBe(3);
+			expect(assignees()).toEqual([null, null, 'jane-id']);
+		});
+
+		it('does not take a login for the start of a name', async () => {
+			jira.users.push({
+				accountId: 'sam-id',
+				displayName: 'Samantha Lee',
+				emailAddress: 'slee@acme.test'
+			});
+			await tmCore.tasks.assign('1', 'sam', 'master');
+			expect((await push()).warnings).toHaveLength(1);
+			expect(assignees()[0]).toBeNull();
+		});
+
 		it('keeps the same person when a task goes from their email to their name', async () => {
 			await tmCore.tasks.assign('1', EMAIL, 'master');
 			await push();
@@ -269,7 +331,7 @@ describe('Jira fields', () => {
 			const { warnings } = await push();
 			expect(warnings).toEqual([
 				expect.stringContaining("bob ray (you can't assign issues there)"),
-				expect.stringContaining('PROJ-1 is still assigned to jane doe')
+				expect.stringContaining('The assignee of PROJ-1 is unchanged')
 			]);
 		});
 
@@ -301,6 +363,13 @@ describe('Jira fields', () => {
 		);
 		expect(error.message).toContain('customfield_10030: Team is required.');
 		expect(error.hint).toContain('"fields": { "customfield_10030"');
+
+		jira.required = { project: 'You cannot create issues in this project.' };
+		await expect(push()).rejects.not.toHaveProperty(
+			'hint',
+			expect.stringContaining('fields')
+		);
+		jira.required = { customfield_10030: 'Team is required.' };
 
 		const fields = { customfield_10030: { value: 'Web' } };
 		expect(await push(domainWith({ fields }))).toMatchObject({ created: 3 });

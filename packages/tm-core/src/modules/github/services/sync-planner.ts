@@ -240,6 +240,15 @@ export function planSync(input: PlanInput): PushPlan {
 					...held
 				};
 			}
+			if (byNumber.get(number)?.incomplete) {
+				return {
+					...base,
+					action: 'update',
+					issueNumber: number,
+					reason: 'priority not set yet',
+					...held
+				};
+			}
 			if (assigneeOf(task) !== link.assignee) {
 				return {
 					...base,

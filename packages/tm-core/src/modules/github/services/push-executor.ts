@@ -362,9 +362,12 @@ export async function executePush(
 		// An unchanged issue still records a details choice made now (links saved before #1181)
 		const remember =
 			Boolean(detailsFor(target.task)) !== Boolean(link.includeDetails);
-		if (hash === link.bodyHash && !reassign && !remember) continue;
+		const rewrite =
+			hash !== link.bodyHash ||
+			remoteOf.get(link.issueNumber)?.incomplete === true;
+		if (!rewrite && !reassign && !remember) continue;
 		let base = link.assignee;
-		if (hash !== link.bodyHash) {
+		if (rewrite) {
 			await pace();
 			const issue = await unlessRefused(() =>
 				client.updateIssue(link.issueNumber, {
@@ -388,6 +391,10 @@ export async function executePush(
 				assignee,
 				taskId: step.taskId
 			});
+		}
+		// Someone else holds the issue in the tracker: nothing was written
+		if (client.reassign && !rewrite && !remember && base === link.assignee) {
+			continue;
 		}
 		await saveLink(target, link.issueNumber, link.url, hash, status, base);
 		if (step.action === 'update') counts.updated++;
