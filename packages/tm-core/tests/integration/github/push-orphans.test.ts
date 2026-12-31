@@ -9,6 +9,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { Task } from '../../../src/common/types/index.js';
+import { GitHubTracker } from '../../../src/modules/github/adapters/github-tracker.js';
 import { GitHubDomain } from '../../../src/modules/github/github-domain.js';
 import { FileStorage } from '../../../src/modules/storage/adapters/file-storage/file-storage.js';
 import { createTmCore, type TmCore } from '../../../src/tm-core.js';
@@ -33,7 +34,9 @@ describe('GitHub push orphans - integration', () => {
 		await seedTasks(new FileStorage(projectDir), tasks, 'master');
 		tmCore = await createTmCore({ projectPath: projectDir });
 		github = new InMemoryGitHub();
-		domain = new GitHubDomain(projectDir, { clientFactory: () => github });
+		domain = new GitHubDomain(projectDir, {
+			tracker: new GitHubTracker(projectDir, () => github)
+		});
 		domain.setTasksDomain(tmCore.tasks);
 	}
 

@@ -1679,6 +1679,78 @@
         "updatedAt": "2026-12-26T17:24:06.560Z",
         "createdAt": "2026-12-26T17:24:06.460Z",
         "id": "129"
+      },
+      {
+        "title": "GitLab support (#1262)",
+        "description": "Sync tasks with GitLab issues as github sync does with GitHub. Phases #1263-#1266 on release/gitlab.",
+        "status": "pending",
+        "priority": "medium",
+        "dependencies": [
+          "133",
+          "134"
+        ],
+        "details": "",
+        "testStrategy": "",
+        "subtasks": [],
+        "createdAt": "2026-12-19T16:09:25.981Z",
+        "id": "130"
+      },
+      {
+        "title": "GitLab support phase 1: issue tracker provider seam (#1263)",
+        "description": "Provider seam: IssueClient + IssueTracker in core, no behaviour change (PR #1261).",
+        "status": "done",
+        "priority": "medium",
+        "dependencies": [],
+        "details": "",
+        "testStrategy": "",
+        "subtasks": [],
+        "updatedAt": "2026-12-19T16:09:29.958Z",
+        "createdAt": "2026-12-19T16:09:26.092Z",
+        "id": "131"
+      },
+      {
+        "title": "GitLab support phase 2: GitLab client on Free tier (#1264)",
+        "description": "glab api client, GitLabTracker picked from the origin remote, username check, status names the tracker.",
+        "status": "done",
+        "priority": "medium",
+        "dependencies": [
+          "131"
+        ],
+        "details": "",
+        "testStrategy": "",
+        "subtasks": [],
+        "updatedAt": "2026-12-19T16:09:29.958Z",
+        "createdAt": "2026-12-19T16:09:26.209Z",
+        "id": "132"
+      },
+      {
+        "title": "GitLab support phase 3: Premium features (blocked-by, boards) (#1265)",
+        "description": "Blocked-by via issue links, board sync, multiple assignees, progress mode on GitLab.",
+        "status": "pending",
+        "priority": "medium",
+        "dependencies": [
+          "132"
+        ],
+        "details": "",
+        "testStrategy": "",
+        "subtasks": [],
+        "createdAt": "2026-12-19T16:09:26.329Z",
+        "id": "133"
+      },
+      {
+        "title": "GitLab support phase 4: neutral sync command, MCP and docs (#1266)",
+        "description": "One neutral sync command with github as alias, MCP tools, docs.",
+        "status": "done",
+        "priority": "medium",
+        "dependencies": [
+          "132"
+        ],
+        "details": "",
+        "testStrategy": "",
+        "subtasks": [],
+        "updatedAt": "2026-12-19T16:54:32.009Z",
+        "createdAt": "2026-12-19T16:09:26.452Z",
+        "id": "134"
       }
     ],
     "metadata": {

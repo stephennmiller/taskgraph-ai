@@ -5,9 +5,9 @@
 
 import type {
 	CreateIssueInput,
-	GitHubClient,
+	IssueClient,
 	UpdateIssueInput
-} from '../../../src/modules/github/adapters/github-client.interface.js';
+} from '../../../src/modules/github/adapters/issue-tracker.interface.js';
 import type {
 	RemoteIssue,
 	RepoInfo
@@ -16,7 +16,7 @@ import type {
 export const REPO = 'acme/app';
 const VIEWER = 'octocat';
 
-export class InMemoryGitHub implements GitHubClient {
+export class InMemoryGitHub implements IssueClient {
 	issues: RemoteIssue[] = [];
 	writes = 0;
 	/** Throw on the Nth createIssue call (1-based) */

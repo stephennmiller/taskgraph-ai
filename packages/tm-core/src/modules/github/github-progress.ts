@@ -13,6 +13,10 @@ import {
 	PARALLEL_WORKER_ENV
 } from '../../common/constants/auto-update.js';
 import { TASKGRAPH_PROGRESS_FILE } from '../../common/constants/paths.js';
+import {
+	ERROR_CODES,
+	TaskGraphError
+} from '../../common/errors/taskgraph-error.js';
 import type { Task } from '../../common/types/index.js';
 import { FileOperations } from '../storage/adapters/file-storage/file-operations.js';
 import {
@@ -21,7 +25,8 @@ import {
 	type SentProgress
 } from '../storage/adapters/file-storage/progress-cache.js';
 import { type TaskClaim, withoutClaim } from '../tasks/utils/claim.js';
-import type { GitHubDomain, GitHubDomainOptions } from './github-domain.js';
+import type { GitHubDomain } from './github-domain.js';
+import type { GitHubDomainOptions } from './github-domain-options.js';
 import {
 	type ProgressSwitchResult,
 	switchProgress
@@ -47,6 +52,7 @@ const TRUSTED_AUTHORS = new Set(['OWNER', 'MEMBER', 'COLLABORATOR']);
 
 type Host = Pick<
 	GitHubDomain,
+	| 'trackerName'
 	| 'resolveRepo'
 	| 'client'
 	| 'loadTasks'
@@ -162,10 +168,17 @@ export class GitHubProgress {
 	}
 
 	/** `github progress on|off`: see progress-switch.ts */
-	switchTo(
+	async switchTo(
 		to: ProgressMode,
 		options: { repo?: string } = {}
 	): Promise<ProgressSwitchResult> {
+		const tracker = this.host.trackerName;
+		if (to === 'github' && tracker !== 'GitHub') {
+			throw new TaskGraphError(
+				`Keeping progress on ${tracker} is not supported yet; it works with GitHub only`,
+				ERROR_CODES.VALIDATION_ERROR
+			);
+		}
 		return switchProgress(this.host, this.projectRoot, this.store.mode, to, {
 			...options,
 			queued: () => this.queued()

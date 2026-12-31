@@ -1,6 +1,7 @@
 /**
- * @fileoverview The GitHub operations the push needs. Implemented by the
- * `gh` CLI client; tests use an in-memory one.
+ * @fileoverview Where tasks sync to: an issue tracker (GitHub or GitLab), and
+ * the issue operations push, pull and import need. They are done by the
+ * `gh` or `glab` CLI client; tests use an in-memory one.
  */
 
 import type {
@@ -52,7 +53,22 @@ export interface ProjectIssue {
 	item?: { id: string } & Partial<Record<BoardField, string>>;
 }
 
-export interface GitHubClient {
+/** The issue tracker a project syncs with, and how to reach it */
+export interface IssueTracker {
+	/** Name shown to people, such as `GitHub` */
+	readonly name: 'GitHub' | 'GitLab';
+	/** Its CLI, which sign-in and repo hints name: `gh` or `glab` */
+	readonly cli: 'gh' | 'glab';
+	/** Is the tracker's CLI installed and signed in */
+	cliAvailable(): Promise<boolean>;
+	/** The signed-in account's login, lowercase; null when signed out */
+	viewer(): Promise<string | null>;
+	/** `owner/name` of the project's repository, from the checkout; null when none */
+	detectRepo(): Promise<string | null>;
+	client(repo: string): IssueClient;
+}
+
+export interface IssueClient {
 	getRepo(): Promise<RepoInfo>;
 	/** Login of the account the client acts as */
 	getViewer(): Promise<string>;

@@ -100,15 +100,6 @@ export function gitRef(ref: string): string {
 }
 
 /**
- * GitHub repository information
- */
-export interface GitHubRepoInfo {
-	name: string;
-	owner: { login: string };
-	defaultBranchRef: { name: string };
-}
-
-/**
  * Check if the specified directory is inside a git repository
  */
 export async function isGitRepository(projectRoot: string): Promise<boolean> {
@@ -164,36 +155,38 @@ export async function getCurrentBranch(
 	}
 }
 
-/** How long one `gh` call may run before it is killed */
-const GH_TIMEOUT_MS = 60_000;
+/** How long one `gh` or `glab` call may run before it is killed */
+const CLI_TIMEOUT_MS = 60_000;
 
 /**
- * Run `gh` with an argument array. A non-zero exit resolves with `error` set,
- * since `gh api` still prints the response then. A call still running after
- * `timeoutMs` is killed and rejects with a TaskGraphError that says what to do.
+ * Run `gh` or `glab` with an argument array. A non-zero exit resolves with
+ * `error` set, since `gh api` and `glab api` still print the response then.
+ * A call still running after `timeoutMs` is killed and rejects with a
+ * TaskGraphError that says what to do.
  */
-export function runGh(
+export function runCli(
+	command: 'gh' | 'glab',
 	args: string[],
 	options: { cwd?: string; input?: string; timeoutMs?: number } = {}
 ): Promise<{ stdout: string; stderr: string; error: Error | null }> {
-	const timeoutMs = options.timeoutMs ?? GH_TIMEOUT_MS;
+	const timeoutMs = options.timeoutMs ?? CLI_TIMEOUT_MS;
 	return new Promise((resolve, reject) => {
 		let child: ChildProcess | undefined;
 		// Not execFile's own timeout: it waits for the pipes to close, which a
-		// process gh started can hold open long after gh is killed
+		// process the CLI started can hold open long after the CLI is killed
 		const timer = setTimeout(() => {
 			child?.kill('SIGKILL');
 			for (const stream of child?.stdio ?? []) stream?.destroy();
 			reject(
 				errorWithHint(
 					ERROR_CODES.NETWORK_ERROR,
-					`\`gh ${args.join(' ')}\` did not finish within ${formatTimeout(timeoutMs)} and was stopped`,
-					'Check your network connection and that `gh auth status` finishes without asking for anything, then try again'
+					`\`${command} ${args.join(' ')}\` did not finish within ${formatTimeout(timeoutMs)} and was stopped`,
+					`Check your network connection and that \`${command} auth status\` finishes without asking for anything, then try again`
 				)
 			);
 		}, timeoutMs);
 		child = execFile(
-			'gh',
+			command,
 			args,
 			{ cwd: options.cwd, maxBuffer: 64 * 1024 * 1024 },
 			(error, stdout, stderr) => {
@@ -205,40 +198,10 @@ export function runGh(
 				});
 			}
 		);
-		// gh can exit before reading a large body (EPIPE); its exit reaches the callback
+		// The CLI can exit before reading a large body (EPIPE); its exit reaches the callback
 		child.stdin?.on('error', () => {});
 		child.stdin?.end(options.input);
 	});
-}
-
-/**
- * Check if gh CLI is available and authenticated
- */
-export async function isGhCliAvailable(projectRoot?: string): Promise<boolean> {
-	const { error } = await runGh(['auth', 'status'], { cwd: projectRoot });
-	return !error;
-}
-
-/**
- * Get GitHub repository information using gh CLI
- */
-export async function getGitHubRepoInfo(
-	projectRoot: string
-): Promise<GitHubRepoInfo | null> {
-	if (!projectRoot) {
-		throw new Error('projectRoot is required for getGitHubRepoInfo');
-	}
-
-	const { stdout, error } = await runGh(
-		['repo', 'view', '--json', 'name,owner,defaultBranchRef'],
-		{ cwd: projectRoot }
-	);
-	if (error) return null;
-	try {
-		return JSON.parse(stdout) as GitHubRepoInfo;
-	} catch {
-		return null;
-	}
 }
 
 /**
@@ -278,21 +241,4 @@ export function isValidBranchForTag(branchName: string): boolean {
 	// Check if sanitized name would be meaningful
 	const sanitized = sanitizeBranchNameForTag(branchName);
 	return sanitized.length > 0 && sanitized !== 'unknown-branch';
-}
-
-/**
- * The signed-in GitHub user's login, lowercase, from `gh api user`; null when
- * gh is missing, signed out or doesn't answer within 10 seconds
- */
-export async function getGitHubLogin(cwd?: string): Promise<string | null> {
-	try {
-		const { stdout, error } = await runGh(['api', 'user', '--jq', '.login'], {
-			cwd,
-			timeoutMs: 10_000
-		});
-		const login = stdout.trim().toLowerCase();
-		return error || !login ? null : login;
-	} catch {
-		return null;
-	}
 }

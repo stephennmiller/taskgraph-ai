@@ -12,6 +12,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Task } from '../../../src/common/types/index.js';
+import { GitHubTracker } from '../../../src/modules/github/adapters/github-tracker.js';
 import { GitHubDomain } from '../../../src/modules/github/github-domain.js';
 import type { GitHubLink } from '../../../src/modules/github/types.js';
 import { FileStorage } from '../../../src/modules/storage/adapters/file-storage/file-storage.js';
@@ -66,7 +67,7 @@ describe('github.progress "github"', () => {
 		github = new FakeGitHub();
 		github.board = board();
 		domain = new GitHubDomain(projectDir, {
-			clientFactory: () => github,
+			tracker: new GitHubTracker(projectDir, () => github),
 			getActiveTag: () => 'master',
 			getProject: () => ({ owner: 'acme', number: 1 }),
 			getProgressMode: () => 'github'
@@ -327,7 +328,7 @@ describe('github.progress "github"', () => {
 	it('does nothing in mode "file"', async () => {
 		await setup();
 		const fileMode = new GitHubDomain(projectDir, {
-			clientFactory: () => github
+			tracker: new GitHubTracker(projectDir, () => github)
 		});
 
 		expect(await fileMode.progress.afterChange('master', ['1'])).toEqual({});

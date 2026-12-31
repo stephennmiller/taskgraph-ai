@@ -75,7 +75,7 @@ function countSteps(plan: PushPlan): Record<PlanStep['action'], number> {
 	return counts;
 }
 
-/** True when the plan would change something on GitHub */
+/** True when the plan would change something on the tracker */
 export function hasWrites(plan: PushPlan): boolean {
 	const counts = countSteps(plan);
 	return (
@@ -86,11 +86,11 @@ export function hasWrites(plan: PushPlan): boolean {
 }
 
 /** The line after a plan that needs no writes */
-export function formatUpToDate(plan: PushPlan): string {
+export function formatUpToDate(plan: PushPlan, tracker = 'GitHub'): string {
 	// A board push couldn't read is not known to be up to date (#1217)
 	return plan.projectBoard && !plan.project
 		? 'The issues are already up to date.'
-		: 'GitHub is already up to date.';
+		: `${tracker} is already up to date.`;
 }
 
 const NOT_SYNCED = 'not synced (see warning)';
@@ -239,11 +239,11 @@ export function hasTaskChanges(plan: PullPlan): boolean {
 	);
 }
 
-function describePullStep(step: PullStep): string {
+function describePullStep(step: PullStep, tracker: string): string {
 	const label = PULL_LABEL[step.action](step.action.padEnd(8));
 	const changes: string[] = [];
 	if (step.action === 'conflict') {
-		changes.push(`local ${step.from}, GitHub ${step.to}`);
+		changes.push(`local ${step.from}, ${tracker} ${step.to}`);
 	} else if (step.action !== 'skip') {
 		// The status came from the board card someone moved (#1228)
 		const source = step.issueStatus ? ' (board)' : '';
@@ -254,7 +254,7 @@ function describePullStep(step: PullStep): string {
 	}
 	if (step.githubAssignee !== undefined) {
 		changes.push(
-			`assignee: GitHub ${step.githubAssignee ?? 'nobody'}, local kept`
+			`assignee: ${tracker} ${step.githubAssignee ?? 'nobody'}, local kept`
 		);
 	}
 	const change = changes.join(', ');
@@ -264,7 +264,7 @@ function describePullStep(step: PullStep): string {
 	return `  ${label} [${step.tag}] ${step.taskId} ${step.title}${target}  ${theme.muted(change)}`;
 }
 
-export function formatPullPlan(plan: PullPlan): string {
+export function formatPullPlan(plan: PullPlan, tracker = 'GitHub'): string {
 	plan = sanitizeForTerminal(plan);
 	const counts = countPullSteps(plan);
 	const lines = [
@@ -286,7 +286,7 @@ export function formatPullPlan(plan: PullPlan): string {
 			s.assignTo !== undefined ||
 			s.githubAssignee !== undefined
 	)) {
-		lines.push(describePullStep(step));
+		lines.push(describePullStep(step, tracker));
 	}
 	if (counts.conflict > 0) {
 		lines.push(
@@ -295,7 +295,9 @@ export function formatPullPlan(plan: PullPlan): string {
 				`${plural(counts.conflict, 'task')} changed on both sides and ${counts.conflict === 1 ? 'keeps its' : 'keep their'} local status`
 			),
 			theme.muted(
-				withCode('Run `taskgraph github push` to overwrite GitHub with it')
+				withCode(
+					`Run \`taskgraph issues push\` to overwrite ${tracker} with it`
+				)
 			)
 		);
 	}
@@ -328,23 +330,23 @@ export function formatStatus(status: GitHubStatus): string {
 		[mark: string, label: string, value: string, fix?: string]
 	> = [
 		status.ghAvailable
-			? [pass, 'gh CLI', 'signed in']
+			? [pass, `${status.cli} CLI`, 'signed in']
 			: [
 					fail,
-					'gh CLI',
+					`${status.cli} CLI`,
 					'not available',
-					'Install the GitHub CLI, then run `gh auth login`'
+					`Install the ${status.tracker} CLI, then run \`${status.cli} auth login\``
 				]
 	];
 	if (status.repo) {
 		rows.push([pass, 'Repo', status.repo]);
 	} else if (status.ghAvailable) {
-		// Without gh the repo was never looked for; the row above says what to fix
+		// Without the CLI the repo was never looked for; the row above says what to fix
 		rows.push([
 			fail,
 			'Repo',
 			'not detected',
-			'Pass `--repo owner/name`, or run this in a GitHub checkout'
+			`Pass \`--repo owner/name\`, or run this in a ${status.tracker} checkout`
 		]);
 	}
 	rows.push([
@@ -359,7 +361,7 @@ export function formatStatus(status: GitHubStatus): string {
 						chalk.yellow('!'),
 						'Progress',
 						`on GitHub, ${plural(status.queued, 'change')} queued`,
-						'Run `taskgraph github push --flush-only` to send them'
+						'Run `taskgraph issues push --flush-only` to send them'
 					]
 				: [pass, 'Progress', 'on GitHub, nothing queued']
 		);
@@ -388,7 +390,7 @@ export function formatUnlink(result: UnlinkResult): string {
  *   #40  12  Fix login
  *   #41   7  Ship it  linked
  * 1 new · 1 linked to an existing task · 5 already linked
- * Next: taskgraph github pull -y once issues close
+ * Next: taskgraph issues pull -y once issues close
  */
 export function formatImport(
 	result: ImportResult,
@@ -424,8 +426,8 @@ export function formatImport(
 		...rows,
 		theme.muted(facts.join(' · ')),
 		result.dryRun
-			? 'Next: taskgraph github import'
-			: 'Next: taskgraph github pull -y once issues close'
+			? 'Next: taskgraph issues import'
+			: 'Next: taskgraph issues pull -y once issues close'
 	].join('\n');
 }
 
@@ -446,14 +448,14 @@ export function formatProgressSwitch(result: ProgressSwitchResult): string {
 	];
 	if (result.pullError) {
 		lines.push(
-			`  ${theme.muted(withCode(`Didn't pull from GitHub (${result.pullError}); run \`taskgraph github pull\` later`))}`
+			`  ${theme.muted(withCode(`Didn't pull from GitHub (${result.pullError}); run \`taskgraph issues pull\` later`))}`
 		);
 	} else if (result.pulled) {
 		lines.push(`  Pulled ${plural(result.pulled, 'change')} from GitHub`);
 	}
 	if (result.queued) {
 		lines.push(
-			`  ${withCode(`${plural(result.queued, 'change')} never reached GitHub; \`taskgraph github push\` sends them`)}`
+			`  ${withCode(`${plural(result.queued, 'change')} never reached GitHub; \`taskgraph issues push\` sends them`)}`
 		);
 	}
 	if (result.changed.length === 0) {
@@ -478,6 +480,6 @@ export function formatFlush(result: { sent: number; queued: number }): string {
 			? `${chalk.green('✓')} Sent ${plural(result.sent, 'queued change')} to GitHub`
 			: 'Nothing was queued.';
 	return result.queued > 0
-		? `${sent}\n${theme.muted(withCode(`Still queued: ${plural(result.queued, 'change')} to tasks with no issue yet; \`taskgraph github push\` creates them`))}`
+		? `${sent}\n${theme.muted(withCode(`Still queued: ${plural(result.queued, 'change')} to tasks with no issue yet; \`taskgraph issues push\` creates them`))}`
 		: sent;
 }

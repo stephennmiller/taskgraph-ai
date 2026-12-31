@@ -7,15 +7,15 @@ import type { Task } from '../../../src/common/types/index.js';
 import type {
 	BoardField,
 	CreateIssueInput,
-	GitHubClient,
+	IssueClient,
 	ProjectBoard,
 	UpdateIssueInput
-} from '../../../src/modules/github/adapters/github-client.interface.js';
+} from '../../../src/modules/github/adapters/issue-tracker.interface.js';
 import type { RemoteIssue } from '../../../src/modules/github/types.js';
 
 export const REPO = 'acme/app';
 
-export class FakeGitHub implements GitHubClient {
+export class FakeGitHub implements IssueClient {
 	issues: RemoteIssue[] = [];
 	/** "Blocked by" relationships by node id (`I<number>`, or any id for another repo's issue) */
 	blockedBy = new Map<string, Set<string>>();

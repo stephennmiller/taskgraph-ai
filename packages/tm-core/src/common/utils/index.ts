@@ -7,11 +7,8 @@
 export {
 	isGitRepository,
 	getCurrentBranch,
-	isGhCliAvailable,
-	getGitHubRepoInfo,
 	sanitizeBranchNameForTag,
-	isValidBranchForTag,
-	type GitHubRepoInfo
+	isValidBranchForTag
 } from './git-utils.js';
 
 // Export path normalization utilities

@@ -304,6 +304,11 @@ export interface ImportResult {
 }
 
 export interface GitHubStatus {
+	/** Where issues live, from the `origin` remote */
+	tracker: 'GitHub' | 'GitLab';
+	/** That tracker's CLI */
+	cli: 'gh' | 'glab';
+	/** Its CLI is installed and signed in */
 	ghAvailable: boolean;
 	repo: string | null;
 	linkedTasks: number;

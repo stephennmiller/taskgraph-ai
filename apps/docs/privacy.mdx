@@ -10,7 +10,8 @@ collects nothing about you or your project.
 
 - Tasks, config, reports and notes live in `.taskgraph/` in your project.
   TaskGraph uploads them only when you run a
-  [GitHub sync](/capabilities/github-sync) command.
+  [GitHub](/capabilities/github-sync) or [GitLab](/capabilities/gitlab-sync)
+  sync command.
 - The usage and cost summary printed after an AI command is computed locally
   and not sent anywhere.
 - The `taskgraph-hooks` plugin's hooks run your installed `taskgraph` CLI, read
@@ -41,6 +42,10 @@ collects nothing about you or your project.
   and `pull` and `import` read issues, through your signed-in `gh` CLI.
   [GitHub's privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement)
   applies here and to the release notes from `api.github.com`.
+- **GitLab sync:** in a project hosted on GitLab, the same commands read and
+  write its GitLab issues through your signed-in `glab` CLI. Your GitLab
+  instance's privacy policy applies, such as
+  [gitlab.com's](https://about.gitlab.com/privacy/).
 - **Containers:** `loop --parallel --container` installs TaskGraph from npm
   inside the container when its image doesn't have it.
 - **Research:** the `research` skill and command search and fetch web pages
