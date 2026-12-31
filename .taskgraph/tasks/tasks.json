@@ -1782,7 +1782,7 @@
       {
         "title": "Jira phase 2: push, pull and import with Jira Cloud (#1311)",
         "description": "REST v3 client, sign-in from environment variables, ADF bodies, issue-property marker, workflow transitions.",
-        "status": "pending",
+        "status": "done",
         "priority": "medium",
         "dependencies": [
           "136"
@@ -1790,6 +1790,7 @@
         "details": "",
         "testStrategy": "",
         "subtasks": [],
+        "updatedAt": "2026-12-31T21:31:49.314Z",
         "createdAt": "2026-12-31T21:14:11.683Z",
         "id": "137"
       },

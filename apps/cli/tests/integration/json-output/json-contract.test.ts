@@ -794,6 +794,7 @@ describe('--json contract', () => {
 			  "queued": "number",
 			  "repo": "string",
 			  "schemaVersion": "number",
+			  "signInHint": "string",
 			  "tracker": "string",
 			  "unlinkedTasks": "number",
 			}

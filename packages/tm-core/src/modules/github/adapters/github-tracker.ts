@@ -9,6 +9,7 @@ import type { IssueClient, IssueTracker } from './issue-tracker.interface.js';
 export class GitHubTracker implements IssueTracker {
 	readonly name = 'GitHub';
 	readonly cli = 'gh';
+	readonly signInHint = 'Install the GitHub CLI, then run `gh auth login`';
 
 	/** @param clientFor Builds the client for `owner/name`; defaults to the `gh` CLI client */
 	constructor(

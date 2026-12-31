@@ -135,6 +135,8 @@ export class TmCore {
 							issues?: { tracker?: unknown };
 						}
 					).issues?.tracker,
+				getJira: () =>
+					(this._configManager.getConfig() as { jira?: unknown }).jira,
 				getActiveTag: () => this._configManager.getActiveTag(),
 				getMilestones: () => this._configManager.getGitHubMilestones(),
 				getIssueTypes: () => this._configManager.getGitHubIssueTypes(),

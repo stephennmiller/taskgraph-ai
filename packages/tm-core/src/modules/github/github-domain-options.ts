@@ -9,8 +9,10 @@ import type { IssueTracker } from './adapters/issue-tracker.interface.js';
 export interface GitHubDomainOptions {
 	/** The tracker tasks sync with; defaults to the one `getTracker` or the `origin` remote names */
 	tracker?: IssueTracker;
-	/** `issues.tracker` from config.json; without it the `origin` remote decides */
+	/** `issues.tracker` from config.json; without it `jira` or the `origin` remote decides */
 	getTracker?: () => unknown;
+	/** The `jira` section of config.json: the site, project and statuses */
+	getJira?: () => unknown;
 	/** Tag pushed when a push names none; without it every tag is pushed */
 	getActiveTag?: () => string;
 	/** Milestone title per tag that push puts new issues in (`github.milestones`) */

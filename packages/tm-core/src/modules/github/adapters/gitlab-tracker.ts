@@ -8,10 +8,12 @@ import {
 	errorWithHint
 } from '../../../common/errors/taskgraph-error.js';
 import { runCli, runGitSync } from '../../../common/utils/git-utils.js';
+import { DEFAULT_LABEL_PREFIX } from '../services/issue-renderer.js';
 import { GitHubTracker } from './github-tracker.js';
 import { GlabCliClient } from './glab-cli-client.js';
 import { envTokenHost, glabEnv, hasEnvToken } from './glab-env.js';
 import type { IssueClient, IssueTracker } from './issue-tracker.interface.js';
+import { JiraTracker } from './jira-tracker.js';
 
 /**
  * Host and project path of a git remote URL: `https://host/a/b.git`,
@@ -40,21 +42,32 @@ function originUrl(projectRoot: string): string | null {
 	}
 }
 
+export interface TrackerSettings {
+	/** `issues.tracker` from config.json */
+	choice?: unknown;
+	/** The `jira` section of config.json */
+	jira?: unknown;
+	/** Reads `github.labelPrefix`, which throws when it isn't usable */
+	labelPrefix?: () => string;
+}
+
 /**
- * The tracker config.json names, or else GitLab when `origin` is on a host
- * named like GitLab and GitHub otherwise. A self-managed GitLab on another
- * host name needs the setting
- * @param choice `issues.tracker` from config.json
+ * The tracker config.json names, or else Jira when it has a `jira` section,
+ * GitLab when `origin` is on a host named like GitLab, and GitHub otherwise.
+ * A self-managed GitLab on another host name needs the setting
  */
 export function detectTracker(
 	projectRoot: string,
-	choice?: unknown
+	{ choice, jira, labelPrefix = () => DEFAULT_LABEL_PREFIX }: TrackerSettings
 ): IssueTracker {
+	if (choice === 'jira' || (choice === undefined && jira !== undefined)) {
+		return new JiraTracker(jira, labelPrefix());
+	}
 	if (choice !== undefined && choice !== 'github' && choice !== 'gitlab') {
 		throw errorWithHint(
 			ERROR_CODES.INVALID_CONFIGURATION,
 			`issues.tracker in .taskgraph/config.json is ${JSON.stringify(choice)}, which is not a tracker`,
-			'Set it to "github" or "gitlab", or remove it to go by the origin remote'
+			'Set it to "github", "gitlab" or "jira", or remove it to go by the origin remote'
 		);
 	}
 	if (choice === 'github') return new GitHubTracker(projectRoot);
@@ -71,6 +84,7 @@ export function detectTracker(
 export class GitLabTracker implements IssueTracker {
 	readonly name = 'GitLab';
 	readonly cli = 'glab';
+	readonly signInHint = 'Install the GitLab CLI, then run `glab auth login`';
 
 	get linkHost(): string {
 		return this.hostname;
