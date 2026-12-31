@@ -112,6 +112,8 @@ describe('GithubCommand', () => {
 		logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
 		github = {
 			status: vi.fn().mockResolvedValue({
+				tracker: 'GitHub',
+				cli: 'gh',
 				ghAvailable: true,
 				repo: 'acme/app',
 				linkedTasks: 2,
