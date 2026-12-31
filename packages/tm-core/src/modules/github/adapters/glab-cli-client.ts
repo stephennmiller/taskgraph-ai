@@ -12,6 +12,7 @@ import {
 } from '../../../common/errors/taskgraph-error.js';
 import type { LabelSpec, RemoteIssue, RepoInfo } from '../types.js';
 import { apiRequest, defaultSleep } from './cli-api.js';
+import { glabEnv } from './glab-env.js';
 import type {
 	CreateIssueInput,
 	IssueClient,
@@ -171,7 +172,8 @@ export class GlabCliClient implements IssueClient {
 		const wanted = new Set(logins.map((l) => l.toLowerCase()));
 		const next =
 			change === 'add'
-				? [...new Set([...issue.assignees, ...wanted])]
+				? // The new one first: GitLab Free keeps only the first
+					[...new Set([...wanted, ...issue.assignees])]
 				: issue.assignees.filter((a) => !wanted.has(a));
 		const { data } = await this.request(
 			'PUT',
@@ -298,6 +300,8 @@ export class GlabCliClient implements IssueClient {
 				command: 'glab',
 				tracker: 'GitLab',
 				extraArgs: [`--hostname=${this.options.hostname}`],
+				bodyArgs: ['--header=Content-Type: application/json'],
+				env: glabEnv(this.options.hostname),
 				cwd: this.options.cwd,
 				timeoutMs: this.options.timeoutMs,
 				sleep: this.sleep

@@ -115,8 +115,9 @@ export class GitHubProgress {
 		return this.repoName;
 	}
 
+	/** Never on GitLab, whatever config.json says: `switchTo` refuses it there */
 	private get enabled(): boolean {
-		return this.store.mode === 'github';
+		return this.store.mode === 'github' && this.host.trackerName === 'GitHub';
 	}
 
 	/** A loop run's sessions leave their changes queued for the loop's end */

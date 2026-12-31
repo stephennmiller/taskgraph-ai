@@ -124,6 +124,10 @@ process.exit(found ? 0 : 1);
 			milestone: 3,
 			type: 'task'
 		});
+		// Without it, older glab versions send no content type
+		expect(calls().at(-1)?.args).toContain(
+			'--header=Content-Type: application/json'
+		);
 		expect(calls().at(-1)?.body).toEqual({
 			title: 'Task',
 			description: 'Body',
@@ -151,6 +155,17 @@ process.exit(found ? 0 : 1);
 		});
 		await client().changeAssignees(7, 'remove', ['Jane.Doe']);
 		expect(calls().at(-1)?.body).toEqual({ assignee_ids: [0] });
+	});
+
+	it('puts a new assignee first, the one GitLab Free keeps', async () => {
+		fakeGlab({
+			[`GET ${project}/issues/7`]: ISSUE,
+			'GET users?username=sam': [{ id: 5 }],
+			'GET users?username=jane.doe': [{ id: 42 }],
+			[`PUT ${project}/issues/7`]: ISSUE
+		});
+		await client().changeAssignees(7, 'add', ['sam']);
+		expect(calls().at(-1)?.body).toEqual({ assignee_ids: [5, 42] });
 	});
 
 	it('keeps only open merge requests that close an issue', async () => {

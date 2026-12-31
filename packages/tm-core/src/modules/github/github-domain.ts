@@ -43,6 +43,7 @@ import {
 	assertStillNew,
 	closableIssues,
 	getLink,
+	onlyLinksOf,
 	planSync,
 	wantedTaskIds
 } from './services/sync-planner.js';
@@ -200,6 +201,7 @@ export class GitHubDomain {
 		await this.saveRenamed(plan.repo, renamed);
 		const done = await executePush(plan, tasks, {
 			client,
+			host: this.tracker.linkHost,
 			tasks: this.requireTasks(),
 			remote,
 			labelPrefix,
@@ -309,8 +311,10 @@ export class GitHubDomain {
 		const byNumber = new Map(issues.map((i) => [i.number, i]));
 		const assigneeOf = (step: ImportStep) =>
 			byNumber.get(step.issueNumber)?.assignees[0];
+		const host = this.tracker.linkHost;
 		const linkFor = (step: ImportStep, assignee?: string): GitHubLink => ({
 			repo,
+			...(host && { host }),
 			issueNumber: step.issueNumber,
 			url: step.url,
 			syncedAt,
@@ -381,7 +385,7 @@ export class GitHubDomain {
 		options: { tag?: string } = {}
 	): Promise<UnlinkResult> {
 		const id = String(taskId);
-		const candidates = (await this.loadTasks(options.tag)).filter(
+		const candidates = (await this.storedTasks(options.tag)).filter(
 			(t) => String(t.task.id) === id
 		);
 		if (candidates.length === 0) {
@@ -427,7 +431,10 @@ export class GitHubDomain {
 		const client = this.client(repo);
 		const tag = this.resolveTag(options);
 		let tasks = await this.loadTasks(tag);
-		const elsewhere = await tasksOutside(this.projectRoot, tag, this);
+		const elsewhere = onlyLinksOf(
+			this.tracker.linkHost,
+			await tasksOutside(this.projectRoot, tag, this)
+		);
 		// Links in other tags follow a rename too, but only this scope's are saved
 		const renamed = (
 			await this.followRenames(repo, [...tasks, ...elsewhere])
@@ -601,7 +608,12 @@ export class GitHubDomain {
 		return this.tasksDomain;
 	}
 
+	/** The tasks, with only the links made on this tracker's host */
 	async loadTasks(tag?: string): Promise<SyncTask[]> {
+		return onlyLinksOf(this.tracker.linkHost, await this.storedTasks(tag));
+	}
+
+	private async storedTasks(tag?: string): Promise<SyncTask[]> {
 		const tasksDomain = this.requireTasks();
 		const tags = tag
 			? [tag]

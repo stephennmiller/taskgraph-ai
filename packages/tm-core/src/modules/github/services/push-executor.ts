@@ -41,6 +41,8 @@ type TaskWriter = Pick<TasksDomain, 'modifyTask'>;
 
 export interface ExecutorDeps {
 	client: IssueClient;
+	/** The tracker's `linkHost`, saved in each link */
+	host?: string;
 	tasks: TaskWriter;
 	/** Issues as listed for the plan; an update keeps their other labels */
 	remote: RemoteIssue[];
@@ -171,6 +173,7 @@ export async function executePush(
 	) => {
 		const link: GitHubLink = {
 			repo,
+			...(deps.host && { host: deps.host }),
 			issueNumber,
 			url,
 			syncedAt: now().toISOString(),

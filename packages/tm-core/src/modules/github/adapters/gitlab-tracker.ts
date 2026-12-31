@@ -6,6 +6,7 @@
 import { runCli, runGitSync } from '../../../common/utils/git-utils.js';
 import { GitHubTracker } from './github-tracker.js';
 import { GlabCliClient } from './glab-cli-client.js';
+import { envTokenHost, glabEnv } from './glab-env.js';
 import type { IssueClient, IssueTracker } from './issue-tracker.interface.js';
 
 /**
@@ -52,6 +53,10 @@ export class GitLabTracker implements IssueTracker {
 	readonly name = 'GitLab';
 	readonly cli = 'glab';
 
+	get linkHost(): string {
+		return this.hostname;
+	}
+
 	/** @param clientFor Builds the client for a project path; defaults to the `glab` CLI client */
 	constructor(
 		private readonly projectRoot: string,
@@ -63,18 +68,29 @@ export class GitLabTracker implements IssueTracker {
 		const { error } = await runCli(
 			'glab',
 			['auth', 'status', `--hostname=${this.hostname}`],
-			{ cwd: this.projectRoot }
+			{ cwd: this.projectRoot, env: glabEnv(this.hostname) }
 		);
 		return !error;
 	}
 
-	/** From `glab api user`; null when glab is missing, signed out or doesn't answer within 10 seconds */
+	/**
+	 * From `glab api user`; null when glab is missing, signed out or doesn't
+	 * answer within 10 seconds. `next --claim` asks in any checkout, so a host
+	 * that only `origin` vouches for is asked nothing until it is signed in to
+	 */
 	async viewer(): Promise<string | null> {
 		try {
+			if (envTokenHost() !== this.hostname && !(await this.cliAvailable())) {
+				return null;
+			}
 			const { stdout, error } = await runCli(
 				'glab',
 				['api', `--hostname=${this.hostname}`, 'user'],
-				{ cwd: this.projectRoot, timeoutMs: 10_000 }
+				{
+					cwd: this.projectRoot,
+					env: glabEnv(this.hostname),
+					timeoutMs: 10_000
+				}
 			);
 			if (error) return null;
 			const login = String(JSON.parse(stdout).username ?? '').toLowerCase();

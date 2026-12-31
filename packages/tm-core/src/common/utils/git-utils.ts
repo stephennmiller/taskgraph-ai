@@ -167,7 +167,13 @@ const CLI_TIMEOUT_MS = 60_000;
 export function runCli(
 	command: 'gh' | 'glab',
 	args: string[],
-	options: { cwd?: string; input?: string; timeoutMs?: number } = {}
+	options: {
+		cwd?: string;
+		input?: string;
+		timeoutMs?: number;
+		/** Defaults to this process's environment */
+		env?: NodeJS.ProcessEnv;
+	} = {}
 ): Promise<{ stdout: string; stderr: string; error: Error | null }> {
 	const timeoutMs = options.timeoutMs ?? CLI_TIMEOUT_MS;
 	return new Promise((resolve, reject) => {
@@ -188,7 +194,11 @@ export function runCli(
 		child = execFile(
 			command,
 			args,
-			{ cwd: options.cwd, maxBuffer: 64 * 1024 * 1024 },
+			{
+				cwd: options.cwd,
+				env: options.env ?? process.env,
+				maxBuffer: 64 * 1024 * 1024
+			},
 			(error, stdout, stderr) => {
 				clearTimeout(timer);
 				resolve({

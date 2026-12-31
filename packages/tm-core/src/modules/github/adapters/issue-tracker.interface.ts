@@ -59,6 +59,8 @@ export interface IssueTracker {
 	readonly name: 'GitHub' | 'GitLab';
 	/** Its CLI, which sign-in and repo hints name: `gh` or `glab` */
 	readonly cli: 'gh' | 'glab';
+	/** Saved in each link as `host`; GitHub links have none */
+	readonly linkHost?: string;
 	/** Is the tracker's CLI installed and signed in */
 	cliAvailable(): Promise<boolean>;
 	/** The signed-in account's login, lowercase; null when signed out */

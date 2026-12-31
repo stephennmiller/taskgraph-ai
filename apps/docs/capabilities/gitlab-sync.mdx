@@ -53,3 +53,12 @@ Issue types on GitLab are `issue`, `incident` and `task`.
 
 Settings stay under the `github` key in `.taskgraph/config.json`, and each
 task's link stays in `metadata.github`, whichever tracker the project uses.
+
+A link counts only on the host it was made on. After a project moves from
+GitHub to GitLab, push opens new issues there and links the tasks to them.
+
+## Self-managed GitLab
+
+Sign in with `glab auth login --hostname gitlab.example.com`. A token in
+`GITLAB_TOKEN` is used only for `gitlab.com`, or for the host in `GITLAB_HOST`.
+A host on a custom HTTPS port isn't supported.

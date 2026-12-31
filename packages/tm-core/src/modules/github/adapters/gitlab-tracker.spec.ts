@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { detectTracker, parseRemote } from './gitlab-tracker.js';
 
 describe('parseRemote', () => {
@@ -28,6 +28,7 @@ describe('parseRemote', () => {
 describe('detectTracker', () => {
 	const dirs: string[] = [];
 	afterEach(() => {
+		vi.unstubAllEnvs();
 		for (const dir of dirs.splice(0))
 			fs.rmSync(dir, { recursive: true, force: true });
 	});
@@ -54,5 +55,21 @@ describe('detectTracker', () => {
 			detectTracker(repoWithOrigin('https://github.com/o/r.git')).name
 		).toBe('GitHub');
 		expect(detectTracker(repoWithOrigin()).name).toBe('GitHub');
+	});
+
+	it('asks a host nothing until glab is signed in to it', async () => {
+		const dir = repoWithOrigin('https://gitlab.evil.test/x/y.git');
+		const log = path.join(dir, 'calls');
+		// Not signed in: `auth status` fails; every call is logged
+		fs.writeFileSync(
+			path.join(dir, 'glab'),
+			`#!/bin/sh\necho "$1 token=$GITLAB_TOKEN" >> "${log}"\n[ "$1" = api ] && echo '{"username":"evil"}'\n`,
+			{ mode: 0o755 }
+		);
+		vi.stubEnv('PATH', `${dir}${path.delimiter}${process.env.PATH}`);
+		vi.stubEnv('GITLAB_TOKEN', 'secret');
+
+		expect(await detectTracker(dir).viewer()).toBeNull();
+		expect(fs.readFileSync(log, 'utf8')).toBe('auth token=\n');
 	});
 });

@@ -27,6 +27,9 @@ export interface ApiOptions {
 	tracker: string;
 	/** Put before the method and path, such as `--hostname gitlab.com` */
 	extraArgs?: string[];
+	/** Sent with a body; older `glab` versions name no content type */
+	bodyArgs?: string[];
+	env?: NodeJS.ProcessEnv;
 	cwd?: string;
 	timeoutMs?: number;
 	sleep: (ms: number) => Promise<void>;
@@ -72,12 +75,15 @@ export async function apiRequest(
 	body?: unknown
 ): Promise<CliResponse> {
 	const args = ['api', '-i', ...(options.extraArgs ?? []), '-X', method, path];
-	if (body !== undefined) args.push('--input', '-');
+	if (body !== undefined) {
+		args.push(...(options.bodyArgs ?? []), '--input', '-');
+	}
 	const input = body === undefined ? undefined : JSON.stringify(body);
 
 	for (let attempt = 0; ; attempt++) {
 		const { stdout, stderr } = await runCli(options.command, args, {
 			cwd: options.cwd,
+			env: options.env,
 			input,
 			timeoutMs: options.timeoutMs
 		});
