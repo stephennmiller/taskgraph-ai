@@ -12,6 +12,7 @@ import type {
 } from '../../../common/interfaces/configuration.interface.js';
 import { DEFAULT_CONFIG_VALUES as DEFAULTS } from '../../../common/interfaces/configuration.interface.js';
 import { getLogger } from '../../../common/logger/index.js';
+import { picksJira } from '../../github/adapters/jira-config.js';
 import type { ProgressMode } from '../../storage/adapters/file-storage/progress-cache.js';
 import { normalizeDefinitionOfDone } from '../../tasks/utils/acceptance-criteria.js';
 import { DEFAULT_ARCHIVE_AFTER_DAYS } from '../../tasks/utils/archive.js';
@@ -243,6 +244,15 @@ export class ConfigManager {
 	 */
 	getGitHubMilestones(): Map<string, string> {
 		return this.getGitHubNamesByTag('milestones');
+	}
+
+	/** Whether tasks sync with Jira, whose assignees are names, not logins */
+	usesJira(): boolean {
+		const { issues, jira } = this.config as {
+			issues?: { tracker?: unknown };
+			jira?: unknown;
+		};
+		return picksJira(issues?.tracker, jira);
 	}
 
 	/** Issue type name per tag that `github push` sets on new issues (`github.issueTypes`) */

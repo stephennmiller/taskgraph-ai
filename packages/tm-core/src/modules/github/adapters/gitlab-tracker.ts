@@ -13,6 +13,7 @@ import { GitHubTracker } from './github-tracker.js';
 import { GlabCliClient } from './glab-cli-client.js';
 import { envTokenHost, glabEnv, hasEnvToken } from './glab-env.js';
 import type { IssueClient, IssueTracker } from './issue-tracker.interface.js';
+import { picksJira } from './jira-config.js';
 import { JiraTracker } from './jira-tracker.js';
 
 /**
@@ -60,7 +61,7 @@ export function detectTracker(
 	projectRoot: string,
 	{ choice, jira, labelPrefix = () => DEFAULT_LABEL_PREFIX }: TrackerSettings
 ): IssueTracker {
-	if (choice === 'jira' || (choice === undefined && jira !== undefined)) {
+	if (picksJira(choice, jira)) {
 		return new JiraTracker(jira, labelPrefix());
 	}
 	if (choice !== undefined && choice !== 'github' && choice !== 'gitlab') {

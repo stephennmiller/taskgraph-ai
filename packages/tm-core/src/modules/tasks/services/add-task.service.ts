@@ -161,7 +161,9 @@ export class AddTaskService {
 			level === 'warn' ? warn(message) : hooks.onDebug?.(message)
 		);
 		const priority = this.resolvePriority(input.priority, aiConfig, warn);
-		const assignee = input.assignee ? normalizeAssignee(input.assignee) : null;
+		const assignee = input.assignee
+			? normalizeAssignee(input.assignee, this.configManager.usesJira())
+			: null;
 		const tag = input.tag || this.configManager.getActiveTag();
 		const storage = this.storage();
 

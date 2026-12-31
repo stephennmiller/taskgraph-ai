@@ -37,6 +37,10 @@ export async function reassignIssue(
 		taskId: string;
 	}
 ): Promise<string | undefined> {
+	if (client.reassign) {
+		await pace();
+		return client.reassign(number, base, assignee);
+	}
 	let issue: RemoteIssue | undefined;
 	if (assignee) {
 		await pace();

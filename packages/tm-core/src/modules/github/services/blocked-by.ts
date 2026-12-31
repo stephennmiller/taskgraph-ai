@@ -22,7 +22,8 @@ export function linkedIssueNumbers(
  * For each planned task with a linked issue, the blockers to add and remove
  * so the issue's "blocked by" list matches the task's dependencies that have
  * issues. Only blockers linked to a task are removed: one added by hand to
- * any other issue stays
+ * any other issue stays. Where the tracker keeps which ones push added,
+ * those someone added or took off by hand stay that way too
  * @param tasks Every task loaded, for dependency issue numbers
  * @param relations What GitHub holds, for the linked issues
  */
@@ -60,13 +61,16 @@ export function planBlockedBy(
 						n !== undefined && n !== link.issueNumber && relations.has(n)
 				)
 		);
-		const current = new Set(
-			issue.blockedBy
-				.map((id) => numberOf.get(id))
-				.filter((n): n is IssueRef => n !== undefined)
-		);
-		const add = [...wanted].filter((n) => !current.has(n));
-		const remove = [...current].filter((n) => !wanted.has(n));
+		const known = (ids: string[]) =>
+			new Set(
+				ids
+					.map((id) => numberOf.get(id))
+					.filter((n): n is IssueRef => n !== undefined)
+			);
+		const current = known(issue.blockedBy);
+		const pushed = known(issue.pushed ?? issue.blockedBy);
+		const add = [...wanted].filter((n) => !current.has(n) && !pushed.has(n));
+		const remove = [...pushed].filter((n) => !wanted.has(n));
 		if (add.length + remove.length > 0) {
 			result.push({
 				tag: step.tag,
@@ -83,5 +87,5 @@ export function planBlockedBy(
 /** The one warning a push gives when it can't sync "blocked by" relationships */
 export function blockedByWarning(error: unknown): string {
 	const message = error instanceof Error ? error.message : String(error);
-	return `Dependencies were not synced as GitHub "blocked by" relationships (the "Blocked by #N" lines are in the issue bodies): ${message}`;
+	return `Dependencies were not synced as "blocked by" relationships (the issue bodies list them): ${message}`;
 }

@@ -32,10 +32,15 @@ export interface UpdateIssueInput
 	stateReason?: IssueStateReason;
 }
 
-/** An issue's GraphQL node id, and the node ids of the issues blocking it */
+/** An issue's stable id (GitHub's GraphQL node id), and those of the issues blocking it */
 export interface IssueRelations {
 	id: string;
 	blockedBy: string[];
+	/**
+	 * The blockers push added, from a tracker that keeps them. Only these
+	 * are removed, and one that someone took off isn't added again
+	 */
+	pushed?: string[];
 }
 
 /** The two single-select fields push sets on a project board (#1191) */
@@ -63,13 +68,11 @@ export interface IssueTracker {
 	readonly cli?: string;
 	/** How to sign in, as a full sentence */
 	readonly signInHint: string;
-	/** Tasks' assignees aren't synced with this tracker */
-	readonly noAssignees?: boolean;
 	/** Saved in each link as `host`; GitHub links have none */
 	readonly linkHost?: string;
 	/** Can the tracker be used: its CLI installed, and signed in */
 	cliAvailable(): Promise<boolean>;
-	/** The signed-in account's login, lowercase; null when signed out */
+	/** The signed-in account's login (its name on Jira), lowercase; null when signed out */
 	viewer(): Promise<string | null>;
 	/** `owner/name` of the project's repository, from the checkout; null when none */
 	detectRepo(): Promise<string | null>;
@@ -86,6 +89,8 @@ export interface IssueTracker {
  * keeps it elsewhere, and puts it back in every `RemoteIssue.body`.
  */
 export interface IssueClient {
+	/** What writes left out because the project lacks it, one line each */
+	readonly notes?: ReadonlySet<string>;
 	getRepo(): Promise<RepoInfo>;
 	/** Login of the account the client acts as */
 	getViewer(): Promise<string>;
@@ -108,6 +113,21 @@ export interface IssueClient {
 	 * workflow doesn't allow the status; push goes on with the other issues
 	 */
 	updateIssue(number: IssueRef, input: UpdateIssueInput): Promise<RemoteIssue>;
+	/**
+	 * Which of the names it can't assign, and why; push leaves those issues'
+	 * assignees alone. Left out by a tracker that takes logins as they are
+	 */
+	unassignable?(names: string[]): Promise<Map<string, string>>;
+	/**
+	 * Move the issue's one assignee from `base`, the last synced, to `name`,
+	 * instead of changeAssignees, on a tracker whose issues have only one
+	 * @returns The new base: `name`, or `base` when someone else holds the issue
+	 */
+	reassign?(
+		number: IssueRef,
+		base: string | undefined,
+		name: string | undefined
+	): Promise<string | undefined>;
 	/** Add or remove these assignees, leaving the issue's others alone */
 	changeAssignees(
 		number: IssueRef,

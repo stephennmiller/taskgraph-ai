@@ -10,7 +10,9 @@ describe('jira config', () => {
 			expect(readJiraConfig({ site: given, project: 'PROJ' })).toEqual({
 				host: 'acme.atlassian.net',
 				project: 'PROJ',
-				statuses: new Map()
+				statuses: new Map(),
+				priorities: new Map(),
+				fields: {}
 			});
 		}
 	});
@@ -50,6 +52,18 @@ describe('jira config', () => {
 		expect(read({ reviewing: 'In Review' })).toThrow(/not a task status/);
 		expect(read({ review: '' })).toThrow(/jira\.statuses\.review/);
 		expect(read(['In Review'])).toThrow(/not an object/);
+	});
+
+	it('refuses priorities and fixed fields it cannot send', () => {
+		const read = (config: object) => () =>
+			readJiraConfig({ site, project: 'PROJ', ...config });
+		expect(read({ priorities: { urgent: 'P0' } })).toThrow(
+			/not a task priority/
+		);
+		expect(read({ fields: ['Team'] })).toThrow(/jira\.fields is not an object/);
+		expect(read({ fields: { labels: ['x'] } })).toThrow(
+			/"labels", which push writes itself/
+		);
 	});
 
 	it('refuses a label prefix Jira cannot hold', () => {

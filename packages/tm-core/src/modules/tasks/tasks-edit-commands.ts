@@ -142,7 +142,9 @@ export class TaskEditCommands {
 		} = {}
 	): Promise<TaskClaim | null> {
 		// A bad login fails before the claim is written
-		if (options.assignee) normalizeAssignee(options.assignee);
+		if (options.assignee) {
+			normalizeAssignee(options.assignee, this.configManager.usesJira());
+		}
 		const claim = await this.taskService.claimNextTask(
 			options.tag,
 			options.claimant,
@@ -190,7 +192,8 @@ export class TaskEditCommands {
 		tag?: string,
 		options: { keepExisting?: boolean } = {}
 	): Promise<Task | Subtask> {
-		const assignee = normalizeAssignee(login) ?? undefined;
+		const assignee =
+			normalizeAssignee(login, this.configManager.usesJira()) ?? undefined;
 		return this.taskService.modifyTask(
 			String(taskId),
 			(current) =>

@@ -3,12 +3,15 @@
  * environment. The token is only ever read here and sent to the site
  */
 
-import { TASK_STATUSES } from '../../../common/constants/index.js';
+import {
+	TASK_PRIORITIES,
+	TASK_STATUSES
+} from '../../../common/constants/index.js';
 import {
 	ERROR_CODES,
 	errorWithHint
 } from '../../../common/errors/taskgraph-error.js';
-import type { TaskStatus } from '../../../common/types/index.js';
+import type { TaskPriority, TaskStatus } from '../../../common/types/index.js';
 
 export interface JiraConfig {
 	/** The site's host, such as `acme.atlassian.net` */
@@ -17,7 +20,24 @@ export interface JiraConfig {
 	project: string;
 	/** Jira status name per task status, for the ones config names */
 	statuses: ReadonlyMap<TaskStatus, string>;
+	/** Jira priority name per task priority, for the ones config names */
+	priorities: ReadonlyMap<TaskPriority, string>;
+	/** Fixed values for new issues by field ID, as Jira's API takes them */
+	fields: Readonly<Record<string, unknown>>;
 }
+
+/** Whether config.json picks Jira: a `jira` section does, unless `issues.tracker` names another */
+export const picksJira = (choice: unknown, jira: unknown): boolean =>
+	choice === 'jira' || (choice === undefined && jira !== undefined);
+
+/** The fields push writes on every new issue, so config can't fix them */
+export const PUSHED_FIELDS = [
+	'project',
+	'issuetype',
+	'summary',
+	'description',
+	'labels'
+];
 
 export const JIRA_SIGN_IN_HINT =
 	'Set JIRA_EMAIL and JIRA_API_TOKEN in your environment. Create a token at https://id.atlassian.com/manage-profile/security/api-tokens';
@@ -67,34 +87,62 @@ function siteHost(site: unknown): string {
 	return url.hostname;
 }
 
-function statusNames(value: unknown): Map<TaskStatus, string> {
-	const names = new Map<TaskStatus, string>();
+const isObject = (value: unknown): value is Record<string, unknown> =>
+	Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+
+/** `jira.statuses` and `jira.priorities`: Jira's name for each of a task's values */
+function namesFor<T extends string>(
+	setting: 'statuses' | 'priorities',
+	what: 'status' | 'priority',
+	allowed: readonly T[],
+	value: unknown
+): Map<T, string> {
+	const names = new Map<T, string>();
 	if (value === undefined) return names;
-	const hint =
-		'Use a task status and the name of a Jira status, such as "review": "In Review"';
-	if (!value || typeof value !== 'object' || Array.isArray(value)) {
-		throw invalid('jira.statuses is not an object', hint);
+	const hint = `Use a task ${what} and the name of a Jira ${what}, such as ${
+		what === 'status' ? '"review": "In Review"' : '"critical": "Highest"'
+	}`;
+	if (!isObject(value)) {
+		throw invalid(`jira.${setting} is not an object`, hint);
 	}
-	for (const [status, name] of Object.entries(value)) {
-		if (!TASK_STATUSES.includes(status as TaskStatus)) {
+	for (const [key, name] of Object.entries(value)) {
+		if (!allowed.includes(key as T)) {
 			throw invalid(
-				`jira.statuses has ${JSON.stringify(status)}, which is not a task status,`,
-				`Use ${TASK_STATUSES.join(', ')}`
+				`jira.${setting} has ${JSON.stringify(key)}, which is not a task ${what},`,
+				`Use ${allowed.join(', ')}`
 			);
 		}
 		if (typeof name !== 'string' || !name.trim()) {
-			throw invalid(`jira.statuses.${status} is not a status name`, hint);
+			throw invalid(`jira.${setting}.${key} is not a ${what} name`, hint);
 		}
-		names.set(status as TaskStatus, name.trim());
+		names.set(key as T, name.trim());
 	}
 	return names;
 }
 
+function fixedFields(value: unknown): Record<string, unknown> {
+	if (value === undefined) return {};
+	if (!isObject(value)) {
+		throw invalid(
+			'jira.fields is not an object',
+			'Use field IDs and values, such as "customfield_10030": { "value": "Web" }'
+		);
+	}
+	const pushed = PUSHED_FIELDS.find((field) => field in value);
+	if (pushed) {
+		throw invalid(
+			`jira.fields has ${JSON.stringify(pushed)}, which push writes itself,`,
+			'Remove it'
+		);
+	}
+	return value;
+}
+
 /** @throws INVALID_CONFIGURATION, with a hint, when a setting is missing or wrong */
 export function readJiraConfig(jira: unknown): JiraConfig {
-	const { site, project, statuses } = (
-		jira && typeof jira === 'object' ? jira : {}
-	) as { site?: unknown; project?: unknown; statuses?: unknown };
+	const { site, project, statuses, priorities, fields } = isObject(jira)
+		? jira
+		: {};
 	const host = siteHost(site);
 	if (typeof project !== 'string' || !PROJECT_KEY.test(project)) {
 		throw invalid(
@@ -104,7 +152,13 @@ export function readJiraConfig(jira: unknown): JiraConfig {
 			'Set it to the key in front of its issue numbers: "PROJ" for PROJ-12'
 		);
 	}
-	return { host, project, statuses: statusNames(statuses) };
+	return {
+		host,
+		project,
+		statuses: namesFor('statuses', 'status', TASK_STATUSES, statuses),
+		priorities: namesFor('priorities', 'priority', TASK_PRIORITIES, priorities),
+		fields: fixedFields(fields)
+	};
 }
 
 /**

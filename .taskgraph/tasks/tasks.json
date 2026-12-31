@@ -1797,7 +1797,7 @@
       {
         "title": "Jira phase 3: dependencies, priority, assignee and issue type (#1312)",
         "description": "Issue links for dependencies, priority names, accountId assignees, issue type config.",
-        "status": "pending",
+        "status": "done",
         "priority": "medium",
         "dependencies": [
           "137"
@@ -1805,6 +1805,7 @@
         "details": "",
         "testStrategy": "",
         "subtasks": [],
+        "updatedAt": "2026-12-31T21:57:41.847Z",
         "createdAt": "2026-12-31T21:14:11.799Z",
         "id": "138"
       },

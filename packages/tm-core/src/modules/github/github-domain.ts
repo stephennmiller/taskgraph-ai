@@ -158,9 +158,7 @@ export class GitHubDomain {
 		throw errorWithHint(
 			ERROR_CODES.MISSING_CONFIGURATION,
 			`Can't tell who you are on ${tracker.name}`,
-			tracker.noAssignees
-				? `${tracker.name} accounts aren't matched to task assignees yet. Leave out \`--mine\` to list every task`
-				: tracker.signInHint
+			tracker.signInHint
 		);
 	}
 
@@ -579,20 +577,9 @@ export class GitHubDomain {
 		return this.tasksDomain;
 	}
 
-	/**
-	 * The tasks as this tracker sees them: only the links made on its host,
-	 * and no assignees when it doesn't sync those
-	 */
+	/** The tasks as this tracker sees them: only the links made on its host */
 	async loadTasks(tag?: string): Promise<SyncTask[]> {
-		const tasks = onlyLinksOf(
-			this.tracker.linkHost,
-			await this.storedTasks(tag)
-		);
-		if (!this.tracker.noAssignees) return tasks;
-		return tasks.map(({ tag: name, task: { assignee: _, ...task } }) => ({
-			tag: name,
-			task
-		}));
+		return onlyLinksOf(this.tracker.linkHost, await this.storedTasks(tag));
 	}
 
 	private async storedTasks(tag?: string): Promise<SyncTask[]> {

@@ -4,8 +4,8 @@
  * Jira differs from GitHub in four ways this hides: status changes go
  * through the project's workflow (jira-status.ts), bodies are ADF
  * (jira-adf.ts), the marker line is kept as an issue property, and a search
- * can miss what was written moments ago. Milestones, boards, assignees and
- * issue links throw NOT_IMPLEMENTED.
+ * can miss what was written moments ago. Milestones and boards throw
+ * NOT_IMPLEMENTED.
  */
 
 import {
@@ -21,19 +21,27 @@ import {
 } from '../services/issue-renderer.js';
 import { statusFromIssue } from '../services/issue-status.js';
 import type { IssueRef, RemoteIssue, RepoInfo } from '../types.js';
-import { defaultSleep } from './cli-api.js';
 import type {
 	CreateIssueInput,
 	IssueClient,
+	IssueRelations,
 	UpdateIssueInput
 } from './issue-tracker.interface.js';
 import { type AdfNode, adfToMarkdown, markdownToAdf } from './jira-adf.js';
 import {
+	JiraApi,
+	type JiraApiOptions,
+	refusedFields,
+	statusOfFailure
+} from './jira-api.js';
+import {
 	assertProjectKey,
-	JIRA_SIGN_IN_HINT,
 	type JiraConfig,
-	jiraAuthorization
+	PUSHED_FIELDS
 } from './jira-config.js';
+import { JiraLinks } from './jira-links.js';
+import { assigneeNameOf, JiraPeople, type JiraUser } from './jira-people.js';
+import { JiraPriorities, PRIORITY } from './jira-priority.js';
 import {
 	type JiraStatus,
 	type JiraTransition,
@@ -44,22 +52,24 @@ import {
 
 /** The issue property that holds the marker's tag and task ID */
 const PROPERTY = 'taskgraph';
-const FIELDS = ['summary', 'description', 'labels', 'status', 'creator'];
+const PROPERTIES = [PROPERTY, PRIORITY];
+const FIELDS = [
+	'summary',
+	'description',
+	'labels',
+	'status',
+	'creator',
+	'assignee',
+	'priority'
+];
 const PAGE_SIZE = 100;
-const MAX_RETRIES = 3;
-const MAX_WAIT_MS = 120_000;
 const ISSUE_KEY = /^[A-Z][A-Z0-9_]*-[1-9]\d*$/;
 
 export interface JiraClientOptions
-	extends Pick<JiraConfig, 'host' | 'statuses'> {
+	extends JiraApiOptions,
+		Omit<JiraConfig, 'host' | 'project'> {
 	/** `github.labelPrefix`; labels with it are push's */
 	labelPrefix: string;
-	env?: NodeJS.ProcessEnv;
-	/** Injectable for tests */
-	fetch?: typeof fetch;
-	sleep?: (ms: number) => Promise<void>;
-	/** How long one request may take; defaults to 60 seconds */
-	timeoutMs?: number;
 }
 
 interface RawIssue {
@@ -71,11 +81,14 @@ interface RawIssue {
 		labels?: string[];
 		status: JiraStatus;
 		creator?: { accountId?: string } | null;
+		assignee?: JiraUser | null;
+		priority?: { id: string } | null;
 	};
 	properties?: Record<string, unknown>;
 }
 
 interface RawProject {
+	id: string;
 	key: string;
 	name: string;
 	issueTypes?: Array<{
@@ -111,23 +124,35 @@ function issuePath(issue: IssueRef): string {
 	return `issue/${issue}`;
 }
 
-/** Jira answers `{ errorMessages: [], errors: { field: message } }` */
-function errorText(data: any): string {
-	return [
-		...(Array.isArray(data?.errorMessages) ? data.errorMessages : []),
-		...Object.entries(data?.errors ?? {}).map(([field, m]) => `${field}: ${m}`)
-	].join('; ');
-}
-
 export class JiraClient implements IssueClient {
 	private project?: Promise<RawProject>;
-	private account?: Promise<string>;
+	private account?: Promise<JiraUser>;
+	private readonly priorities: JiraPriorities;
+	private readonly api: JiraApi;
+	private readonly links: JiraLinks;
+	private readonly people: JiraPeople;
+	/** Keys of the issues this client created */
+	private readonly created = new Set<string>();
+	/** What writes left out, one line each */
+	readonly notes = new Set<string>();
 
 	constructor(
 		private readonly key: string,
 		private readonly options: JiraClientOptions
 	) {
 		assertProjectKey(key);
+		this.api = new JiraApi(options);
+		this.links = new JiraLinks(this.api);
+		this.people = new JiraPeople(this.api, key);
+		this.priorities = new JiraPriorities(
+			this.api,
+			async () => {
+				const { id } = await this.readProject();
+				return { id, key };
+			},
+			options.priorities,
+			this.notes
+		);
 	}
 
 	/** Under the project's current key: Jira still finds it by an old one */
@@ -139,9 +164,13 @@ export class JiraClient implements IssueClient {
 		};
 	}
 
-	getViewer(): Promise<string> {
-		this.account ??= this.request('GET', 'myself').then((me) => me.accountId);
-		return this.account;
+	async getViewer(): Promise<string> {
+		return (await this.myself()).accountId;
+	}
+
+	/** The signed-in account as a task's assignee */
+	async viewerName(): Promise<string> {
+		return assigneeNameOf(await this.myself());
 	}
 
 	async listIssues(
@@ -161,10 +190,10 @@ export class JiraClient implements IssueClient {
 		const byId = new Map<string, RawIssue>();
 		let nextPageToken: string | undefined;
 		do {
-			const page = await this.request('POST', 'search/jql', {
+			const page = await this.api.request('POST', 'search/jql', {
 				jql: `${jql} ORDER BY created ASC`,
 				fields: FIELDS,
-				properties: [PROPERTY],
+				properties: PROPERTIES,
 				maxResults: PAGE_SIZE,
 				...(nextPageToken && { nextPageToken })
 			});
@@ -174,10 +203,10 @@ export class JiraClient implements IssueClient {
 
 		// The search index lags behind writes; these come from the issue itself
 		for (let at = 0; at < written.length; at += PAGE_SIZE) {
-			const fresh = await this.request('POST', 'issue/bulkfetch', {
+			const fresh = await this.api.request('POST', 'issue/bulkfetch', {
 				issueIdsOrKeys: written.slice(at, at + PAGE_SIZE),
 				fields: FIELDS,
-				properties: [PROPERTY]
+				properties: PROPERTIES
 			});
 			for (const issue of fresh.issues as RawIssue[]) {
 				const inProject = issue.key.startsWith(`${project.key}-`);
@@ -186,9 +215,19 @@ export class JiraClient implements IssueClient {
 				else byId.delete(issue.id);
 			}
 		}
-		return [...byId.values()]
-			.map((issue) => this.toRemote(issue))
-			.filter((issue) => state === 'all' || issue.state === 'open');
+		const issues: RemoteIssue[] = [];
+		for (const raw of byId.values()) {
+			const issue = this.toRemote(raw);
+			if (state === 'open' && issue.state !== 'open') continue;
+			// Such as once config names the priority the last push lacked
+			const priority = this.labelled('priority', issue.labels);
+			const incomplete =
+				priority !== undefined &&
+				this.priorities.isWaiting(raw) &&
+				(await this.priorities.has(priority));
+			issues.push(incomplete ? { ...issue, incomplete } : issue);
+		}
+		return issues;
 	}
 
 	async getIssue(issue: IssueRef): Promise<RemoteIssue> {
@@ -197,7 +236,8 @@ export class JiraClient implements IssueClient {
 
 	/**
 	 * The new issue has its project's first status, whatever the labels say:
-	 * an update moves it, so a workflow that refuses can't lose the issue
+	 * an update moves it, so a workflow that refuses can't lose the issue.
+	 * Its assignee is left to `reassign`, which no create screen limits
 	 */
 	async createIssue(input: CreateIssueInput): Promise<RemoteIssue> {
 		const type = await this.issueType(input.type);
@@ -207,19 +247,30 @@ export class JiraClient implements IssueClient {
 			description: this.description(input.body)
 		};
 		const properties = this.properties(input.body);
-		const { id, key } = await this.request(
-			'POST',
-			'issue',
-			{
-				fields: {
-					project: { key: this.key },
-					issuetype: { id: type },
-					...fields
-				},
-				properties
-			},
-			'If a field is required, make it optional for this issue type in the Jira project, or give it a default value'
-		);
+		const wanted = this.labelled('priority', input.labels);
+		const { id, key } = await this.priorities
+			.send(wanted, (priority) =>
+				this.api.request('POST', 'issue', {
+					fields: {
+						...this.options.fields,
+						project: { key: this.key },
+						issuetype: { id: type },
+						...fields,
+						...priority
+					},
+					properties
+				})
+			)
+			.catch((error) => {
+				const field = refusedFields(error).find(
+					(f) => !PUSHED_FIELDS.includes(f)
+				);
+				if (!field) throw error;
+				throw Object.assign(error, {
+					hint: `Give the field a fixed value in .taskgraph/config.json, such as "jira": { "fields": { ${JSON.stringify(field)}: { "value": "Web" } } }, or make it optional in the Jira project`
+				});
+			});
+		this.created.add(key);
 		// Without its key the next push would create it again: a failed read
 		// must not lose that, and pass on what was sent
 		const raw = await this.readIssue(`issue/${id}`).catch(
@@ -234,10 +285,11 @@ export class JiraClient implements IssueClient {
 				properties: Object.fromEntries(properties.map((p) => [p.key, p.value]))
 			})
 		);
+		if (wanted) await this.priorities.keepWaiting(wanted, raw);
 		// It reads as pending wherever the project starts it, so no update
 		// would move it to the status config names for pending
 		if (
-			input.labels.some((l) => this.labelledStatus(l) === 'pending') &&
+			this.labelled('status', input.labels) === 'pending' &&
 			this.options.statuses.has('pending') &&
 			!this.isNamed(raw.fields.status, 'pending')
 		) {
@@ -260,6 +312,13 @@ export class JiraClient implements IssueClient {
 		const raw = await this.readIssue(path);
 		const { fields } = raw;
 		const labels = input.labels ?? fields.labels ?? [];
+		// The label says what push last had: only a change made here, or one
+		// that had to wait, is sent, and a priority changed in Jira stays
+		const wanted = this.labelled('priority', input.labels ?? []);
+		const send =
+			wanted !== this.labelled('priority', fields.labels ?? []) ||
+			this.priorities.isWaiting(raw);
+		const properties = this.properties(input.body ?? '');
 		let status = this.statusOf(raw);
 		if (input.state) {
 			status = statusFromIssue(
@@ -274,19 +333,25 @@ export class JiraClient implements IssueClient {
 		if (input.body !== undefined) {
 			fields.description = this.description(input.body);
 			raw.properties = Object.fromEntries(
-				this.properties(input.body).map((p) => [p.key, p.value])
+				properties.map((p) => [p.key, p.value])
 			);
 		}
-		await this.request('PUT', path, {
-			fields: {
-				labels: fields.labels,
-				...(input.title !== undefined && { summary: fields.summary }),
-				...(input.body !== undefined && { description: fields.description })
-			},
-			...(input.body !== undefined && {
-				properties: this.properties(input.body)
-			})
-		});
+		await this.priorities.send(
+			send ? wanted : undefined,
+			(field, record) =>
+				this.api.request('PUT', path, {
+					fields: {
+						labels: fields.labels,
+						...(input.title !== undefined && { summary: fields.summary }),
+						...(input.body !== undefined && {
+							description: fields.description
+						}),
+						...field
+					},
+					properties: [...properties, ...record]
+				}),
+			raw
+		);
 		return this.toRemote(raw);
 	}
 
@@ -297,10 +362,63 @@ export class JiraClient implements IssueClient {
 	/** Jira makes a label when an issue first carries it */
 	async ensureLabels(): Promise<void> {}
 
-	changeAssignees = lacks('assignees');
+	unassignable(names: string[]): Promise<Map<string, string>> {
+		return this.people.unassignable(names);
+	}
+
+	/**
+	 * An issue has one assignee, so this moves it only from `base`, the last
+	 * one synced: someone else's name there was set in Jira, and stays
+	 */
+	async reassign(
+		issue: IssueRef,
+		base: string | undefined,
+		name: string | undefined
+	): Promise<string | undefined> {
+		const path = issuePath(issue);
+		const { key, fields } = await this.readIssue(path);
+		const holder = fields.assignee;
+		const holds = async (who: string | undefined) =>
+			Boolean(holder && who && (await this.people.is(holder, who)));
+		if (await holds(name)) return name;
+		if (!holder && !name) return undefined;
+		// A project can assign its new issues to someone by default
+		if (holder && !this.created.has(key) && !(await holds(base))) {
+			if (!name) return undefined;
+			this.notes.add(
+				`${key} is still assigned to ${assigneeNameOf(holder)}, who was set in Jira, and not to ${name}`
+			);
+			return base;
+		}
+		const accountId = name ? await this.people.accountOf(name) : null;
+		try {
+			await this.api.request('PUT', `${path}/assignee`, { accountId });
+			return name;
+		} catch (error) {
+			const status = statusOfFailure(error);
+			if (status !== 400 && status !== 403 && status !== 404) throw error;
+			this.notes.add(
+				`The assignee of ${key} is unchanged: ${(error as Error).message}`
+			);
+			return base;
+		}
+	}
+
+	changeAssignees = lacks('assignee lists');
+
+	getBlockedBy(numbers: IssueRef[]): Promise<Map<IssueRef, IssueRelations>> {
+		return this.links.blockedBy(numbers);
+	}
+
+	changeBlockedBy(
+		change: 'add' | 'remove',
+		issueId: string,
+		blockingIssueId: string
+	): Promise<void> {
+		return this.links.change(change, issueId, blockingIssueId);
+	}
+
 	listMilestones = lacks('milestones');
-	getBlockedBy = lacks('issue links');
-	changeBlockedBy = lacks('issue links');
 	getClosingPullRequests = lacks('pull requests');
 	getProject = lacks('boards');
 	getProjectItems = lacks('boards');
@@ -339,7 +457,7 @@ export class JiraClient implements IssueClient {
 		from: JiraStatus,
 		wanted: TaskStatus
 	): Promise<JiraStatus> {
-		const { transitions } = await this.request(
+		const { transitions } = await this.api.request(
 			'GET',
 			`${path}/transitions?expand=transitions.fields`
 		);
@@ -351,39 +469,49 @@ export class JiraClient implements IssueClient {
 			this.options.statuses
 		);
 		const required = transitionFields(key, transition, wanted);
-		await this.request('POST', `${path}/transitions`, {
-			transition: { id: transition.id },
-			...(required && { fields: required })
-		}).catch((error) => {
-			if (!/\((400|409)\)/.test(error.message)) throw error;
-			// The workflow has a rule its transition didn't tell
-			throw errorWithHint(
-				ERROR_CODES.TASK_STATUS_ERROR,
-				`${key} can't move to "${transition.to.name}": ${error.message}`,
-				'Move it in Jira, where it says what is missing, then push again'
-			);
-		});
+		await this.api
+			.request('POST', `${path}/transitions`, {
+				transition: { id: transition.id },
+				...(required && { fields: required })
+			})
+			.catch((error) => {
+				if (!/\((400|409)\)/.test(error.message)) throw error;
+				// The workflow has a rule its transition didn't tell
+				throw errorWithHint(
+					ERROR_CODES.TASK_STATUS_ERROR,
+					`${key} can't move to "${transition.to.name}": ${error.message}`,
+					'Move it in Jira, where it says what is missing, then push again'
+				);
+			});
 		return transition.to;
 	}
 
 	/**
-	 * The status in one of push's status labels, undefined for another label.
-	 * One with the default prefix counts too, until push has relabelled it
+	 * What one of push's `status` or `priority` labels says, undefined for
+	 * another label. The default prefix counts too, until push relabels it
 	 */
-	private labelledStatus(label: string): string | undefined {
+	private labelValue(
+		kind: 'status' | 'priority',
+		label: string
+	): string | undefined {
 		const start = ownedPrefixes(this.options.labelPrefix)
-			.map((prefix) => `${prefix}:status/`.toLowerCase())
+			.map((prefix) => `${prefix}:${kind}/`.toLowerCase())
 			.find((s) => label.toLowerCase().startsWith(s));
 		return start && label.slice(start.length);
 	}
 
+	/** The labels' status or priority */
+	private labelled(
+		kind: 'status' | 'priority',
+		labels: string[]
+	): string | undefined {
+		return labels.map((l) => this.labelValue(kind, l)).find(Boolean);
+	}
+
 	private statusOf({ fields }: RawIssue): TaskStatus {
-		const labelled = fields.labels
-			?.map((l) => this.labelledStatus(l))
-			.find(Boolean);
 		return taskStatusOf(
 			fields.status,
-			labelled as TaskStatus | undefined,
+			this.labelled('status', fields.labels ?? []) as TaskStatus | undefined,
 			this.options.statuses
 		);
 	}
@@ -391,7 +519,7 @@ export class JiraClient implements IssueClient {
 	/** The labels with `status` as the one status label, closed or not */
 	private withStatus(labels: string[], status: TaskStatus): string[] {
 		return [
-			...labels.filter((l) => !this.labelledStatus(l)),
+			...labels.filter((l) => !this.labelValue('status', l)),
 			`${this.options.labelPrefix}:status/${status}`
 		];
 	}
@@ -400,6 +528,8 @@ export class JiraClient implements IssueClient {
 		const status = this.statusOf(raw);
 		const closed = status === 'done' || status === 'cancelled';
 		const body = adfToMarkdown(raw.fields.description);
+		const { assignee } = raw.fields;
+		const name = assignee && assigneeNameOf(assignee);
 		const marker = raw.properties?.[PROPERTY] as
 			| { tag?: unknown; id?: unknown }
 			| undefined;
@@ -413,7 +543,7 @@ export class JiraClient implements IssueClient {
 					? `${markerFor(marker.tag, marker.id)}\n\n${body}`
 					: body,
 			labels: this.withStatus(raw.fields.labels ?? [], status),
-			assignees: [],
+			assignees: name ? [name] : [],
 			state: closed ? 'closed' : 'open',
 			...(closed && {
 				stateReason: status === 'done' ? 'completed' : 'not_planned'
@@ -434,14 +564,19 @@ export class JiraClient implements IssueClient {
 	}
 
 	private readIssue(path: string): Promise<RawIssue> {
-		return this.request(
+		return this.api.request(
 			'GET',
-			`${path}?fields=${FIELDS.join(',')}&properties=${PROPERTY}`
+			`${path}?fields=${FIELDS.join(',')}&properties=${PROPERTIES.join(',')}`
 		);
 	}
 
+	private myself(): Promise<JiraUser> {
+		this.account ??= this.api.request('GET', 'myself');
+		return this.account;
+	}
+
 	private readProject(): Promise<RawProject> {
-		this.project ??= this.request(
+		this.project ??= this.api.request(
 			'GET',
 			`project/${this.key}`,
 			undefined,
@@ -467,79 +602,5 @@ export class JiraClient implements IssueClient {
 			`Jira project ${this.key} has no issue type to create`,
 			'Add a type such as Task in the project settings'
 		);
-	}
-
-	private async request(
-		method: string,
-		path: string,
-		body?: unknown,
-		hint?: string
-	): Promise<any> {
-		const { host, env = process.env, timeoutMs = 60_000 } = this.options;
-		const Authorization = jiraAuthorization(env);
-		const failed = (status: number | string, message: string, fix = hint) =>
-			errorWithHint(
-				status === 401
-					? ERROR_CODES.AUTHENTICATION_ERROR
-					: ERROR_CODES.API_ERROR,
-				`Jira request ${method} ${path} failed (${status}): ${message}`,
-				fix
-			);
-		for (let attempt = 0; ; attempt++) {
-			let response: Response;
-			let raw: string;
-			try {
-				response = await (this.options.fetch ?? fetch)(
-					`https://${host}/rest/api/3/${path}`,
-					{
-						method,
-						headers: {
-							Authorization,
-							Accept: 'application/json',
-							...(body !== undefined && { 'Content-Type': 'application/json' })
-						},
-						body: body === undefined ? undefined : JSON.stringify(body),
-						// Jira's API doesn't redirect; the sign-in goes nowhere else
-						redirect: 'error',
-						signal: AbortSignal.timeout(timeoutMs)
-					}
-				);
-				raw = await response.text();
-			} catch (error) {
-				const { message, cause } = error as Error;
-				throw failed(
-					'no response',
-					cause instanceof Error ? cause.message : message,
-					`Check your connection, and that https://${host} is your site`
-				);
-			}
-			let data: any = null;
-			try {
-				data = raw ? JSON.parse(raw) : null;
-			} catch {
-				// An HTML error page: the status says it
-			}
-			if (response.ok) return data;
-
-			const { status, headers } = response;
-			const retryAfter = Number(headers.get('retry-after'));
-			// 429 means not done, so any request can go again
-			if (
-				(status === 429 || (status === 503 && retryAfter > 0)) &&
-				attempt < MAX_RETRIES
-			) {
-				const wait = retryAfter > 0 ? retryAfter * 1000 : 5000 * 2 ** attempt;
-				await (this.options.sleep ?? defaultSleep)(Math.min(wait, MAX_WAIT_MS));
-				continue;
-			}
-			if (status === 401) {
-				throw failed(
-					status,
-					'Jira did not accept JIRA_EMAIL and JIRA_API_TOKEN',
-					`The token may be wrong or expired. ${JIRA_SIGN_IN_HINT}`
-				);
-			}
-			throw failed(status, errorText(data) || response.statusText);
-		}
 	}
 }

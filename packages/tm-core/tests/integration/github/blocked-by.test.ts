@@ -154,7 +154,7 @@ describe('GitHub push - blocked by relationships', () => {
 
 		expect(result.created).toBe(3);
 		expect(result.warnings).toHaveLength(1);
-		expect(result.warnings[0]).toMatch(/not synced as GitHub "blocked by"/);
+		expect(result.warnings[0]).toMatch(/not synced as "blocked by"/);
 		expect(github.relationWrites).toBe(0);
 	});
 
