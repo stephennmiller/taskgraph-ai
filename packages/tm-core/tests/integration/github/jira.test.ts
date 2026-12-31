@@ -289,6 +289,50 @@ describe('Jira Cloud', () => {
 		]);
 	});
 
+	it('moves to the named status from an unnamed one, but not one already read so', async () => {
+		jira.statuses = {
+			Backlog: 'new',
+			Selected: 'new',
+			'In Review': 'indeterminate',
+			'In Development': 'indeterminate',
+			"Won't Do": 'done',
+			Shipped: 'done'
+		};
+		const domain = domainWith({
+			statuses: {
+				pending: 'Selected',
+				'in-progress': 'In Development',
+				done: 'Shipped'
+			}
+		});
+		await setStatus('1', 'review');
+		await setStatus('3', 'cancelled');
+		await push(domain);
+		expect(inJira()).toEqual(['In Review', 'Selected', "Won't Do"]);
+
+		await setStatus('1', 'in-progress');
+		await setStatus('3', 'done');
+		await push(domain);
+		expect(inJira()).toEqual(['In Development', 'Selected', 'Shipped']);
+
+		jira.issues[1].fields.status = jira.status('Backlog');
+		await tmCore.tasks.modifyTask('2', () => ({ title: 'New' }), 'master');
+		await push(domain);
+		expect(jira.issues[1].fields.summary).toBe('[2] New');
+		expect(inJira()[1]).toBe('Backlog');
+	});
+
+	it('keeps a status changed in Jira when the label prefix changes', async () => {
+		await push();
+		jira.issues[1].fields.status = jira.status('Done');
+		const renamed = domainWith({}, 'tg');
+
+		await push(renamed);
+		expect(inJira()[1]).toBe('Done');
+		expect(await pull(renamed)).toMatchObject({ applied: 1 });
+		expect((await readTask('2')).status).toBe('done');
+	});
+
 	it('keeps the link when a new issue cannot be read back', async () => {
 		jira.freezeIndex();
 		jira.failRead = 'PROJ-1';

@@ -326,6 +326,13 @@ export async function executePush(
 		if (!target) continue;
 		const link = getLink(target.task, repo);
 		if (!link) continue;
+		// Not listed (its label was removed, or the prefix changed): read it,
+		// to keep its other labels and a status changed there
+		if (!labelsOn.has(link.issueNumber)) {
+			const issue = await client.getIssue(link.issueNumber);
+			remoteOf.set(issue.number, issue);
+			labelsOn.set(issue.number, issue.labels);
+		}
 		const rendered = render(target, step);
 		const { base: status } = statusOf(target, step);
 		const hash = hashIssue(rendered);
@@ -337,16 +344,15 @@ export async function executePush(
 		if (hash === link.bodyHash && !reassign && !remember) continue;
 		let base = link.assignee;
 		if (hash !== link.bodyHash) {
-			// Not listed (its taskgraph label was removed): ask for its labels
-			const current =
-				labelsOn.get(link.issueNumber) ??
-				(await client.getIssue(link.issueNumber)).labels;
 			await pace();
 			const issue = await unlessRefused(() =>
 				client.updateIssue(link.issueNumber, {
 					title: rendered.title,
 					body: rendered.body,
-					labels: withOthers(rendered.labels, current),
+					labels: withOthers(
+						rendered.labels,
+						labelsOn.get(link.issueNumber) ?? []
+					),
 					state: rendered.state,
 					stateReason: rendered.stateReason
 				})

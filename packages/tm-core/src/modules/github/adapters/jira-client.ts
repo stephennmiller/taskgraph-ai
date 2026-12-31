@@ -234,6 +234,20 @@ export class JiraClient implements IssueClient {
 				properties: Object.fromEntries(properties.map((p) => [p.key, p.value]))
 			})
 		);
+		// It reads as pending wherever the project starts it, so no update
+		// would move it to the status config names for pending
+		if (
+			input.labels.some((l) => this.labelledStatus(l) === 'pending') &&
+			this.options.statuses.has('pending') &&
+			!this.isNamed(raw.fields.status, 'pending')
+		) {
+			raw.fields.status = await this.transition(
+				issuePath(key),
+				key,
+				raw.fields.status,
+				'pending'
+			).catch(() => raw.fields.status);
+		}
 		return this.toRemote(raw);
 	}
 
@@ -293,26 +307,48 @@ export class JiraClient implements IssueClient {
 	addToProject = lacks('boards');
 	setProjectField = lacks('boards');
 
-	/** Move the issue to a status that stands for `wanted`, if it isn't in one */
+	/**
+	 * Move the issue to the status that stands for `wanted`. One that already
+	 * reads as `wanted` stays where someone put it
+	 */
 	private async moveTo(
 		path: string,
-		{ key, fields }: RawIssue,
+		raw: RawIssue,
 		wanted: TaskStatus
 	): Promise<JiraStatus> {
+		const { key, fields } = raw;
 		const { statuses } = this.options;
-		if (taskStatusOf(fields.status, wanted, statuses) === wanted) {
-			return fields.status;
-		}
+		const there = statuses.has(wanted)
+			? this.isNamed(fields.status, wanted)
+			: taskStatusOf(fields.status, wanted, statuses) === wanted;
+		if (there || this.statusOf(raw) === wanted) return fields.status;
+		return this.transition(path, key, fields.status, wanted);
+	}
+
+	/** Whether config names this Jira status for the task status */
+	private isNamed(status: JiraStatus, wanted: TaskStatus): boolean {
+		return (
+			this.options.statuses.get(wanted)?.toLowerCase() ===
+			status.name.toLowerCase()
+		);
+	}
+
+	private async transition(
+		path: string,
+		key: string,
+		from: JiraStatus,
+		wanted: TaskStatus
+	): Promise<JiraStatus> {
 		const { transitions } = await this.request(
 			'GET',
 			`${path}/transitions?expand=transitions.fields`
 		);
 		const transition = pickTransition(
 			key,
-			fields.status,
+			from,
 			wanted,
 			transitions as JiraTransition[],
-			statuses
+			this.options.statuses
 		);
 		const required = transitionFields(key, transition, wanted);
 		await this.request('POST', `${path}/transitions`, {
