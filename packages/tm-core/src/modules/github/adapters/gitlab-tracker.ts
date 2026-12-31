@@ -6,7 +6,7 @@
 import { runCli, runGitSync } from '../../../common/utils/git-utils.js';
 import { GitHubTracker } from './github-tracker.js';
 import { GlabCliClient } from './glab-cli-client.js';
-import { envTokenHost, glabEnv } from './glab-env.js';
+import { envTokenHost, glabEnv, hasEnvToken } from './glab-env.js';
 import type { IssueClient, IssueTracker } from './issue-tracker.interface.js';
 
 /**
@@ -65,6 +65,8 @@ export class GitLabTracker implements IssueTracker {
 	) {}
 
 	async cliAvailable(): Promise<boolean> {
+		// `auth status` knows only the hosts `glab auth login` saved
+		if (hasEnvToken(this.hostname)) return (await this.viewer()) !== null;
 		const { error } = await runCli(
 			'glab',
 			['auth', 'status', `--hostname=${this.hostname}`],

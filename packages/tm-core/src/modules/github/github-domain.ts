@@ -288,6 +288,7 @@ export class GitHubDomain {
 	 * issues alone and pull follows whether they are open or closed.
 	 */
 	async import(options: ImportOptions = {}): Promise<ImportResult> {
+		this.progress.assertSupported();
 		const repo = await this.resolveRepo(options.repo);
 		const tag = options.tag ?? this.options.getActiveTag?.() ?? 'master';
 		const issues = await this.client(repo).listIssues(options.label, 'open');
@@ -478,6 +479,7 @@ export class GitHubDomain {
 	}
 
 	private async prepare(options: PushOptions) {
+		this.progress.assertSupported();
 		const scope = await this.scope(options);
 		const { repo, client, tag, tasks, remote, wanted, labelPrefix, renamed } =
 			scope;

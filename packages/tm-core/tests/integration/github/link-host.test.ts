@@ -47,8 +47,7 @@ describe('links and the host they were made on', () => {
 			tracker: new GitHubTracker(projectDir, () => github)
 		});
 		onGitLab = new GitHubDomain(projectDir, {
-			tracker: new GitLabTracker(projectDir, 'gitlab.com', () => gitlab),
-			getProgressMode: () => 'github'
+			tracker: new GitLabTracker(projectDir, 'gitlab.com', () => gitlab)
 		});
 		onGitHub.setTasksDomain(tmCore.tasks);
 		onGitLab.setTasksDomain(tmCore.tasks);
@@ -92,11 +91,25 @@ describe('links and the host they were made on', () => {
 		expect(plan.steps[0].reason).toBe('not linked, push first');
 	});
 
-	it('a status change is not written straight to GitLab', async () => {
-		await tmCore.tasks.updateStatus('1', 'done', 'master');
+	it('progress mode left on after a move to GitLab says to turn it off', async () => {
+		const domain = new GitHubDomain(projectDir, {
+			tracker: new GitLabTracker(projectDir, 'gitlab.com', () => gitlab),
+			getProgressMode: () => 'github'
+		});
+		domain.setTasksDomain(tmCore.tasks);
 
-		expect(await onGitLab.progress.afterChange('master', ['1'])).toEqual({});
-		expect(gitlab.issues[0].state).toBe('open');
+		await expect(domain.push(scope)).rejects.toThrow(
+			/doesn't work with GitLab: task status stays in this clone/
+		);
+		await expect(domain.import(scope)).rejects.toThrow(/doesn't work/);
+		await expect(domain.progress.flushCounted()).rejects.toThrow(
+			/doesn't work/
+		);
+		expect(await domain.progress.afterChange('master', ['1'])).toMatchObject({
+			githubSync: 'queued',
+			reason: expect.stringContaining("doesn't work with GitLab")
+		});
+		expect(gitlab.issues).toHaveLength(1);
 	});
 
 	it('unlink still forgets a link made on the other host', async () => {

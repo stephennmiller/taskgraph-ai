@@ -15,6 +15,7 @@ import {
 import { TASKGRAPH_PROGRESS_FILE } from '../../common/constants/paths.js';
 import {
 	ERROR_CODES,
+	errorWithHint,
 	TaskGraphError
 } from '../../common/errors/taskgraph-error.js';
 import type { Task } from '../../common/types/index.js';
@@ -115,9 +116,29 @@ export class GitHubProgress {
 		return this.repoName;
 	}
 
-	/** Never on GitLab, whatever config.json says: `switchTo` refuses it there */
 	private get enabled(): boolean {
-		return this.store.mode === 'github' && this.host.trackerName === 'GitHub';
+		return this.store.mode === 'github' && !this.unsupported;
+	}
+
+	/**
+	 * Mode 'github' in a project now on another tracker, such as one that
+	 * moved to GitLab: status, assignee and links are only in this clone's
+	 * cache, so nothing may look synced until the mode is off
+	 */
+	private get unsupported(): TaskGraphError | undefined {
+		if (this.store.mode !== 'github') return undefined;
+		const tracker = this.host.trackerName;
+		if (tracker === 'GitHub') return undefined;
+		return errorWithHint(
+			ERROR_CODES.INVALID_CONFIGURATION,
+			`github.progress is "github", which doesn't work with ${tracker}: task status stays in this clone`,
+			'Run `taskgraph issues progress off` to keep it in tasks.json, then try again'
+		);
+	}
+
+	/** Throws when the mode can't work with this tracker; push and import ask first */
+	assertSupported(): void {
+		if (this.unsupported) throw this.unsupported;
 	}
 
 	/** A loop run's sessions leave their changes queued for the loop's end */
@@ -140,6 +161,9 @@ export class GitHubProgress {
 		tag: string | undefined,
 		ids: string[]
 	): Promise<ProgressSyncResult> {
+		if (this.unsupported) {
+			return { githubSync: 'queued', reason: this.unsupported.message };
+		}
 		if (!this.enabled) return {};
 		if (this.inLoop) return { githubSync: 'queued' };
 		try {
@@ -194,6 +218,7 @@ export class GitHubProgress {
 	async flushCounted(
 		options: { tag?: string; allTags?: boolean } = {}
 	): Promise<{ sent: number; queued: number }> {
+		this.assertSupported();
 		const tag = options.allTags ? undefined : this.tagOf(options.tag);
 		const before = await this.queued(tag);
 		await this.flush(tag);
@@ -290,6 +315,13 @@ export class GitHubProgress {
 				assignee: login,
 				...(except.size > 0 && { except })
 			});
+			if (claim && this.unsupported) {
+				return {
+					claim,
+					githubSync: 'queued',
+					reason: this.unsupported.message
+				};
+			}
 			if (!claim || !this.enabled || !login) return { claim };
 			if (this.inLoop) return { claim, githubSync: 'queued' };
 			const id = String(claim.task.id);

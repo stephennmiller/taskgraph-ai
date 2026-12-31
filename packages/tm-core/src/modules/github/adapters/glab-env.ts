@@ -14,6 +14,14 @@ export function envTokenHost(env: NodeJS.ProcessEnv = process.env): string {
 		.toLowerCase();
 }
 
+/** Whether the environment holds a token for `hostname` */
+export function hasEnvToken(
+	hostname: string,
+	env: NodeJS.ProcessEnv = process.env
+): boolean {
+	return envTokenHost(env) === hostname && TOKEN_VARS.some((name) => env[name]);
+}
+
 /**
  * This process's environment, without its GitLab token unless the token is
  * for `hostname`: `origin` names the host, and older `glab` versions send

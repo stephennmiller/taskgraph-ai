@@ -72,4 +72,18 @@ describe('detectTracker', () => {
 		expect(await detectTracker(dir).viewer()).toBeNull();
 		expect(fs.readFileSync(log, 'utf8')).toBe('auth token=\n');
 	});
+
+	it('counts a token in the environment as signed in to its host', async () => {
+		const dir = repoWithOrigin('https://gitlab.example.com/x/y.git');
+		fs.writeFileSync(
+			path.join(dir, 'glab'),
+			`#!/bin/sh\n[ "$1" = api ] && echo '{"username":"jane"}'\n`,
+			{ mode: 0o755 }
+		);
+		vi.stubEnv('PATH', `${dir}${path.delimiter}${process.env.PATH}`);
+		vi.stubEnv('GITLAB_TOKEN', 'secret');
+		vi.stubEnv('GITLAB_HOST', 'gitlab.example.com');
+
+		expect(await detectTracker(dir).cliAvailable()).toBe(true);
+	});
 });
