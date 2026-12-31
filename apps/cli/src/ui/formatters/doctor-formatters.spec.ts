@@ -212,7 +212,7 @@ describe('formatDoctorReport', () => {
 							message:
 								'.taskgraph/config.json has a git conflict marker on line 3',
 							fixable: false,
-							fix: 'Resolve the conflict in the file, then run `taskgraph doctor` again'
+							fix: 'Run `taskgraph init --merge-driver`, then `git checkout --merge .taskgraph/tasks/tasks.json` to redo it'
 						}
 					]
 				}
@@ -220,9 +220,10 @@ describe('formatDoctorReport', () => {
 
 			expect(output).toBe(
 				[
-					"✗ Data files  1 can't be read",
+					'✗ Data files  1 problem',
 					'  .taskgraph/config.json has a git conflict marker on line 3',
-					'    Resolve the conflict in the file, then run taskgraph doctor again'
+					'    Run taskgraph init --merge-driver, then git checkout --merge',
+					'    .taskgraph/tasks/tasks.json to redo it'
 				].join('\n')
 			);
 		});

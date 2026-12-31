@@ -4,14 +4,24 @@
  * top-level `schemaVersion` from @tm/core.
  */
 
-import { stringifyJson, toVersionedJson, writeJson } from '@tm/core';
+import fs from 'node:fs';
+import {
+	neutralizeTaskData,
+	stringifyJson,
+	toVersionedJson,
+	writeJson
+} from '@tm/core';
 import { Option } from 'commander';
+
+/** A payload was printed: see printErrorAsJsonOnExit */
+let printedJson = false;
 
 /** The payload as printed: versioned, indented unless `compact` */
 export function formatJson(
 	payload: object,
 	options: { compact?: boolean } = {}
 ): string {
+	printedJson = true;
 	// Not JSON.stringify, which overflows the stack on a deep dependency tree
 	return stringifyJson(toVersionedJson(payload), {
 		indent: options.compact ? undefined : 2
@@ -30,6 +40,7 @@ export function printJson(
 	payload: object,
 	options: { compact?: boolean } = {}
 ): void {
+	printedJson = true;
 	let text = '';
 	let printAt = PRINT_AT;
 	writeJson(
@@ -49,6 +60,38 @@ export function printJson(
 		}
 	);
 	console.log(text);
+}
+
+/** The last error printed, for a JSON run that ends without a payload */
+let lastError: { message: string; hint?: string } | undefined;
+
+/** Called for every error the CLI prints */
+export function rememberError(error: { message: string; hint?: string }): void {
+	lastError = error;
+}
+
+/**
+ * In a JSON run that fails before printing its payload, print the error as
+ * JSON on stdout (`success`, `error`, `hint`), so a script that parses stdout
+ * always has something to read. The text stays on stderr. A command that
+ * prints its own JSON failure, such as set-status, is left alone.
+ */
+export function printErrorAsJsonOnExit(): void {
+	process.once('exit', (code) => {
+		if (code === 0 || printedJson || !lastError) return;
+		const { message, hint } = lastError;
+		const payload = neutralizeTaskData({
+			success: false,
+			error: message,
+			...(hint && { hint })
+		});
+		try {
+			// Nothing async runs after exit starts
+			fs.writeSync(1, `${formatJson(payload)}\n`);
+		} catch {
+			// The reader is gone; stderr has the error
+		}
+	});
 }
 
 /**

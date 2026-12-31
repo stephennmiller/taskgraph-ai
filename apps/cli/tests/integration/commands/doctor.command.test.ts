@@ -172,7 +172,7 @@ describe('doctor command', () => {
 			const result = run();
 
 			expect(result.status).toBe(1);
-			expect(result.stdout).toContain("✗ Data files      1 can't be read");
+			expect(result.stdout).toContain('✗ Data files      1 problem');
 			expect(result.stdout).toContain(
 				'.taskgraph/config.json has a git conflict marker on line 2'
 			);

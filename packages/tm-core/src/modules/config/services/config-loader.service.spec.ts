@@ -170,8 +170,17 @@ describe('ConfigLoader', () => {
 			vi.mocked(fsPromises.readFile).mockRejectedValue(error);
 
 			await expect(configLoader.loadLocalConfig()).rejects.toThrow(
-				'Failed to load local configuration'
+				'Permission denied'
 			);
+		});
+
+		it('names a config file that does not parse, with the fix', async () => {
+			vi.mocked(fsPromises.readFile).mockResolvedValue('{ "a": ');
+
+			await expect(configLoader.loadLocalConfig()).rejects.toMatchObject({
+				message: expect.stringMatching(/config\.json isn't valid JSON/),
+				hint: 'Fix the file, then try again'
+			});
 		});
 
 		it('should throw error for invalid JSON', async () => {

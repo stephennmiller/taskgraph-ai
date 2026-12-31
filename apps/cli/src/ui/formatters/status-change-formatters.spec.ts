@@ -3,7 +3,8 @@ import {
 	formatGitHubQueued,
 	formatHeldTasks,
 	formatReadyAfterDone,
-	formatStatusChanges
+	formatStatusChanges,
+	formatUnfinished
 } from './status-change-formatters.js';
 
 // Strip ANSI codes so assertions read like the terminal does
@@ -135,5 +136,17 @@ describe('formatGitHubQueued', () => {
 			'Saved locally; the next taskgraph github push sends it to GitHub'
 		]);
 		expect(plain(formatGitHubQueued())).not.toContain('not updated');
+	});
+});
+
+describe('formatUnfinished', () => {
+	it.each([
+		[['2'], [], 'its dependency 2 is still open'],
+		[['2', '3'], [], 'its dependencies 2, 3 are still open'],
+		[['2'], ['4.1'], 'its dependency 2 and subtask 4.1 are still open']
+	])('names what is open: %j %j', (dependencies, subtasks, text) => {
+		expect(
+			plain(formatUnfinished([{ taskId: '4', dependencies, subtasks }], 80))
+		).toBe(`Task 4 is done, but ${text}`);
 	});
 });

@@ -9,6 +9,7 @@
  * and what it removed, e.g.
  *
  *   ✓ Removed task 2
+ *   Tasks 4, 6 no longer depend on it
  *   ✓ Removed 3 tasks: 2, 5.1, 7
  *   2 tasks depend on missing tasks. Run: taskgraph fix-dependencies
  *
@@ -18,7 +19,7 @@
 
 import { TAG_NAME_PATTERN, type TaskRemovalPreview } from '@tm/core';
 import chalk from 'chalk';
-import { terminalWidth } from '../layout/helpers.js';
+import { terminalWidth, wrapLine } from '../layout/helpers.js';
 import { theme } from '../theme.js';
 import { terminalSafe } from './markdown-formatters.js';
 import { fit, plural } from './parallel-loop-formatters.js';
@@ -91,17 +92,26 @@ export function formatRemovalQuestion({
  * @param danglingDependents - Tasks and subtasks left that still depend on
  *   a missing task, from `removeTask`
  * @param tag - The tag given with `--tag`, named in the fix command
+ * @param droppedDependents - Tasks and subtasks left that depended on a
+ *   removed one
  */
 export function formatTasksRemoved(
 	ids: string[],
 	danglingDependents = 0,
-	tag?: string
+	tag?: string,
+	droppedDependents: string[] = []
 ): string {
 	const safe = ids.map(terminalSafe);
-	const removed =
+	let removed =
 		safe.length === 1
 			? `${chalk.green('✓')} Removed ${safe[0].includes('.') ? 'subtask' : 'task'} ${safe[0]}`
 			: `${chalk.green('✓')} Removed ${safe.length} tasks: ${safe.join(', ')}`;
+	if (droppedDependents.length > 0) {
+		const one = droppedDependents.length === 1;
+		const them = safe.length === 1 ? 'it' : 'them';
+		const line = `${one ? 'Task' : 'Tasks'} ${droppedDependents.map(terminalSafe).join(', ')} no longer ${one ? 'depends' : 'depend'} on ${them}`;
+		removed += `\n${theme.muted(wrapLine(line, terminalWidth(), '').join('\n'))}`;
+	}
 	if (danglingDependents === 0) return removed;
 	const tagFlag =
 		tag === undefined

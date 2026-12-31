@@ -9,7 +9,9 @@ import {
 	getContentWidth,
 	planColumns,
 	shellOptsOutOfTaskDataFence,
-	terminalWidth
+	sliceToWidth,
+	terminalWidth,
+	textWidth
 } from './helpers.js';
 
 describe('Layout Helpers', () => {
@@ -137,5 +139,23 @@ describe('Layout Helpers', () => {
 				'complexity'
 			]);
 		});
+	});
+});
+
+describe('text width on screen', () => {
+	it.each([
+		['plain', 5],
+		['\u001b[31mred\u001b[39m', 3],
+		['café', 4],
+		['日本語', 6],
+		['👩‍💻 ok', 5]
+	])('measures %j as %i columns', (text, columns) => {
+		expect(textWidth(text)).toBe(columns);
+	});
+
+	it('cuts wide text by columns, never through a character', () => {
+		expect(sliceToWidth('日本語', 5)).toBe('日本');
+		expect(sliceToWidth('a👩‍💻b', 2)).toBe('a');
+		expect(sliceToWidth('plain', 3)).toBe('pla');
 	});
 });

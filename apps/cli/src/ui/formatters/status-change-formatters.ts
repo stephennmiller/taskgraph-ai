@@ -26,10 +26,11 @@ import {
 	type ReadyTask,
 	sanitizeForTerminal,
 	TAG_NAME_PATTERN,
-	type TaskStatus
+	type TaskStatus,
+	type UnfinishedWork
 } from '@tm/core';
 import chalk from 'chalk';
-import { terminalWidth } from '../layout/helpers.js';
+import { terminalWidth, wrapLine } from '../layout/helpers.js';
 import { theme } from '../theme.js';
 import { claimHolderName } from './claim-formatters.js';
 import { fit, terminalSafe } from './markdown-formatters.js';
@@ -98,6 +99,33 @@ export function formatHeldTasks(changes: StatusChange[], tag?: string): string {
 			`taskgraph set-status ${held.map((h) => h.taskId).join(',')} in-progress --force${flag}`
 		)
 	].join('\n');
+}
+
+/**
+ * One line per task marked done over open work, so a slip shows:
+ *
+ *   Task 4 is done, but its dependencies 2, 3 are still open
+ */
+export function formatUnfinished(
+	unfinished: UnfinishedWork[],
+	width = terminalWidth()
+): string {
+	return unfinished
+		.flatMap(({ taskId, dependencies, subtasks }) => {
+			const names = (ids: string[], one: string, many: string) =>
+				ids.length === 0
+					? []
+					: [`${ids.length === 1 ? one : many} ${ids.join(', ')}`];
+			const open = [
+				...names(dependencies, 'dependency', 'dependencies'),
+				...names(subtasks, 'subtask', 'subtasks')
+			];
+			const count = dependencies.length + subtasks.length;
+			const line = `Task ${taskId} is done, but its ${open.join(' and ')} ${count === 1 ? 'is' : 'are'} still open`;
+			return wrapLine(terminalSafe(line), width, '  ');
+		})
+		.map((line) => chalk.yellow(line))
+		.join('\n');
 }
 
 /** ` --tag <name>` for a command that must act on the tag this one did */

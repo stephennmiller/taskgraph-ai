@@ -244,6 +244,7 @@ export {
 	shouldShowTagIndicatorForProject,
 	rankNextTasks,
 	type ReadyTask,
+	type UnfinishedWork,
 	subtaskInContext,
 	buildPrimeContext,
 	findUnnotedInProgress,

@@ -7,7 +7,7 @@ description: Track and plan work with TaskGraph in a project that has a .taskgra
 
 This project tracks its work in TaskGraph. Check that `.taskgraph/` exists in the project root; if it doesn't, this skill doesn't apply.
 
-Start with `taskgraph prime`. It prints the task in progress with its done-when criteria and the next ready tasks.
+Start with `taskgraph list --status=in-progress`. If a task is in progress, `taskgraph show <id>` gives its done-when criteria and notes; if none is, `taskgraph next` gives the next ready one.
 
 While working a task:
 

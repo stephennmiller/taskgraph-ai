@@ -11,7 +11,7 @@ import type { ConfigManager } from '../config/managers/config-manager.js';
 import type { TaskService } from './services/task-service.js';
 import { checkDoneGate } from './utils/acceptance-criteria.js';
 import { currentSession } from './utils/claim-session.js';
-import { newlyReadyTasks } from './utils/next-task.js';
+import { newlyReadyTasks, unfinishedUnderDone } from './utils/next-task.js';
 import { runSmokeCheck, smokeCommandFor } from './utils/smoke-gate.js';
 import { normalizeTaskId } from './validation/task-id.js';
 
@@ -50,6 +50,7 @@ export class TaskStatusCommands {
 	/**
 	 * `updateStatus` for several ids in one write: a missing id or a refused
 	 * done leaves every id unchanged. `ready`: what a done unblocked, in next order.
+	 * `unfinished`: the open dependencies and subtasks of each id marked done.
 	 * In-progress also claims each id for the session running this; one that
 	 * someone else holds keeps their claim and comes back with `heldBy`,
 	 * unless `force` takes it over.
@@ -72,8 +73,16 @@ export class TaskStatusCommands {
 				claim: { session: currentSession(), force: options.force }
 			}
 		);
-		const ready = before ? newlyReadyTasks(before, await view()) : [];
-		return { updated, ready };
+		if (!before) return { updated, ready: [], unfinished: [] };
+		const after = await view();
+		return {
+			updated,
+			ready: newlyReadyTasks(before, after),
+			unfinished: unfinishedUnderDone(
+				after,
+				updated.filter((u) => u.oldStatus !== 'done').map((u) => u.taskId)
+			)
+		};
 	}
 
 	/**

@@ -32,8 +32,8 @@ The rest of the CLI command rules are in [commands.md](commands.md).
   `tags remove`, `tags rename` and `archive` do the same for their files
   (`removeGeneratedTaskFiles`, `renameGeneratedTaskFiles`), matching only
   those names (#1125).
-- **One result line.** `formatTasksRemoved` says what was removed and, when
-  tasks still depend on missing ones, points to `taskgraph fix-dependencies`.
+- **One result line.** `formatTasksRemoved` says what was removed, which
+  tasks no longer depend on it and, when tasks still depend on missing ones, points to `taskgraph fix-dependencies`.
 - **Partial failure exits 1.** When tasks were removed but a task file
   couldn't be deleted, say how many were removed and set
   `process.exitCode = 1`, so a retry doesn't report them as not found.

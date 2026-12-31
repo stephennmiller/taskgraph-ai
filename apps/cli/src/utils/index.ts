@@ -14,7 +14,7 @@ export {
 	aiErrorHint,
 	describeError,
 	displayError,
-	formatCommanderError,
+	describeCommanderError,
 	formatErrorMessage,
 	isDebugMode,
 	printError,
