@@ -210,7 +210,7 @@ describe('instruction files below the project folder', () => {
 		write('.claude/settings.local.json', '{}', repo);
 		expect(trusted()).toBe(true);
 
-		git('add', '-A');
+		git('add', '-f', '.claude/settings.local.json');
 		expect(trusted()).toBe(false);
 	});
 
