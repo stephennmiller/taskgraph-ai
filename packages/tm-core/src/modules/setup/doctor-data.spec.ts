@@ -64,7 +64,7 @@ describe('data files', () => {
 		expect(checkDataFiles(root).unreadable).toMatchObject([
 			{
 				line: 2,
-				fix: `Run \`taskgraph init --merge-driver\`, then \`git checkout --merge ${TASKS}\` to redo the merge by task, then \`git add\` it`
+				fix: `Run \`taskgraph init --merge-driver\`, then \`git checkout --merge ${path.join(root, TASKS)}\` to redo the merge by task, then \`git add\` it`
 			}
 		]);
 	});

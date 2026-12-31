@@ -74,12 +74,13 @@ export function guessCommand(args: readonly string[]): string | undefined {
 	)?.[1];
 	if (!command) return undefined;
 	const [first, second] = PLACEHOLDERS[command] ?? ['<id>', ''];
-	return command
-		.replace('$*', () =>
-			values.length ? shellWord(values.join(' ')) : "'<text>'"
-		)
-		.replace('$1', () => (values[0] ? shellWord(values[0]) : first))
-		.replace('$2', () => (values[1] ? shellWord(values[1]) : second));
+	const filled: Record<string, string> = {
+		'$*': values.length ? shellWord(values.join(' ')) : "'<text>'",
+		$1: values[0] ? shellWord(values[0]) : first,
+		$2: values[1] ? shellWord(values[1]) : second
+	};
+	// One pass: a `$1` in the typed text must stay text, or it breaks the quotes
+	return command.replace(/\$[*12]/g, (slot) => filled[slot]);
 }
 
 const isId = (word: string) => /^\d+(\.\d+)?$/.test(word);

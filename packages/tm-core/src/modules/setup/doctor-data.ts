@@ -28,7 +28,8 @@ import {
 import {
 	conflictFix,
 	conflictLine,
-	describePermissionError
+	describePermissionError,
+	shownPath
 } from '../../common/errors/file-errors.js';
 import type { Task } from '../../common/types/index.js';
 import {
@@ -161,7 +162,7 @@ function readDataFile(
 				line
 			),
 			...(conflict && {
-				fix: conflictFix(file)
+				fix: conflictFix(shownPath(path.join(root, file)))
 			})
 		};
 	}

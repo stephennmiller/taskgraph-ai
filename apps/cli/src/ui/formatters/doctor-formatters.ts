@@ -103,9 +103,13 @@ const tagNote = (tag: string | undefined) =>
 		: theme.muted(` · tag ${clean(tag)}`);
 
 /** `text` wrapped to the terminal (80 columns at most) under `indent` */
-function wrapped(text: string, indent: string): string[] {
+function wrapped(
+	text: string,
+	indent: string,
+	style = (safe: string) => safe
+): string[] {
 	return wrapLine(
-		`${indent}${clean(text)}`,
+		`${indent}${style(clean(text))}`,
 		Math.min(terminalWidth(), 80),
 		indent
 	);
@@ -113,19 +117,16 @@ function wrapped(text: string, indent: string): string[] {
 
 /** Each finding, and under it the fix when `doctor --fix` can't make it */
 function findingLines(findings: DoctorFinding[]): string[] {
-	const lines = findings
-		.slice(0, MAX_FINDINGS)
-		.flatMap((finding) => [
-			...wrapped(finding.message, '  ').map(
-				(line, i, all) =>
-					line + (i === all.length - 1 ? tagNote(finding.tag) : '')
-			),
-			...(finding.fix
-				? wrapped(finding.fix, '    ').map((line) =>
-						theme.muted(withCode(line))
-					)
-				: [])
-		]);
+	const lines = findings.slice(0, MAX_FINDINGS).flatMap((finding) => [
+		...wrapped(finding.message, '  ').map(
+			(line, i, all) =>
+				line + (i === all.length - 1 ? tagNote(finding.tag) : '')
+		),
+		...(finding.fix
+			? // Styled first: a command can wrap onto the next line
+				wrapped(finding.fix, '    ', withCode).map((line) => theme.muted(line))
+			: [])
+	]);
 	const more = findings.length - MAX_FINDINGS;
 	if (more > 0) {
 		lines.push(

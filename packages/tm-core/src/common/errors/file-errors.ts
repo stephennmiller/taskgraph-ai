@@ -12,9 +12,8 @@ type HintedError = TaskGraphError & { hint?: string };
 
 const PERMISSION_CODES = new Set(['EACCES', 'EPERM', 'EROFS']);
 
-/** Node's own wording: `EACCES: permission denied, mkdir '/a/b'` */
-const PERMISSION_TEXT =
-	/\b(EACCES|EPERM|EROFS): [^,'"]+, (\w+) '([^']+)'(?: -> '[^']+')?/;
+/** Node's own wording: `EACCES: permission denied, rename '/a/b' -> '/a/c'` */
+const PERMISSION_TEXT = /\b(EACCES|EPERM|EROFS): [^,'"]+, (\w+) '(.+)'/;
 
 /** What the failed call was doing, as `Can't <verb> <path>` */
 const VERBS: Record<string, string> = {
@@ -29,7 +28,7 @@ const VERBS: Record<string, string> = {
 };
 
 /** The path as the user would type it: relative inside the current folder */
-function shownPath(filePath: string): string {
+export function shownPath(filePath: string): string {
 	const relative = path.relative(process.cwd(), filePath);
 	return relative && !relative.startsWith('..') && !path.isAbsolute(relative)
 		? relative
@@ -59,7 +58,11 @@ export function describePermissionError(
 	const found = PERMISSION_TEXT.exec(text);
 	if (!found) return undefined;
 	const [, code, call, filePath] = found;
-	return permissionMessage(VERBS[call] ?? 'use', filePath, code);
+	return permissionMessage(
+		VERBS[call] ?? 'use',
+		filePath.split("' -> '")[0],
+		code
+	);
 }
 
 /**
@@ -100,8 +103,12 @@ export function conflictLine(text: string): number | undefined {
  * file's merge task by task.
  */
 export function conflictFix(file: string): string {
+	// Pasted into a shell, so a folder name can't split it or run anything
+	const quoted = /^[\w./\\:@~-]+$/.test(file)
+		? file
+		: `'${file.replaceAll("'", "'\\''")}'`;
 	return /(^|[\\/])\.taskgraph[\\/]tasks[\\/](tasks|archive)\.json$/.test(file)
-		? `Run \`taskgraph init --merge-driver\`, then \`git checkout --merge ${file}\` to redo the merge by task, then \`git add\` it`
+		? `Run \`taskgraph init --merge-driver\`, then \`git checkout --merge ${quoted}\` to redo the merge by task, then \`git add\` it`
 		: 'Resolve the conflict in the file, then try again';
 }
 

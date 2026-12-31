@@ -69,7 +69,7 @@ export function describeError(error: any, hint?: string): ErrorMessage {
 	}
 
 	const denied = describePermissionError(current);
-	if (denied) return denied;
+	if (denied) return { ...denied, message: cleanMessage(denied.message) };
 
 	const raw =
 		typeof current?.getUserMessage === 'function'
@@ -144,7 +144,8 @@ function cleanMessage(message: string): string {
 export function formatErrorMessage({ message, hint }: ErrorMessage): string {
 	let output = `${chalk.red('✗')} ${message}`;
 	if (hint) {
-		const styled = hint
+		// A hint can name a path
+		const styled = stripTerminalControls(hint)
 			.split(/`([^`]+)`/)
 			.map((part, i) => (i % 2 === 1 ? theme.brand(part) : theme.muted(part)))
 			.join('');

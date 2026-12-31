@@ -16,6 +16,16 @@ describe('describePermissionError', () => {
 		).toBe("Can't open /srv/tasks.json: the disk is read-only");
 	});
 
+	it.each([
+		["open '/srv/o'brien/a.json'", "Can't open /srv/o'brien/a.json"],
+		["rename '/srv/a.tmp' -> '/srv/a.json'", "Can't replace /srv/a.tmp"]
+	])('reads the path from %s', (call, start) => {
+		expect(
+			describePermissionError(new Error(`EACCES: permission denied, ${call}`))
+				?.message
+		).toBe(`${start}: permission denied`);
+	});
+
 	it('leaves any other error alone', () => {
 		expect(
 			describePermissionError(
@@ -41,6 +51,12 @@ describe('merge conflicts', () => {
 			`${path.join('.taskgraph', 'tasks', 'tasks.json')} has a git merge conflict (line 3)`
 		);
 		expect(error.hint).toMatch(/init --merge-driver.*git checkout --merge/);
+	});
+
+	it('quotes a path the shell would split or run', () => {
+		expect(conflictFix("/a b/$(x)/o'c/.taskgraph/tasks/tasks.json")).toContain(
+			"--merge '/a b/$(x)/o'\\''c/.taskgraph/tasks/tasks.json'"
+		);
 	});
 
 	it('asks for a fix by hand where no merge driver works', () => {

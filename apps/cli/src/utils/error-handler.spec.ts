@@ -16,6 +16,16 @@ const formatCommanderError = (
 ) => formatErrorMessage(describeCommanderError(...args));
 
 describe('describeError', () => {
+	it('strips terminal escapes from a path in a denied message and a hint', () => {
+		const denied = describeError(
+			new Error("EACCES: permission denied, open '/srv/\u001b[31mX/a.json'")
+		);
+		expect(denied.message).toBe("Can't open /srv/X/a.json: permission denied");
+		expect(
+			formatErrorMessage({ message: 'm', hint: 'Edit \u001b]0;t\u0007a.json' })
+		).not.toMatch(/\u001b\]|\u0007/);
+	});
+
 	it.each([
 		["EACCES: permission denied, mkdir '/srv/app/tasks.json.lock'", 'create'],
 		[
@@ -186,6 +196,7 @@ describe('formatCommanderError', () => {
 		['delete 2', 'remove-task 2'],
 		['add Fix login', "add-task 'Fix login'"],
 		["new it's `x`", "add-task 'it'\\''s x'"],
+		['add x $1; touch y; $2 $*', "add-task 'x $1; touch y; $2 $*'"],
 		['task add Fix', 'add-task Fix'],
 		['task 3', 'show 3'],
 		['3.2', 'show 3.2'],
