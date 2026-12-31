@@ -26,8 +26,6 @@ export const TASKGRAPH_PROGRESS_FILE = '.taskgraph/progress.json';
 export const COMPLEXITY_REPORT_FILE =
 	'.taskgraph/reports/task-complexity-report.json';
 
-// TaskGraph PRD file paths
-
 // TaskGraph template files
 export const EXAMPLE_PRD_FILE = '.taskgraph/templates/example_prd.txt';
 

@@ -85,6 +85,14 @@
 	},
 	"redirects": [
 		{
+			"source": "/capabilities/mcp",
+			"destination": "/upgrading#14-the-mcp-server-is-gone"
+		},
+		{
+			"source": "/capabilities/grok-bot",
+			"destination": "/upgrading#14-the-mcp-server-is-gone"
+		},
+		{
 			"source": "/command-reference",
 			"destination": "/capabilities/cli-root-commands"
 		},

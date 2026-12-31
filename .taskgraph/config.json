@@ -20,7 +20,6 @@
 		}
 	},
 	"global": {
-		"logLevel": "silent",
 		"debug": false,
 		"defaultSubtasks": 5,
 		"defaultPriority": "medium",
