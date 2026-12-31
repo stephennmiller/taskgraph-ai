@@ -330,8 +330,9 @@ export async function executePush(
 		// to keep its other labels and a status changed there
 		if (!labelsOn.has(link.issueNumber)) {
 			const issue = await client.getIssue(link.issueNumber);
-			remoteOf.set(issue.number, issue);
-			labelsOn.set(issue.number, issue.labels);
+			// By the link's number: an issue that moved answers with another
+			remoteOf.set(link.issueNumber, issue);
+			labelsOn.set(link.issueNumber, issue.labels);
 		}
 		const rendered = render(target, step);
 		const { base: status } = statusOf(target, step);

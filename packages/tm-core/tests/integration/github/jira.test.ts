@@ -251,6 +251,22 @@ describe('Jira Cloud', () => {
 		expect(await pull()).toMatchObject({ applied: 0 });
 	});
 
+	it('keeps labels and status of an issue moved to another project', async () => {
+		await push();
+		const [, issue] = jira.issues;
+		issue.fields.labels.push('customer-x');
+		issue.fields.status = jira.status('Done');
+		issue.key = 'MOB-7';
+		jira.moved = { 'MOB-7': 'PROJ-2' };
+		await tmCore.tasks.modifyTask('2', () => ({ title: 'New' }), 'master');
+
+		await push();
+
+		expect(issue.fields.summary).toBe('[2] New');
+		expect(issue.fields.labels).toContain('customer-x');
+		expect(issue.fields.status.name).toBe('Done');
+	});
+
 	it('reads the labels of the prefix used before', async () => {
 		await setStatus('1', 'review');
 		await setStatus('2', 'deferred');

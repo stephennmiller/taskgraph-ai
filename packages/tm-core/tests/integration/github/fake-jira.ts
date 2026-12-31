@@ -49,6 +49,8 @@ export class FakeJira {
 	screens: Record<string, NonNullable<JiraTransition['fields']>> = {};
 	/** Fields the project requires on create, by ID, with Jira's message */
 	required: Record<string, string> = {};
+	/** Old keys of issues that moved to another project, by their new one */
+	moved: Record<string, string> = {};
 	/** Issues a workflow rule holds back, with what it says */
 	rules: Record<string, string> = {};
 	/** The next read of this issue fails */
@@ -133,7 +135,9 @@ export class FakeJira {
 		}
 		if (method === 'POST' && path === 'issue') return this.create(body);
 		const [, ref, sub] = path.split('/');
-		const issue = this.issues.find((i) => i.key === ref || i.id === ref);
+		const issue = this.issues.find(
+			(i) => i.key === ref || i.id === ref || this.moved[i.key] === ref
+		);
 		if (!issue) return fail(404, 'Issue does not exist');
 		if (sub === 'transitions') return this.transition(method, issue, body);
 		if (method === 'PUT') {
@@ -151,7 +155,8 @@ export class FakeJira {
 		const label = /labels = "([^"]+)"/.exec(body.jql)?.[1];
 		const open = body.jql.includes('statusCategory != Done');
 		const found = (this.index ?? this.issues).filter(
-			({ fields }) =>
+			({ key, fields }) =>
+				key.startsWith(`${this.project}-`) &&
 				(!label || fields.labels.includes(label)) &&
 				(!open || fields.status.statusCategory.key !== 'done')
 		);
