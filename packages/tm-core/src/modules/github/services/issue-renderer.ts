@@ -9,7 +9,7 @@ import {
 } from '../../../common/errors/taskgraph-error.js';
 import type { Task } from '../../../common/types/index.js';
 import { normalizeAcceptanceCriteria } from '../../tasks/utils/acceptance-criteria.js';
-import type { LabelSpec, RenderedIssue } from '../types.js';
+import type { IssueRef, LabelSpec, RenderedIssue } from '../types.js';
 
 /** The bare label on every pushed issue, and the start of the others (`taskgraph:status/pending`) */
 export const DEFAULT_LABEL_PREFIX = 'taskgraph';
@@ -22,8 +22,12 @@ export interface RenderContext {
 	labelPrefix?: string;
 	includeDetails?: boolean;
 	/** Issue numbers of already-synced tasks in this tag, by task id */
-	issueNumbers?: ReadonlyMap<string, number>;
+	issueNumbers?: ReadonlyMap<string, IssueRef>;
 }
+
+/** An issue as people write it: `#12`, or its key as it is */
+export const issueRef = (issue: IssueRef): string =>
+	typeof issue === 'number' ? `#${issue}` : issue;
 
 export function markerFor(tag: string, id: string): string {
 	return `<!-- taskgraph:v1 tag=${encodeURIComponent(tag)} id=${encodeURIComponent(id)} -->`;
@@ -148,8 +152,8 @@ export function renderIssue(task: Task, ctx: RenderContext): RenderedIssue {
 
 	const blockers = (task.dependencies ?? [])
 		.map((dep) => ctx.issueNumbers?.get(String(dep)))
-		.filter((n): n is number => n !== undefined)
-		.map((n) => `Blocked by #${n}`);
+		.filter((n): n is IssueRef => n !== undefined)
+		.map((n) => `Blocked by ${issueRef(n)}`);
 	if (blockers.length) sections.push(blockers.join('\n'));
 
 	if (task.subtasks?.length) {

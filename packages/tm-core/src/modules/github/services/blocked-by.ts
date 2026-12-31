@@ -4,11 +4,14 @@
  */
 
 import type { IssueRelations } from '../adapters/issue-tracker.interface.js';
-import type { BlockedByStep, PlanStep, SyncTask } from '../types.js';
+import type { BlockedByStep, IssueRef, PlanStep, SyncTask } from '../types.js';
 import { getLink } from './sync-planner.js';
 
 /** Issue numbers of every task linked in `repo`: the issues push manages */
-export function linkedIssueNumbers(tasks: SyncTask[], repo: string): number[] {
+export function linkedIssueNumbers(
+	tasks: SyncTask[],
+	repo: string
+): IssueRef[] {
 	return tasks.flatMap(({ task }) => {
 		const link = getLink(task, repo);
 		return link ? [link.issueNumber] : [];
@@ -27,10 +30,10 @@ export function planBlockedBy(
 	repo: string,
 	steps: PlanStep[],
 	tasks: SyncTask[],
-	relations: ReadonlyMap<number, IssueRelations>
+	relations: ReadonlyMap<IssueRef, IssueRelations>
 ): BlockedByStep[] {
 	const key = (tag: string, id: string) => `${tag}\u0000${id}`;
-	const numbers = new Map<string, number>();
+	const numbers = new Map<string, IssueRef>();
 	for (const { tag, task } of tasks) {
 		const link = getLink(task, repo);
 		if (link) numbers.set(key(tag, String(task.id)), link.issueNumber);
@@ -53,14 +56,14 @@ export function planBlockedBy(
 			(target.task.dependencies ?? [])
 				.map((dep) => numbers.get(key(step.tag, String(dep))))
 				.filter(
-					(n): n is number =>
+					(n): n is IssueRef =>
 						n !== undefined && n !== link.issueNumber && relations.has(n)
 				)
 		);
 		const current = new Set(
 			issue.blockedBy
 				.map((id) => numberOf.get(id))
-				.filter((n): n is number => n !== undefined)
+				.filter((n): n is IssueRef => n !== undefined)
 		);
 		const add = [...wanted].filter((n) => !current.has(n));
 		const remove = [...current].filter((n) => !wanted.has(n));

@@ -16,6 +16,8 @@ import {
 	type BlockedByStep,
 	type GitHubStatus,
 	type ImportResult,
+	type IssueRef,
+	issueRef,
 	type PlanStep,
 	type ProgressSwitchResult,
 	type PullPlan,
@@ -111,7 +113,7 @@ function describeBoard(plan: PushPlan): string[] {
 	return [`  project board: ${changes.join(', ') || 'up to date'}`];
 }
 
-const issueList = (numbers: number[]) => numbers.map((n) => `#${n}`).join(', ');
+const issueList = (issues: IssueRef[]) => issues.map(issueRef).join(', ');
 
 /** `  blocked-by [master] 3 #12: add #10, remove #11` */
 function describeBlockedBy(step: BlockedByStep): string {
@@ -119,7 +121,7 @@ function describeBlockedBy(step: BlockedByStep): string {
 		step.add.length > 0 ? `add ${issueList(step.add)}` : '',
 		step.remove.length > 0 ? `remove ${issueList(step.remove)}` : ''
 	].filter(Boolean);
-	return `  ${chalk.yellow('blocked-by')} [${step.tag}] ${step.taskId} #${step.issueNumber}: ${changes.join(', ')}`;
+	return `  ${chalk.yellow('blocked-by')} [${step.tag}] ${step.taskId} ${issueRef(step.issueNumber)}: ${changes.join(', ')}`;
 }
 
 /** Warnings, for stderr (#1217) */
@@ -130,7 +132,7 @@ export const formatWarnings = (warnings: string[]) =>
 
 function describeStep(step: PlanStep): string {
 	const label = ACTION_LABEL[step.action](step.action.padEnd(6));
-	const target = step.issueNumber ? ` -> #${step.issueNumber}` : '';
+	const target = step.issueNumber ? ` -> ${issueRef(step.issueNumber)}` : '';
 	const reason = step.reason ? theme.muted(` (${step.reason})`) : '';
 	return `  ${label} [${step.tag}] ${step.taskId} ${step.title}${target}${reason}`;
 }
@@ -167,7 +169,7 @@ export function formatPlan(plan: PushPlan): string {
 			)
 		);
 		for (const orphan of plan.orphans) {
-			lines.push(`  #${orphan.issueNumber} ${orphan.title}`);
+			lines.push(`  ${issueRef(orphan.issueNumber)} ${orphan.title}`);
 		}
 	}
 	return lines.join('\n');
@@ -259,7 +261,7 @@ function describePullStep(step: PullStep, tracker: string): string {
 	}
 	const change = changes.join(', ');
 	// An imported task's title already ends in its issue number
-	const suffix = step.issueNumber ? ` (#${step.issueNumber})` : '';
+	const suffix = step.issueNumber ? ` (${issueRef(step.issueNumber)})` : '';
 	const target = step.title.endsWith(suffix) ? '' : suffix;
 	return `  ${label} [${step.tag}] ${step.taskId} ${step.title}${target}  ${theme.muted(change)}`;
 }
@@ -378,7 +380,7 @@ export function formatStatus(status: GitHubStatus): string {
 export function formatUnlink(result: UnlinkResult): string {
 	result = sanitizeForTerminal(result);
 	return [
-		`Unlinked task ${result.taskId} [${result.tag}] from issue #${result.issueNumber} (${result.url}).`,
+		`Unlinked task ${result.taskId} [${result.tag}] from issue ${issueRef(result.issueNumber)} (${result.url}).`,
 		theme.muted(
 			'The issue was not changed. If it still carries its taskgraph marker, the next push will link it again.'
 		)
@@ -405,10 +407,12 @@ export function formatImport(
 	const head = result.dryRun
 		? `Would import ${plural(steps.length, 'issue')} from ${repo} into tag ${tag} (dry run, nothing written)`
 		: `${chalk.green('✓')} Imported ${plural(steps.length, 'issue')} from ${repo} into tag ${tag}`;
-	const numWidth = Math.max(...steps.map((s) => `#${s.issueNumber}`.length));
+	const numWidth = Math.max(
+		...steps.map((s) => issueRef(s.issueNumber).length)
+	);
 	const idWidth = Math.max(...steps.map((s) => (s.taskId ?? '+').length));
 	const rows = steps.map((step) => {
-		const lead = `  ${`#${step.issueNumber}`.padEnd(numWidth)}  ${(step.taskId ?? '+').padStart(idWidth)}  `;
+		const lead = `  ${issueRef(step.issueNumber).padEnd(numWidth)}  ${(step.taskId ?? '+').padStart(idWidth)}  `;
 		const tail = step.action === 'link' ? '  linked' : '';
 		const title = fit(
 			step.title,

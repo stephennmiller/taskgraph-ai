@@ -9,6 +9,7 @@ import type { Task } from '../../../common/types/index.js';
 import { assigneeOf } from '../../tasks/utils/assignee.js';
 import type {
 	GitHubLink,
+	IssueRef,
 	PullPlan,
 	PullStep,
 	RemoteIssue,
@@ -26,7 +27,7 @@ export interface PullPlanInput {
 	/** `github.labelPrefix`; defaults to `taskgraph` */
 	labelPrefix?: string;
 	/** Each linked issue's card on the `github.project` board (#1228) */
-	cards?: ReadonlyMap<number, Card>;
+	cards?: ReadonlyMap<IssueRef, Card>;
 }
 
 export function planPull(input: PullPlanInput): PullPlan {

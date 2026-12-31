@@ -198,6 +198,16 @@ process.exit(found ? 0 : 1);
 		expect(calls()).toHaveLength(2);
 	});
 
+	it('refuses anything but an issue number before it calls glab', async () => {
+		fakeGlab({});
+		for (const issue of ['comments/9', '../../other/issues/5', 'PROJ-1', 0]) {
+			await expect(client().updateIssue(issue, { title: 'x' })).rejects.toThrow(
+				/is not an issue number/
+			);
+		}
+		expect(fs.existsSync(logFile)).toBe(false);
+	});
+
 	it('says GitLab and the status on a failed call', async () => {
 		fakeGlab({});
 		await expect(client().getIssue(9)).rejects.toThrow(

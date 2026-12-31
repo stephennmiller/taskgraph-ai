@@ -4,6 +4,12 @@
 
 import type { Task, TaskStatus } from '../../common/types/index.js';
 
+/**
+ * How a tracker names an issue: a number on GitHub and GitLab, a key such as
+ * `PROJ-123` on a tracker that has those
+ */
+export type IssueRef = number | string;
+
 /** Link stored in `task.metadata.github`, keyed by (tag, id) */
 export interface GitHubLink {
 	repo: string;
@@ -12,7 +18,9 @@ export interface GitHubLink {
 	 * exist on both, so a link counts only for the host it was made on
 	 */
 	host?: string;
-	issueNumber: number;
+	issueNumber: IssueRef;
+	/** The issue's `RemoteIssue.id`, on a tracker whose issues change key */
+	issueId?: string;
 	url: string;
 	syncedAt: string;
 	/** The task status at the last push or pull; the base a pull compares against */
@@ -61,9 +69,12 @@ export interface LabelSpec {
 
 /** An issue as read back from GitHub */
 export interface RemoteIssue {
-	number: number;
+	number: IssueRef;
+	/** Never changes, unlike a key; set only when `number` can change */
+	id?: string;
 	url: string;
 	title: string;
+	/** Starts with the marker line push wrote, however the tracker stores it */
 	body: string;
 	labels: string[];
 	/** Logins, lowercase */
@@ -96,7 +107,7 @@ export interface PlanStep {
 	tag: string;
 	taskId: string;
 	title: string;
-	issueNumber?: number;
+	issueNumber?: IssueRef;
 	/** The link was rebuilt from the hidden marker, not from metadata */
 	recovered?: boolean;
 	/** Status a recovered link's issue holds on GitHub */
@@ -113,7 +124,7 @@ export interface PlanStep {
 
 /** An open issue that no task in any tag, archived ones included, claims any more */
 export interface OrphanIssue {
-	issueNumber: number;
+	issueNumber: IssueRef;
 	url: string;
 	title: string;
 	tag?: string;
@@ -127,11 +138,11 @@ export interface OrphanIssue {
 export interface BlockedByStep {
 	tag: string;
 	taskId: string;
-	issueNumber: number;
+	issueNumber: IssueRef;
 	/** Issue numbers to add as blockers */
-	add: number[];
+	add: IssueRef[];
 	/** Issue numbers to remove as blockers; only issues linked to a task */
-	remove: number[];
+	remove: IssueRef[];
 }
 
 export interface PushPlan {
@@ -215,7 +226,7 @@ export interface PullStep {
 	tag: string;
 	taskId: string;
 	title: string;
-	issueNumber?: number;
+	issueNumber?: IssueRef;
 	/** The task's current status */
 	from?: TaskStatus;
 	/** The status the issue stands for */
@@ -289,7 +300,7 @@ export interface ImportOptions {
  */
 export interface ImportStep {
 	action: 'create' | 'link';
-	issueNumber: number;
+	issueNumber: IssueRef;
 	/** The issue's title */
 	title: string;
 	url: string;
@@ -310,9 +321,9 @@ export interface ImportResult {
 
 export interface GitHubStatus {
 	/** Where issues live, from the `origin` remote */
-	tracker: 'GitHub' | 'GitLab';
+	tracker: string;
 	/** That tracker's CLI */
-	cli: 'gh' | 'glab';
+	cli: string;
 	/** Its CLI is installed and signed in */
 	ghAvailable: boolean;
 	repo: string | null;
@@ -327,6 +338,6 @@ export interface GitHubStatus {
 export interface UnlinkResult {
 	tag: string;
 	taskId: string;
-	issueNumber: number;
+	issueNumber: IssueRef;
 	url: string;
 }

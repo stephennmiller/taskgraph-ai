@@ -7,10 +7,7 @@ import {
 	errorWithHint,
 	TaskGraphError
 } from '../../common/errors/taskgraph-error.js';
-import type { Task } from '../../common/types/index.js';
-import { untrustLoop } from '../loop/loop-trust.js';
 import type { TasksDomain } from '../tasks/tasks-domain.js';
-import { nextTaskId } from '../tasks/utils/archive.js';
 import { detectTracker } from './adapters/gitlab-tracker.js';
 import type {
 	IssueClient,
@@ -23,7 +20,8 @@ import {
 	linkedIssueNumbers,
 	planBlockedBy
 } from './services/blocked-by.js';
-import { importedDetails, planImport } from './services/import-planner.js';
+import { applyImport } from './services/import-executor.js';
+import { planImport } from './services/import-planner.js';
 import { DEFAULT_LABEL_PREFIX } from './services/issue-renderer.js';
 import {
 	type BoardPlan,
@@ -35,10 +33,15 @@ import { recordAssignee, recordPull } from './services/pull-recorder.js';
 import {
 	branchWarning,
 	closingPullRequests,
+	isNotImplemented,
 	viewerOf
 } from './services/push-checks.js';
 import { executePush } from './services/push-executor.js';
-import { followRenames, saveRenamed } from './services/repo-rename.js';
+import {
+	followMoves,
+	followRenames,
+	saveRenamed
+} from './services/repo-rename.js';
 import {
 	assertStillNew,
 	closableIssues,
@@ -53,7 +56,6 @@ import type {
 	GitHubStatus,
 	ImportOptions,
 	ImportResult,
-	ImportStep,
 	PullOptions,
 	PullPlan,
 	PullResult,
@@ -90,11 +92,13 @@ export class GitHubDomain {
 
 	/** Read on first use, so commands that never sync don't run git */
 	private get tracker(): IssueTracker {
-		this.detected ??= this.options.tracker ?? detectTracker(this.projectRoot);
+		this.detected ??=
+			this.options.tracker ??
+			detectTracker(this.projectRoot, this.options.getTracker?.());
 		return this.detected;
 	}
 
-	/** GitHub or GitLab, from the git remote */
+	/** GitHub or GitLab, from config.json or the git remote */
 	get trackerName(): IssueTracker['name'] {
 		return this.tracker.name;
 	}
@@ -129,18 +133,26 @@ export class GitHubDomain {
 	 * Asked once per process; watch mode re-lists often
 	 */
 	currentLogin(): Promise<string | null> {
-		this.login ??= this.tracker.viewer();
+		// `next --claim` asks too, and claims without a login: a tracker
+		// config.json gets wrong stops only what syncs
+		this.login ??= Promise.resolve()
+			.then(() => this.tracker)
+			.then(
+				(tracker) => tracker.viewer(),
+				() => null
+			);
 		return this.login;
 	}
 
 	/** currentLogin, or a MISSING_CONFIGURATION error with a fix */
 	async requireLogin(): Promise<string> {
+		const { tracker } = this;
 		const login = await this.currentLogin();
 		if (login) return login;
 		throw errorWithHint(
 			ERROR_CODES.MISSING_CONFIGURATION,
-			`Can't tell who you are on ${this.tracker.name}`,
-			`Install the ${this.tracker.name} CLI and run \`${this.tracker.cli} auth login\`, then try again`
+			`Can't tell who you are on ${tracker.name}`,
+			`Install the ${tracker.name} CLI and run \`${tracker.cli} auth login\`, then try again`
 		);
 	}
 
@@ -295,6 +307,7 @@ export class GitHubDomain {
 		const all = await this.loadTasks();
 		const renamed = await this.followRenames(repo, all);
 		if (!options.dryRun) await this.saveRenamed(repo, renamed);
+		followMoves(all, issues);
 		const { steps, skipped } = planImport({ repo, tag, issues, tasks: all });
 		const result: ImportResult = {
 			dryRun: Boolean(options.dryRun),
@@ -307,72 +320,14 @@ export class GitHubDomain {
 		};
 		if (options.dryRun || steps.length === 0) return result;
 
-		const tasksDomain = this.requireTasks();
-		const syncedAt = (this.options.now?.() ?? new Date()).toISOString();
-		const byNumber = new Map(issues.map((i) => [i.number, i]));
-		const assigneeOf = (step: ImportStep) =>
-			byNumber.get(step.issueNumber)?.assignees[0];
-		const host = this.tracker.linkHost;
-		const linkFor = (step: ImportStep, assignee?: string): GitHubLink => ({
+		await applyImport(steps, issues, {
+			projectRoot: this.projectRoot,
+			tasksDomain: this.requireTasks(),
 			repo,
-			...(host && { host }),
-			issueNumber: step.issueNumber,
-			url: step.url,
-			syncedAt,
-			lastPushedStatus: 'pending',
-			bodyHash: '',
-			imported: true,
-			...(assignee && { assignee })
-		});
-		const inTag = all.filter((t) => t.tag === tag).map((t) => t.task);
-
-		for (const step of steps.filter((s) => s.action === 'link')) {
-			const task = inTag.find((t) => String(t.id) === step.taskId) as Task;
-			await tasksDomain.modifyTask(
-				task.id,
-				// A task's own assignee stays; the issue's is the base either way
-				(current) => {
-					const assignee = current.assignee ?? assigneeOf(step);
-					return {
-						...(assignee && { assignee }),
-						metadata: {
-							...current.metadata,
-							github: linkFor(step, assigneeOf(step))
-						}
-					};
-				},
-				tag
-			);
-		}
-
-		const creates = steps.filter((s) => s.action === 'create');
-		// Anyone who can open an issue wrote these tasks; withdraw loop's
-		// approval first, so a failed write can't leave it standing
-		if (creates.length > 0) untrustLoop(this.projectRoot);
-		// The store moves an ID that was taken meanwhile or is archived
-		const firstId = nextTaskId(inTag.map((t) => t.id));
-		const stored = await tasksDomain.append(
-			creates.map((step, i) => ({
-				id: String(firstId + i),
-				title: `${step.title} (#${step.issueNumber})`,
-				description: `${this.trackerName} issue #${step.issueNumber}`,
-				details: importedDetails(
-					step,
-					this.trackerName,
-					byNumber.get(step.issueNumber)?.body
-				),
-				testStrategy: '',
-				status: 'pending',
-				priority: 'medium',
-				dependencies: [],
-				subtasks: [],
-				...(assigneeOf(step) && { assignee: assigneeOf(step) }),
-				metadata: { github: linkFor(step, assigneeOf(step)) }
-			})),
-			tag
-		);
-		creates.forEach((step, i) => {
-			step.taskId = String(stored[i].id);
+			tag,
+			inTag: all.filter((t) => t.tag === tag).map((t) => t.task),
+			tracker: this.tracker,
+			syncedAt: (this.options.now?.() ?? new Date()).toISOString()
 		});
 		return result;
 	}
@@ -440,9 +395,10 @@ export class GitHubDomain {
 		const renamed = (
 			await this.followRenames(repo, [...tasks, ...elsewhere])
 		).filter((t) => tasks.includes(t));
-		const linkedElsewhere = new Set(linkedIssueNumbers(elsewhere, repo));
 		const labelPrefix = this.options.getLabelPrefix?.() ?? DEFAULT_LABEL_PREFIX;
 		const remote = await client.listIssues(labelPrefix);
+		followMoves([...tasks, ...elsewhere], remote);
+		const linkedElsewhere = new Set(linkedIssueNumbers(elsewhere, repo));
 		const wanted = wantedTaskIds(options.taskIds, tasks);
 		tasks = await this.progress.relink(
 			repo,
@@ -514,10 +470,7 @@ export class GitHubDomain {
 			);
 			plan.blockedBy = planBlockedBy(repo, plan.steps, tasks, relations);
 		} catch (error) {
-			if (
-				!(error instanceof TaskGraphError) ||
-				error.code !== ERROR_CODES.NOT_IMPLEMENTED
-			) {
+			if (!isNotImplemented(error)) {
 				plan.warnings = [...warnings, blockedByWarning(error)];
 			}
 		}
@@ -556,7 +509,10 @@ export class GitHubDomain {
 			const link = getLink(t.task, repo);
 			return link && !labeled.has(link.issueNumber);
 		});
-		if (missing) remote = await client.listIssues(undefined, 'all');
+		if (missing) {
+			remote = await client.listIssues(undefined, 'all');
+			followMoves(selected, remote);
+		}
 		const project = this.options.getProject?.();
 		const { cards, warnings } =
 			project === undefined

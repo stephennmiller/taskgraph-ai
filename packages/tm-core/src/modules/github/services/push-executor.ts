@@ -12,6 +12,7 @@ import { assigneeOf } from '../../tasks/utils/assignee.js';
 import type { IssueClient } from '../adapters/issue-tracker.interface.js';
 import type {
 	GitHubLink,
+	IssueRef,
 	PlanStep,
 	ProjectCounts,
 	PushPlan,
@@ -34,6 +35,7 @@ import {
 } from './issue-renderer.js';
 import { statusFromIssue, statusToPush } from './issue-status.js';
 import { type BoardPlan, syncProjectBoard } from './project-board.js';
+import { isNotImplemented } from './push-checks.js';
 import { getLink } from './sync-planner.js';
 
 /** The slice of TasksDomain the executor needs */
@@ -116,8 +118,8 @@ export async function executePush(
 	const find = (step: PlanStep) => byKey.get(`${step.tag}\u0000${step.taskId}`);
 
 	// Issue numbers known so far, per tag
-	const numbers = new Map<string, Map<string, number>>();
-	const setNumber = (tag: string, id: string, n: number) => {
+	const numbers = new Map<string, Map<string, IssueRef>>();
+	const setNumber = (tag: string, id: string, n: IssueRef) => {
 		if (!numbers.has(tag)) numbers.set(tag, new Map());
 		numbers.get(tag)?.set(id, n);
 	};
@@ -129,6 +131,7 @@ export async function executePush(
 	const detailsFor = (task: SyncTask['task']) =>
 		deps.includeDetails ?? getLink(task, repo)?.includeDetails;
 	const remoteOf = new Map(deps.remote.map((i) => [i.number, i]));
+	const idOf = new Map(deps.remote.map((i) => [i.number, i.id]));
 	// The status written, and the base saved after (#1227, #1228)
 	const statusOf = ({ task }: SyncTask, step: PlanStep) => {
 		const link = getLink(task, repo);
@@ -165,16 +168,18 @@ export async function executePush(
 	 */
 	const saveLink = async (
 		{ tag, task }: SyncTask,
-		issueNumber: number,
+		issueNumber: IssueRef,
 		url: string,
 		bodyHash: string,
 		status: TaskStatus,
 		assignee: string | undefined
 	) => {
+		const issueId = idOf.get(issueNumber) ?? getLink(task, repo)?.issueId;
 		const link: GitHubLink = {
 			repo,
 			...(deps.host && { host: deps.host }),
 			issueNumber,
+			...(issueId && { issueId }),
 			url,
 			syncedAt: now().toISOString(),
 			lastPushedStatus: status,
@@ -276,6 +281,7 @@ export async function executePush(
 		);
 		setNumber(step.tag, step.taskId, issue.number);
 		labelsOn.set(issue.number, issue.labels);
+		idOf.set(issue.number, issue.id);
 		await saveLink(
 			target,
 			issue.number,
@@ -341,15 +347,15 @@ export async function executePush(
 			const relations = await client.getBlockedBy(
 				linkedIssueNumbers(tasks, repo)
 			);
-			const idOf = (n: number) => relations.get(n)?.id as string;
+			const nodeOf = (n: IssueRef) => relations.get(n)?.id as string;
 			for (const step of planBlockedBy(repo, plan.steps, tasks, relations)) {
 				for (const change of ['add', 'remove'] as const) {
 					for (const n of step[change]) {
 						await pace();
 						await client.changeBlockedBy(
 							change,
-							idOf(step.issueNumber),
-							idOf(n)
+							nodeOf(step.issueNumber),
+							nodeOf(n)
 						);
 						counts[change === 'add' ? 'blockedByAdded' : 'blockedByRemoved']++;
 					}
@@ -416,9 +422,15 @@ async function resolveMilestones(
 	const numbers = new Map<string, number>();
 	const wanted = [...(titles ?? [])].filter(([tag]) => tags.has(tag));
 	if (wanted.length === 0) return numbers;
-	const byTitle = new Map(
-		(await client.listMilestones()).map((m) => [m.title, m.number])
-	);
+	let listed: Awaited<ReturnType<IssueClient['listMilestones']>>;
+	try {
+		listed = await client.listMilestones();
+	} catch (error) {
+		if (!isNotImplemented(error)) throw error;
+		warnings.push(`github.milestones not used: ${error.message}`);
+		return numbers;
+	}
+	const byTitle = new Map(listed.map((m) => [m.title, m.number]));
 	for (const [tag, title] of wanted) {
 		const number = byTitle.get(title);
 		if (number !== undefined) numbers.set(tag, number);

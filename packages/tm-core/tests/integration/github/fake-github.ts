@@ -11,7 +11,10 @@ import type {
 	ProjectBoard,
 	UpdateIssueInput
 } from '../../../src/modules/github/adapters/issue-tracker.interface.js';
-import type { RemoteIssue } from '../../../src/modules/github/types.js';
+import type {
+	IssueRef,
+	RemoteIssue
+} from '../../../src/modules/github/types.js';
 
 export const REPO = 'acme/app';
 
@@ -26,7 +29,7 @@ export class FakeGitHub implements IssueClient {
 	board: ProjectBoard | null = null;
 	/** Board items by issue number, with each field's option id */
 	items = new Map<
-		number,
+		IssueRef,
 		{ id: string } & Partial<Record<BoardField, string>>
 	>();
 	boardWrites = 0;
@@ -93,7 +96,7 @@ export class FakeGitHub implements IssueClient {
 		return [];
 	}
 	async ensureLabels() {}
-	async getBlockedBy(numbers: number[]) {
+	async getBlockedBy(numbers: IssueRef[]) {
 		if (this.noDependencies) {
 			throw new Error("Field 'blockedBy' doesn't exist on type 'Issue'");
 		}
@@ -109,8 +112,8 @@ export class FakeGitHub implements IssueClient {
 		);
 	}
 	/** Open pull requests that close each issue, by issue number (#1227) */
-	closing = new Map<number, number[]>();
-	async getClosingPullRequests(numbers: number[]) {
+	closing = new Map<IssueRef, number[]>();
+	async getClosingPullRequests(numbers: IssueRef[]) {
 		return new Map([...this.closing].filter(([n]) => numbers.includes(n)));
 	}
 	async changeBlockedBy(
@@ -127,7 +130,7 @@ export class FakeGitHub implements IssueClient {
 	async getProject() {
 		return this.board;
 	}
-	async getProjectItems(numbers: number[]) {
+	async getProjectItems(numbers: IssueRef[]) {
 		const found = this.issues.filter((i) => numbers.includes(i.number));
 		return new Map(
 			found.map((i) => {

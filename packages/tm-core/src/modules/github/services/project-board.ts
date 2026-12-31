@@ -12,7 +12,13 @@ import type {
 	IssueClient,
 	ProjectIssue
 } from '../adapters/issue-tracker.interface.js';
-import type { GitHubLink, PlanStep, PushPlan, SyncTask } from '../types.js';
+import type {
+	GitHubLink,
+	IssueRef,
+	PlanStep,
+	PushPlan,
+	SyncTask
+} from '../types.js';
 import { getLink } from './sync-planner.js';
 
 /** `github.project` in config.json, with the defaults filled in */
@@ -166,7 +172,7 @@ interface BoardChange {
 	/** Push saves a new issue's link on this task */
 	task: SyncTask['task'];
 	tag: string;
-	number?: number;
+	number?: IssueRef;
 	issueId?: string;
 	/** Set when the issue is on the board already */
 	itemId?: string;
@@ -237,7 +243,7 @@ export async function planProjectBoard(
 			): Array<{
 				target: SyncTask;
 				step: PlanStep;
-				number?: number;
+				number?: IssueRef;
 			}> => {
 				const target = byKey.get(key(step.tag, step.taskId));
 				if (!target || step.action === 'close') return [];
@@ -342,15 +348,15 @@ export async function readCards(
 	repo: string,
 	tasks: SyncTask[],
 	all: SyncTask[] = tasks
-): Promise<{ cards: Map<number, Card>; warnings: string[] }> {
-	const cards = new Map<number, Card>();
+): Promise<{ cards: Map<IssueRef, Card>; warnings: string[] }> {
+	const cards = new Map<IssueRef, Card>();
 	const config = projectConfigFrom(raw);
 	if (typeof config === 'string') {
 		const linked = tasks.some(({ task }) => getLink(task, repo));
 		return { cards, warnings: linked ? [notRead(config)] : [] };
 	}
 	const states = dependencyStates(all);
-	const bases = new Map<number, (card: string) => string | undefined>();
+	const bases = new Map<IssueRef, (card: string) => string | undefined>();
 	for (const { tag, task } of tasks) {
 		const link = getLink(task, repo);
 		if (!link || link.imported) continue;
@@ -423,7 +429,7 @@ export async function syncProjectBoard(
 	const counts: BoardCounts = { added: 0, updated: 0, warnings: [] };
 	try {
 		// New issues: their numbers, then their node ids, are known only now
-		const created = new Map<BoardChange, number>();
+		const created = new Map<BoardChange, IssueRef>();
 		for (const change of board.changes) {
 			if (change.number !== undefined) continue;
 			const number = getLink(change.task, repo)?.issueNumber;
@@ -436,7 +442,7 @@ export async function syncProjectBoard(
 						board.boardId,
 						board.fieldNames
 					)
-				: new Map<number, ProjectIssue>();
+				: new Map<IssueRef, ProjectIssue>();
 		for (const change of board.changes) {
 			const number = created.get(change);
 			const issueId =

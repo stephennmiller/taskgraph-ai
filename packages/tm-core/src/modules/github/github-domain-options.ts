@@ -7,8 +7,10 @@ import type { ProgressMode } from '../storage/adapters/file-storage/progress-cac
 import type { IssueTracker } from './adapters/issue-tracker.interface.js';
 
 export interface GitHubDomainOptions {
-	/** The tracker tasks sync with; defaults to GitLab or GitHub, from the `origin` remote */
+	/** The tracker tasks sync with; defaults to the one `getTracker` or the `origin` remote names */
 	tracker?: IssueTracker;
+	/** `issues.tracker` from config.json; without it the `origin` remote decides */
+	getTracker?: () => unknown;
 	/** Tag pushed when a push names none; without it every tag is pushed */
 	getActiveTag?: () => string;
 	/** Milestone title per tag that push puts new issues in (`github.milestones`) */

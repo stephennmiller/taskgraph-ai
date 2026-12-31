@@ -5,8 +5,17 @@
  * warning, and the push goes on as before
  */
 
+import {
+	ERROR_CODES,
+	TaskGraphError
+} from '../../../common/errors/taskgraph-error.js';
 import { getCurrentBranch } from '../../../common/utils/git-utils.js';
 import type { IssueClient } from '../adapters/issue-tracker.interface.js';
+import type { IssueRef } from '../types.js';
+
+/** A tracker's way to say it lacks something: see IssueClient */
+export const isNotImplemented = (error: unknown): error is TaskGraphError =>
+	error instanceof TaskGraphError && error.code === ERROR_CODES.NOT_IMPLEMENTED;
 
 const messageOf = (error: unknown) =>
 	error instanceof Error ? error.message : String(error);
@@ -17,9 +26,9 @@ const messageOf = (error: unknown) =>
  */
 export async function closingPullRequests(
 	client: IssueClient,
-	numbers: number[]
-): Promise<{ closing: Map<number, number>; warnings: string[] }> {
-	const closing = new Map<number, number>();
+	numbers: IssueRef[]
+): Promise<{ closing: Map<IssueRef, number>; warnings: string[] }> {
+	const closing = new Map<IssueRef, number>();
 	if (numbers.length === 0) return { closing, warnings: [] };
 	try {
 		for (const [n, prs] of await client.getClosingPullRequests(numbers)) {
@@ -27,6 +36,8 @@ export async function closingPullRequests(
 		}
 		return { closing, warnings: [] };
 	} catch (error) {
+		// A tracker without them has nothing to wait for
+		if (isNotImplemented(error)) return { closing, warnings: [] };
 		return {
 			closing,
 			warnings: [

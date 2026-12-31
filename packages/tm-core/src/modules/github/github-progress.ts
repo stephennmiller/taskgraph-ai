@@ -42,6 +42,7 @@ import { sentOf, writeProgress } from './services/progress-writer.js';
 import { getLink } from './services/sync-planner.js';
 import type {
 	GitHubLink,
+	IssueRef,
 	PullPlan,
 	PushPlan,
 	RemoteIssue,
@@ -127,7 +128,14 @@ export class GitHubProgress {
 	 */
 	private get unsupported(): TaskGraphError | undefined {
 		if (this.store.mode !== 'github') return undefined;
-		const tracker = this.host.trackerName;
+		let tracker: string;
+		try {
+			tracker = this.host.trackerName;
+		} catch (error) {
+			// config.json names no tracker: the change is saved, so say why it waits
+			if (error instanceof TaskGraphError) return error;
+			throw error;
+		}
 		if (tracker === 'GitHub') return undefined;
 		return errorWithHint(
 			ERROR_CODES.INVALID_CONFIGURATION,
@@ -421,7 +429,7 @@ export class GitHubProgress {
 		tag: string | undefined,
 		tasks: SyncTask[],
 		remote: RemoteIssue[],
-		linkedElsewhere: ReadonlySet<number>,
+		linkedElsewhere: ReadonlySet<IssueRef>,
 		dryRun = false
 	): Promise<SyncTask[]> {
 		if (!this.enabled) return tasks;

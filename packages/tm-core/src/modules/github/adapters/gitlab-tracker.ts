@@ -3,6 +3,10 @@
  * picking the tracker from the project's `origin` remote
  */
 
+import {
+	ERROR_CODES,
+	errorWithHint
+} from '../../../common/errors/taskgraph-error.js';
 import { runCli, runGitSync } from '../../../common/utils/git-utils.js';
 import { GitHubTracker } from './github-tracker.js';
 import { GlabCliClient } from './glab-cli-client.js';
@@ -37,15 +41,30 @@ function originUrl(projectRoot: string): string | null {
 }
 
 /**
- * GitLab when `origin` is on a host named like GitLab, otherwise GitHub.
- * shortcut: a self-managed GitLab on a host without "gitlab" in its name
- * reads as GitHub; add a config override when someone needs one
+ * The tracker config.json names, or else GitLab when `origin` is on a host
+ * named like GitLab and GitHub otherwise. A self-managed GitLab on another
+ * host name needs the setting
+ * @param choice `issues.tracker` from config.json
  */
-export function detectTracker(projectRoot: string): IssueTracker {
+export function detectTracker(
+	projectRoot: string,
+	choice?: unknown
+): IssueTracker {
+	if (choice !== undefined && choice !== 'github' && choice !== 'gitlab') {
+		throw errorWithHint(
+			ERROR_CODES.INVALID_CONFIGURATION,
+			`issues.tracker in .taskgraph/config.json is ${JSON.stringify(choice)}, which is not a tracker`,
+			'Set it to "github" or "gitlab", or remove it to go by the origin remote'
+		);
+	}
+	if (choice === 'github') return new GitHubTracker(projectRoot);
 	const url = originUrl(projectRoot);
 	const remote = url ? parseRemote(url) : null;
-	return remote?.host.includes('gitlab')
-		? new GitLabTracker(projectRoot, remote.host)
+	if (remote && (choice === 'gitlab' || remote.host.includes('gitlab'))) {
+		return new GitLabTracker(projectRoot, remote.host);
+	}
+	return choice === 'gitlab'
+		? new GitLabTracker(projectRoot, envTokenHost())
 		: new GitHubTracker(projectRoot);
 }
 
