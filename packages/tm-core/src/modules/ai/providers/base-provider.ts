@@ -301,8 +301,14 @@ export abstract class BaseAIProvider {
 		this.log('debug', `${this.name} ${operation} failed: ${errorMessage}`, {
 			error
 		});
+		// Claude Code's own advice is `/login`, which only works inside it
+		const signedOut = /\bNot logged in\b|Please run \/login/i.test(
+			errorMessage
+		);
 		const wrapped = new ProviderError(
-			`${this.name} API error during ${operation}: ${errorMessage}`,
+			signedOut
+				? `${this.name} isn't signed in`
+				: `${this.name} API error during ${operation}: ${errorMessage}`,
 			{ cause: error }
 		);
 		// The service's retry check reads these (#555); the SDK calls it statusCode

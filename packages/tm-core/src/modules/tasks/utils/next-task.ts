@@ -4,7 +4,10 @@
  * and the legacy scripts so the CLI, MCP and list view never disagree.
  */
 
-import { statusesWhere } from '../../../common/constants/index.js';
+import {
+	isTaskComplete,
+	statusesWhere
+} from '../../../common/constants/index.js';
 import type { Task, TaskStatus } from '../../../common/types/index.js';
 import { createDependencyState } from '../../dependencies/dependency-check.js';
 import {
@@ -13,6 +16,7 @@ import {
 	buildDependencyGraph,
 	resolveSubtaskDependency
 } from '../../dependencies/index.js';
+import { fullSubtaskId } from '../validation/task-id.js';
 import { heldByOther } from './claim-session.js';
 import { type ParentDoneGuard, withParentStatus } from './parent-status.js';
 import { subtaskInContext } from './subtask-context.js';
@@ -180,6 +184,47 @@ export function newlyReadyTasks(before: Task[], after: Task[]): ReadyTask[] {
 	return rankNextTasks(after)
 		.filter((t) => !wasReady.has(String(t.id)))
 		.map((t) => ({ id: String(t.id), title: t.title }));
+}
+
+/** What is still open under a task or subtask that was marked done */
+export interface UnfinishedWork {
+	taskId: string;
+	/** Its dependencies that aren't done, by full ID */
+	dependencies: string[];
+	/** Its subtasks that aren't done, by full ID */
+	subtasks: string[];
+}
+
+/**
+ * The open dependencies and subtasks of each ID marked done, for those that
+ * have any. Done is allowed over them; this only lets the caller say so.
+ * `tasks` as after the change, with archived dependencies satisfied.
+ */
+export function unfinishedUnderDone(
+	tasks: Task[],
+	doneIds: string[]
+): UnfinishedWork[] {
+	const stateOf = createDependencyState(tasks);
+	return doneIds.flatMap((taskId) => {
+		const [parentId, subtaskId] = taskId.split('.');
+		const parent = tasks.find((t) => String(t.id) === parentId);
+		const subtask = parent?.subtasks?.find((s) => String(s.id) === subtaskId);
+		const item = subtaskId === undefined ? parent : subtask;
+		if (!parent || !item) return [];
+		const dependencies = (item.dependencies ?? [])
+			.map((dep) =>
+				subtask ? resolveSubtaskDependency(parent.id, dep) : String(dep)
+			)
+			.filter((dep) => stateOf(taskId, dep) === 'open');
+		const subtasks = subtask
+			? []
+			: (parent.subtasks ?? [])
+					.filter((s) => !isTaskComplete(s.status ?? 'pending'))
+					.map((s) => fullSubtaskId(parent.id, s.id));
+		return dependencies.length + subtasks.length > 0
+			? [{ taskId, dependencies, subtasks }]
+			: [];
+	});
 }
 
 /**

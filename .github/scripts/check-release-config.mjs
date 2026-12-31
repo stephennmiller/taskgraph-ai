@@ -12,6 +12,8 @@ import { findRootDir } from './utils.mjs';
 // `.changeset/config.json`. It does not read `.changeset/pre.json`, which is
 // changesets' runtime mode and not config.
 const STAGED_PUBLISH_WORKFLOW = 'version-bump.yml';
+// Deploys only from main, so a branch copy of the workflow can't publish.
+const RELEASE_ENVIRONMENT = 'release';
 // Releases stage under `next`; only this workflow, behind the npm-release
 // environment's approval, moves a dist-tag such as `latest`.
 const DIST_TAG_WORKFLOW = 'npm-dist-tag.yml';
@@ -145,6 +147,12 @@ export function findReleaseConfigViolations(config) {
 				violations.push({
 					...where,
 					message: `npm stage publish must use --tag next; ${DIST_TAG_WORKFLOW} promotes it to latest`
+				});
+			}
+			if (job.environment !== RELEASE_ENVIRONMENT) {
+				violations.push({
+					...where,
+					message: `npm stage publish must run in the ${RELEASE_ENVIRONMENT} environment, which only main can use`
 				});
 			}
 			if (!hasIdTokenWrite(job, workflow)) {

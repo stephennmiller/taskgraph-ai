@@ -26,6 +26,9 @@ jobs:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    # The `release` environment deploys only from main, so a copy of this file
+    # on another branch can't read its secrets (issue #1302).
+    environment: release
     permissions:
       actions: read # check that CI passed on the commit being released
       contents: write # push the release commit and tag
@@ -36,7 +39,8 @@ jobs:
       # token (one hour, revoked when the job ends). Checkout persists that
       # token, and `git push` uses it. The token requests contents: write only.
       # Setup: a GitHub App with Contents read and write, installed on this
-      # repo, listed on the main ruleset bypass list. Secrets:
+      # repo, listed on the main ruleset bypass list. Secrets, in the `release`
+      # environment and not repo-wide:
       # RELEASE_APP_CLIENT_ID (the app's Client ID) and RELEASE_APP_PRIVATE_KEY
       # (its PEM private key).
       - name: Require release app credentials
@@ -51,7 +55,7 @@ jobs:
 
       - name: Create release app token
         id: release-token
-        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         with:
           client-id: ${{ secrets.RELEASE_APP_CLIENT_ID }}
           private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
@@ -63,7 +67,7 @@ jobs:
           fetch-depth: 0 # full history and tags to find the last release
           token: ${{ steps.release-token.outputs.token }}
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
 
@@ -112,7 +116,7 @@ jobs:
   # them with `npm stage list taskgraph-ai`). `latest` moves only when
   # npm-dist-tag.yml promotes it (CONTRIBUTING.md, "Releasing and rolling back"). Authenticates with npm trusted publishing (OIDC), so there
   # is no npm token. The trusted publisher on npmjs.com must name this file,
-  # version-bump.yml, with no environment, and needs only the default "stage
+  # version-bump.yml, with the `release` environment, and needs only the default "stage
   # publish" permission (leave "Allow npm publish" and "Allow npm dist-tag"
   # unchecked).
   publish:
@@ -121,6 +125,7 @@ jobs:
     if: needs.bump.outputs.bumped == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    environment: release
     permissions:
       contents: read
       id-token: write # npm trusted publishing (OIDC) and provenance
@@ -132,7 +137,7 @@ jobs:
           ref: ${{ needs.bump.outputs.tag }}
           persist-credentials: false
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm

@@ -23,6 +23,7 @@ type Step = {
 type Workflow = {
 	jobs?: {
 		bump?: {
+			environment?: string;
 			steps?: Step[];
 		};
 	};
@@ -192,6 +193,10 @@ describe('version-bump.yml', () => {
 
 	it('does not reference the long-lived RELEASE_TOKEN secret', () => {
 		expect(text).not.toContain('RELEASE_TOKEN');
+	});
+
+	it('reads the app key from the main-only release environment', () => {
+		expect(workflow.jobs?.bump?.environment).toBe('release');
 	});
 
 	it('checks out main with a short-lived GitHub App installation token', () => {

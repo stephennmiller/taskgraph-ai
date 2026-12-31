@@ -77,7 +77,7 @@
 		"fastmcp": "^4.22.4",
 		"fuse.js": "^7.5.0",
 		"gradient-string": "^3.0.0",
-		"inquirer": "^14.2.3",
+		"inquirer": "^16.0.2",
 		"jsonrepair": "^3.15.0",
 		"marked": "^15.0.12",
 		"marked-terminal": "^8.0.0",

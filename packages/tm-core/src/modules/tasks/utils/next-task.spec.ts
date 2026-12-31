@@ -10,7 +10,11 @@ import {
 	parallelWaves
 } from '../../dependencies/index.js';
 import { isStaleClaim } from './claim-session.js';
-import { nextTaskSequence, selectNextTask } from './next-task.js';
+import {
+	nextTaskSequence,
+	selectNextTask,
+	unfinishedUnderDone
+} from './next-task.js';
 import { parentDoneGate } from './parent-status.js';
 
 /** A pid that was in use and has exited */
@@ -478,5 +482,69 @@ describe('nextTaskSequence', () => {
 			{ guardDone: parentDoneGate([]) }
 		);
 		expect(ids(picked)).toEqual(['3.1', '3.2', '3', '4']);
+	});
+});
+
+describe('unfinishedUnderDone', () => {
+	const tasks = [
+		createTask({ id: '1', title: 'T1', status: 'done' }),
+		createTask({ id: '2', title: 'T2', status: 'pending' }),
+		createTask({
+			id: '3',
+			title: 'T3',
+			status: 'done',
+			dependencies: ['1', '2'],
+			subtasks: [
+				createSubtask({ id: '1', title: 'T1', parentId: '3', status: 'done' }),
+				createSubtask({
+					id: '2',
+					title: 'T2',
+					parentId: '3',
+					status: 'pending'
+				}),
+				createSubtask({
+					id: '4',
+					title: 'T4',
+					parentId: '3',
+					status: 'cancelled'
+				})
+			]
+		}),
+		createTask({
+			id: '4',
+			title: 'T4',
+			status: 'in-progress',
+			subtasks: [
+				createSubtask({
+					id: '1',
+					title: 'T1',
+					parentId: '4',
+					status: 'pending'
+				}),
+				createSubtask({
+					id: '2',
+					title: 'T2',
+					parentId: '4',
+					status: 'done',
+					dependencies: ['4.1']
+				})
+			]
+		})
+	];
+
+	it('names the open dependencies and subtasks of a task', () => {
+		expect(unfinishedUnderDone(tasks, ['3'])).toEqual([
+			{ taskId: '3', dependencies: ['2'], subtasks: ['3.2'] }
+		]);
+	});
+
+	it('names the open dependencies of a subtask', () => {
+		expect(unfinishedUnderDone(tasks, ['4.2'])).toEqual([
+			{ taskId: '4.2', dependencies: ['4.1'], subtasks: [] }
+		]);
+	});
+
+	it('leaves out a task with nothing open, and an unknown ID', () => {
+		expect(unfinishedUnderDone(tasks, ['1', '9', '3.9'])).toEqual([]);
 	});
 });

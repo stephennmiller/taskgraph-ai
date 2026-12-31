@@ -123,6 +123,18 @@ The setup has two parts:
 **Each clone runs `taskgraph init --merge-driver` once.** The committed `.gitattributes` line names the driver, but the command behind it lives in each clone's own `.git/config`. A teammate who clones the repository and skips this step gets Git's normal line-by-line merge of `tasks.json`: nothing breaks, but colliding task IDs conflict as before. `taskgraph doctor` flags such a clone, and `taskgraph doctor --fix` sets the driver up.
 </Warning>
 
+### A conflict in a clone without the driver
+
+A merge there leaves conflict markers in `tasks.json`, and every command stops with the file, the line and this fix. Don't edit the markers by hand. Set the driver up, then have Git redo that file's merge with it:
+
+```bash
+taskgraph init --merge-driver
+git checkout --merge .taskgraph/tasks/tasks.json
+git add .taskgraph/tasks/tasks.json
+```
+
+`git checkout --merge` starts again from both branches' versions, so it drops anything you already changed in the file while resolving it. If both branches set the same field, the driver lists it as [above](#when-both-branches-change-the-same-field); choose before `git add`. Do the same for `archive.json` if it conflicted.
+
 ### A merge setup of your own
 
 If `.gitattributes` already gives `tasks.json` or `archive.json` a merge attribute (such as `merge=union`), or `.git/config` has a `merge.taskgraph.driver` that TaskGraph didn't write, setup leaves it as it is and says so:

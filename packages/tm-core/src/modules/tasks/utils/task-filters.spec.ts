@@ -221,3 +221,18 @@ describe('filterTaskList', () => {
 		).toHaveLength(1);
 	});
 });
+
+describe('status words', () => {
+	it.each([
+		['completed', ['done']],
+		['In_Progress', ['in-progress']],
+		['in progress', ['in-progress']],
+		['todo,wip', ['pending', 'in-progress']]
+	])('reads %s as %s', (typed, statuses) => {
+		expect(parseStatusFilter(typed)).toEqual(statuses);
+	});
+
+	it('refuses a word that means no status, as typed', () => {
+		expect(() => parseStatusFilter('Bogus')).toThrow(/Bogus/);
+	});
+});

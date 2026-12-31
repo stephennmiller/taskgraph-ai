@@ -135,10 +135,11 @@ describe('the taskgraph plugin passes the directory policy', () => {
 	});
 
 	// Installing a package or another plugin needs the directory's approval
+	// (its own install line in the README is what the validator asks for)
 	it('never installs a package or another plugin', () => {
 		expect(
 			files.filter((file) =>
-				/npm (install|i)\b|npx |pnpm add|yarn add|plugin install|marketplace add|taskgraph-hooks/.test(
+				/npm (install|i)\b|npx |pnpm add|yarn add|plugin install (?!taskgraph --marketplace)|marketplace add|taskgraph-hooks/.test(
 					fs.readFileSync(path.join(pluginDir, file), 'utf8')
 				)
 			)

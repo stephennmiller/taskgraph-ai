@@ -22,6 +22,7 @@ const stageWorkflow = (permissions) => ({
 	permissions,
 	jobs: {
 		publish: {
+			environment: 'release',
 			...(permissions ? {} : { permissions: { contents: 'read' } }),
 			steps: [{ run: 'npm stage publish --tag next' }]
 		}
@@ -31,6 +32,7 @@ const stageWorkflow = (permissions) => ({
 const oidcStageWorkflow = () => ({
 	jobs: {
 		publish: {
+			environment: 'release',
 			permissions: { contents: 'read', 'id-token': 'write' },
 			steps: [{ run: 'npm stage publish --tag next' }]
 		}
@@ -65,6 +67,7 @@ describe('findReleaseConfigViolations', () => {
 					permissions: { 'id-token': 'write' },
 					jobs: {
 						publish: {
+							environment: 'release',
 							permissions: { contents: 'read' },
 							steps: [{ run: 'npm stage publish --tag next' }]
 						}
@@ -280,6 +283,22 @@ describe('next tag and dist-tag rules', () => {
 		}
 	});
 
+	it('rejects a staged publish outside the release environment', () => {
+		for (const environment of [undefined, 'staging']) {
+			const config = cleanConfig();
+			config.workflows['version-bump.yml'].jobs.publish.environment =
+				environment;
+			expect(findReleaseConfigViolations(config)).toEqual([
+				{
+					file: 'version-bump.yml',
+					job: 'publish',
+					message:
+						'npm stage publish must run in the release environment, which only main can use'
+				}
+			]);
+		}
+	});
+
 	it('accepts --tag=next', () => {
 		const config = cleanConfig();
 		config.workflows['version-bump.yml'].jobs.publish.steps = [
@@ -344,6 +363,7 @@ describe('loadReleaseConfig', () => {
 				'# leave "Allow npm publish" unchecked. Retired: npx changeset publish',
 				'jobs:',
 				'  publish:',
+				'    environment: release',
 				'    permissions:',
 				'      id-token: write',
 				'    steps:',

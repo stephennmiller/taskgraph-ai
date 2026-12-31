@@ -75,8 +75,11 @@ describe('plugin taskgraph skill', () => {
 		expect(desc).toMatch(/plan/);
 	});
 
-	it('sends Claude to taskgraph prime for the rules', () => {
-		expect(text).toContain('`taskgraph prime`');
+	// Directory policy 2F: a plugin's instructions are in the plugin, not
+	// fetched from a command's output at run time
+	it('states the rules itself and starts from the tasks', () => {
+		expect(text).toContain('`taskgraph list --status=in-progress`');
+		expect(text).not.toContain('taskgraph prime');
 	});
 });
 

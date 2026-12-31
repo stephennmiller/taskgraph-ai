@@ -29,6 +29,7 @@ import {
 } from '@tm/core';
 import chalk from 'chalk';
 import { formatDuration } from '../components/parse-prd-progress.component.js';
+import { sliceToWidth, textWidth } from '../layout/helpers.js';
 import { theme } from '../theme.js';
 import { formatOutageNext } from './loop-stop-formatters.js';
 import { formatLoopSpend } from './usage-formatters.js';
@@ -48,8 +49,8 @@ const plain = (text: string) =>
 /** One line of task text, cut with `…` to fit `width` columns */
 export const fit = (text: string, width: number) => {
 	const clean = plain(text);
-	return clean.length > width
-		? `${clean.slice(0, Math.max(0, width - 1))}…`
+	return textWidth(clean) > width
+		? `${sliceToWidth(clean, width - 1)}…`
 		: clean;
 };
 

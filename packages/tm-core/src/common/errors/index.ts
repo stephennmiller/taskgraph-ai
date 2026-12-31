@@ -12,6 +12,7 @@ export {
 	type ErrorContext,
 	type SerializableError
 } from './taskgraph-error.js';
+export { describePermissionError } from './file-errors.js';
 
 // Error implementations will be defined here
 // export * from './task-errors.js';

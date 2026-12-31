@@ -63,6 +63,17 @@ const none = new Set<string>();
 const asTasks = (tasks: Raw[]) => tasks as unknown as Task[];
 
 describe('removeTasksIn', () => {
+	it('names the tasks that depended on a removed one', () => {
+		const { droppedDependents } = removeTasksIn(
+			asTasks(tasksOf()),
+			['1'],
+			'master',
+			none
+		);
+
+		expect(droppedDependents.map(String)).toEqual(['2', '2.2', '3']);
+	});
+
 	it('removes a task and every dependency, mark and link on it', () => {
 		const tasks = tasksOf();
 

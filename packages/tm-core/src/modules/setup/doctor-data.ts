@@ -25,6 +25,12 @@ import {
 	TASKGRAPH_STATE_FILE,
 	TASKGRAPH_TASKS_FILE
 } from '../../common/constants/paths.js';
+import {
+	conflictFix,
+	conflictLine,
+	describePermissionError,
+	shownPath
+} from '../../common/errors/file-errors.js';
 import type { Task } from '../../common/types/index.js';
 import {
 	type DependencyFix,
@@ -44,6 +50,8 @@ import {
 export interface DoctorFinding {
 	kind:
 		| 'unreadable-file'
+		/** A folder this user can read but not write */
+		| 'not-writable'
 		| StoredTaskProblemKind
 		| 'dependency'
 		/** A tag too broken to check past the problems listed before it */
@@ -73,7 +81,7 @@ export interface DoctorRepair {
 export interface DataFilesReport {
 	/** The data files that exist and parse */
 	read: number;
-	/** One per file that doesn't parse */
+	/** One per file that doesn't parse or can't be saved */
 	unreadable: DoctorFinding[];
 	/** Null when tasks.json is missing or doesn't parse */
 	tasks: {
@@ -93,15 +101,13 @@ const DATA_FILES = [
 	ARCHIVE_FILE
 ];
 
-const CONFLICT_MARKER = /^(<{7}|={7}|>{7})(\s|$)/m;
-
 /**
  * Where a file stops being JSON, as far as it can be told: a git conflict
  * marker first, since JSON.parse gives no position for a stray `<`
  */
 function badLine(text: string, error: Error): number | undefined {
-	const marker = CONFLICT_MARKER.exec(text);
-	if (marker) return text.slice(0, marker.index).split('\n').length;
+	const conflict = conflictLine(text);
+	if (conflict) return conflict;
 	const at = /\(line (\d+) column \d+\)/.exec(error.message);
 	if (at) return Number(at[1]);
 	// Cut off: the last line with anything on it
@@ -129,7 +135,11 @@ function readDataFile(
 		text = fs.readFileSync(path.join(root, file), 'utf8');
 	} catch (error) {
 		if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
-		return unreadable(`${file} can't be read`);
+		const denied = describePermissionError(error);
+		return {
+			...unreadable(`${file} can't be read`),
+			...(denied && { message: denied.message, fix: denied.hint })
+		};
 	}
 	// Every reader takes an empty config.local.json as no settings, and
 	// refuses the other four when empty
@@ -143,7 +153,7 @@ function readDataFile(
 		data = JSON.parse(text);
 	} catch (error) {
 		const line = badLine(text, error as Error);
-		const conflict = CONFLICT_MARKER.test(text);
+		const conflict = conflictLine(text) !== undefined;
 		return {
 			...unreadable(
 				conflict
@@ -152,7 +162,7 @@ function readDataFile(
 				line
 			),
 			...(conflict && {
-				fix: 'Resolve the conflict in the file, then run `taskgraph doctor` again'
+				fix: conflictFix(shownPath(path.join(root, file)))
 			})
 		};
 	}
@@ -160,6 +170,34 @@ function readDataFile(
 		return unreadable(`${file} doesn't hold a JSON object`);
 	}
 	return data as Record<string, unknown>;
+}
+
+/**
+ * The folders TaskGraph saves in that this user can't write to: a command
+ * that saves there fails, though every read works
+ */
+function unwritable(root: string): DoctorFinding[] {
+	const folders = [
+		path.dirname(TASKGRAPH_STATE_FILE),
+		path.dirname(TASKS_FILE)
+	];
+	return folders.flatMap((file) => {
+		try {
+			fs.accessSync(path.join(root, file), fs.constants.W_OK);
+			return [];
+		} catch (error) {
+			if ((error as NodeJS.ErrnoException).code === 'ENOENT') return [];
+			return [
+				{
+					kind: 'not-writable' as const,
+					file,
+					message: `${file} is read-only, so changes can't be saved`,
+					fixable: false,
+					fix: 'Give your user write access to it'
+				}
+			];
+		}
+	});
 }
 
 const isFinding = (value: unknown): value is DoctorFinding =>
@@ -237,6 +275,7 @@ function tagFindings(
 export function checkDataFiles(root: string): DataFilesReport {
 	const files = new Map(DATA_FILES.map((f) => [f, readDataFile(root, f)]));
 	const unreadable = [...files.values()].filter(isFinding);
+	unreadable.push(...unwritable(root));
 	const read = [...files.values()].filter((f) => f && !isFinding(f)).length;
 
 	const data = files.get(TASKS_FILE);

@@ -178,6 +178,19 @@ describe('BaseAIProvider', () => {
 			);
 		});
 
+		it('says a signed-out Claude Code in plain words, without /login', async () => {
+			mockGenerateText.mockRejectedValue(
+				new Error('Not logged in · Please run /login')
+			);
+
+			await expect(
+				testProvider.generateText({
+					modelId: 'model',
+					messages: [{ role: 'user', content: 'test' }]
+				})
+			).rejects.toThrow(/^TestProvider isn't signed in$/);
+		});
+
 		it('should handle errors without message property', async () => {
 			const apiError = { code: 'NETWORK_ERROR' };
 			mockGenerateText.mockRejectedValue(apiError);

@@ -7,9 +7,15 @@
  *     Run taskgraph list to see task IDs
  */
 
-import { MISSING_TAG_HINT, stripTerminalControls } from '@tm/core';
+import {
+	describePermissionError,
+	MISSING_TAG_HINT,
+	stripTerminalControls
+} from '@tm/core';
 import chalk from 'chalk';
 import { theme } from '../ui/theme.js';
+import { guessCommand, likelyTypos } from './command-guesses.js';
+import { rememberError } from './json-output.js';
 import {
 	oldShortFlagHint,
 	swallowedFlagHint,
@@ -61,6 +67,9 @@ export function describeError(error: any, hint?: string): ErrorMessage {
 	) {
 		current = current.cause;
 	}
+
+	const denied = describePermissionError(current);
+	if (denied) return { ...denied, message: cleanMessage(denied.message) };
 
 	const raw =
 		typeof current?.getUserMessage === 'function'
@@ -135,7 +144,8 @@ function cleanMessage(message: string): string {
 export function formatErrorMessage({ message, hint }: ErrorMessage): string {
 	let output = `${chalk.red('✗')} ${message}`;
 	if (hint) {
-		const styled = hint
+		// A hint can name a path
+		const styled = stripTerminalControls(hint)
 			.split(/`([^`]+)`/)
 			.map((part, i) => (i % 2 === 1 ? theme.brand(part) : theme.muted(part)))
 			.join('');
@@ -144,7 +154,7 @@ export function formatErrorMessage({ message, hint }: ErrorMessage): string {
 	return output;
 }
 
-/** Removed commands that `loop` replaces, with the extra `loop` flags each needs */
+/** Commands whose work `loop` does, with the extra `loop` flags each needs */
 const REMOVED_COMMANDS: Record<string, string> = {
 	start: '',
 	autopilot: ' --prompt tdd'
@@ -161,11 +171,11 @@ const REMOVED_COMMANDS: Record<string, string> = {
  * @param args - The arguments Commander was parsing (`["start", "3"]`), so a
  *   removed command can point at its replacement with the same task ID
  */
-export function formatCommanderError(
+export function describeCommanderError(
 	text: string,
 	commandPath?: string,
 	args: readonly string[] = []
-): string {
+): ErrorMessage {
 	const [first = '', ...rest] = text.trim().split('\n');
 	const reason = first
 		.replace(/^error:\s*/i, '')
@@ -193,10 +203,15 @@ export function formatCommanderError(
 			id && !id.startsWith('-')
 				? stripTerminalControls(id, { singleLine: true }).replaceAll('`', '')
 				: '';
-		return formatErrorMessage({
+		const loop = `\`taskgraph loop -n 1 --id ${safeId || '<id>'}${REMOVED_COMMANDS[name]}\``;
+		return {
 			message: `Command '${name}' was removed`,
-			hint: `Run \`taskgraph loop -n 1 --id ${safeId || '<id>'}${REMOVED_COMMANDS[name]}\` instead`
-		});
+			// Most people who type `start 1` now mean to do it themselves
+			hint:
+				name === 'start'
+					? `Try \`taskgraph set-status ${safeId || '<id>'} in-progress\`, or ${loop} to have Claude do it`
+					: `Run ${loop} instead`
+		};
 	}
 
 	// `expand 3 -f` (unknown now), `research 'q' -t` (now --tag, which needs
@@ -217,16 +232,24 @@ export function formatCommanderError(
 	if (oldFlagHint) {
 		hint = oldFlagHint;
 	} else if (/^unknown command/i.test(reason)) {
-		hint = suggestion
-			? `Did you mean \`taskgraph ${suggestion}\`?`
-			: 'Run `taskgraph --help` to see all commands';
+		const guess = commandPath ? undefined : guessCommand(args);
+		const typos = suggestion
+			? likelyTypos(args[0] ?? suggestion, suggestion)
+			: [];
+		hint = guess
+			? `Try \`taskgraph ${guess}\``
+			: typos.length > 0
+				? `Did you mean ${typos.map((typo) => `\`taskgraph ${typo}\``).join(' or ')}?`
+				: 'Run `taskgraph --help` to see all commands';
+	} else if (!commandPath && /^unknown option '-v'$/i.test(reason)) {
+		hint = 'Did you mean `taskgraph --version`?';
 	} else if (suggestion) {
 		hint = `Did you mean \`${suggestion}\`?`;
 	} else if (commandPath) {
 		hint = `Run \`taskgraph ${commandPath} --help\` to see its options`;
 	}
 
-	return formatErrorMessage({ message: cleanMessage(message), hint });
+	return { message: cleanMessage(message), hint };
 }
 
 /**
@@ -236,6 +259,9 @@ export function formatCommanderError(
  */
 export function aiErrorHint(error: unknown): string | undefined {
 	const message = (error as { message?: string })?.message ?? '';
+	if (/isn't signed in$/i.test(message)) {
+		return 'Run `claude auth login`, then try again';
+	}
 	if (/overloaded|rate limit|\b(429|529)\b/i.test(message)) {
 		return 'Claude is busy. Wait a minute and try again';
 	}
@@ -249,9 +275,18 @@ export function aiErrorHint(error: unknown): string | undefined {
 	return undefined;
 }
 
+/** Every error the CLI prints goes through here, so a JSON run can repeat it */
+export function writeError(
+	error: ErrorMessage,
+	write: (text: string) => void = console.error
+): void {
+	rememberError(error);
+	write(formatErrorMessage(error));
+}
+
 /** Print an error message (and hint) to stderr */
 export function printError(message: string, hint?: string): void {
-	console.error(formatErrorMessage({ message: cleanMessage(message), hint }));
+	writeError({ message: cleanMessage(message), hint });
 }
 
 /**
@@ -272,7 +307,7 @@ export function displayError(
 		hint?: string;
 	} = {}
 ): void {
-	console.error(formatErrorMessage(describeError(error, options.hint)));
+	writeError(describeError(error, options.hint));
 
 	// Show stack trace in debug mode or if forced
 	if ((isDebugMode() || options.forceStack) && error?.stack) {

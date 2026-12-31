@@ -144,8 +144,33 @@ describe('FileOperations', () => {
 
 			await expect(
 				fileOps.modifyJson(testFilePath, (data) => data)
-			).rejects.toThrow(/Corrupted JSON/);
+			).rejects.toThrow(/Invalid JSON in file/);
 		});
+
+		// Root can write to a read-only folder
+		it.skipIf(process.getuid?.() === 0)(
+			'refuses a read-only folder at once instead of retrying the lock',
+			async () => {
+				const folder = path.dirname(testFilePath);
+				await fs.writeFile(testFilePath, '{}');
+				await fs.chmod(folder, 0o555);
+				const started = Date.now();
+
+				try {
+					await expect(
+						fileOps.modifyJson(testFilePath, (data) => data)
+					).rejects.toMatchObject({
+						message: expect.stringMatching(
+							/^Can't write to .*permission denied$/
+						),
+						hint: 'Give your user access to it, then try again'
+					});
+					expect(Date.now() - started).toBeLessThan(2000);
+				} finally {
+					await fs.chmod(folder, 0o755);
+				}
+			}
+		);
 
 		it('should preserve complex nested structures', async () => {
 			const complexData = {
