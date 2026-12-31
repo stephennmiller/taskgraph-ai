@@ -1,8 +1,7 @@
 # Dependabot configuration.
 #
 # Version updates for GitHub Actions and npm. Both are monthly and grouped into
-# one PR each: the release workflow cuts a release from commit messages on merge,
-# so a stream of single-package bump PRs is noise.
+# one PR each: a stream of single-package bump PRs is noise.
 #
 # The `ci` and `chore` prefixes keep these out of the release: neither type
 # bumps the version (see the Versioning section of CLAUDE.md). A dependency

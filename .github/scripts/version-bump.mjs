@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // Conventional-commit version bump, run by .github/workflows/version-bump.yml
-// on every push to main. Computes the next version from commits since the tag
-// of the current version, rewrites the version files, and reports the result
-// via GITHUB_OUTPUT. It never commits, tags or pushes; the workflow does that.
+// when a maintainer starts a release. Computes the next version from commits
+// since the tag of the current version, rewrites the version files, and reports
+// the result via GITHUB_OUTPUT. It never commits, tags or pushes; the workflow does that.
 import { spawnSync } from 'node:child_process';
 import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -198,7 +198,9 @@ function main() {
 	const bump = determineBump(commitsSince(rootDir, baseline), pkg.version);
 
 	if (!bump) {
-		console.log(`No releasable commits since ${baseline}; skipping release.`);
+		console.log(
+			`::notice::No releasable commits since ${baseline}; nothing to release.`
+		);
 		setOutputs({ bumped: 'false' });
 		return;
 	}
