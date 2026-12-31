@@ -1,7 +1,8 @@
 /**
- * @fileoverview Where tasks sync to: an issue tracker (GitHub or GitLab), and
- * the issue operations push, pull and import need. They are done by the
- * `gh` or `glab` CLI client; tests use an in-memory one.
+ * @fileoverview Where tasks sync to: an issue tracker (GitHub, GitLab or
+ * Jira), and the issue operations push, pull and import need. They are done
+ * by the `gh` or `glab` CLI client, or over Jira's API; tests use an
+ * in-memory one.
  */
 
 import type {
@@ -58,11 +59,15 @@ export interface ProjectIssue {
 export interface IssueTracker {
 	/** Name shown to people, such as `GitHub` */
 	readonly name: string;
-	/** Its CLI, which sign-in and repo hints name: `gh` or `glab` */
-	readonly cli: string;
+	/** Its CLI, which the repo hint names: `gh` or `glab`; Jira needs none */
+	readonly cli?: string;
+	/** How to sign in, as a full sentence */
+	readonly signInHint: string;
+	/** Tasks' assignees aren't synced with this tracker */
+	readonly noAssignees?: boolean;
 	/** Saved in each link as `host`; GitHub links have none */
 	readonly linkHost?: string;
-	/** Is the tracker's CLI installed and signed in */
+	/** Can the tracker be used: its CLI installed, and signed in */
 	cliAvailable(): Promise<boolean>;
 	/** The signed-in account's login, lowercase; null when signed out */
 	viewer(): Promise<string | null>;
@@ -84,11 +89,24 @@ export interface IssueClient {
 	getRepo(): Promise<RepoInfo>;
 	/** Login of the account the client acts as */
 	getViewer(): Promise<string>;
-	/** Issues carrying the label (any label when omitted), open and closed by default */
-	listIssues(label?: string, state?: 'open' | 'all'): Promise<RemoteIssue[]>;
+	/**
+	 * Issues carrying the label (any label when omitted), open and closed by default
+	 * @param written `RemoteIssue.id`s a sync wrote lately, for a tracker
+	 * whose listing can still show them as they were
+	 */
+	listIssues(
+		label?: string,
+		state?: 'open' | 'all',
+		written?: string[]
+	): Promise<RemoteIssue[]>;
 	/** One issue, open or closed */
 	getIssue(number: IssueRef): Promise<RemoteIssue>;
+	/** The new issue as the tracker has it: its status can differ from the labels' */
 	createIssue(input: CreateIssueInput): Promise<RemoteIssue>;
+	/**
+	 * Throws TASK_STATUS_ERROR, having written nothing, when the tracker's
+	 * workflow doesn't allow the status; push goes on with the other issues
+	 */
 	updateIssue(number: IssueRef, input: UpdateIssueInput): Promise<RemoteIssue>;
 	/** Add or remove these assignees, leaving the issue's others alone */
 	changeAssignees(

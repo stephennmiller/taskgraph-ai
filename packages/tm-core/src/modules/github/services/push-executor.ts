@@ -6,6 +6,11 @@
  * if even that save fails, the hidden marker lets the next run find the issue).
  */
 
+import {
+	ERROR_CODES,
+	errorWithHint,
+	TaskGraphError
+} from '../../../common/errors/taskgraph-error.js';
 import type { TaskStatus } from '../../../common/types/index.js';
 import type { TasksDomain } from '../../tasks/tasks-domain.js';
 import { assigneeOf } from '../../tasks/utils/assignee.js';
@@ -207,6 +212,24 @@ export async function executePush(
 		wrote = true;
 	};
 
+	// Issues whose workflow refused their status. One must not hold up the
+	// others, so the push finishes first and reports them last
+	const refused: Array<TaskGraphError & { hint?: string }> = [];
+	const unlessRefused = async (write: () => Promise<RemoteIssue>) => {
+		try {
+			return await write();
+		} catch (error) {
+			if (
+				!(error instanceof TaskGraphError) ||
+				error.code !== ERROR_CODES.TASK_STATUS_ERROR
+			) {
+				throw error;
+			}
+			refused.push(error);
+			return undefined;
+		}
+	};
+
 	const pending = plan.steps.filter(
 		(s) => s.action === 'create' || s.action === 'update'
 	);
@@ -282,12 +305,16 @@ export async function executePush(
 		setNumber(step.tag, step.taskId, issue.number);
 		labelsOn.set(issue.number, issue.labels);
 		idOf.set(issue.number, issue.id);
+		// A tracker with workflows starts it in a status of its own: no hash,
+		// so pass 2 moves it
+		const created = statusFromIssue(issue, undefined, prefix);
+		const { status } = statusOf(target, step);
 		await saveLink(
 			target,
 			issue.number,
 			issue.url,
-			hashIssue(asCreated(rendered)),
-			statusFromIssue(issue, undefined, prefix),
+			created === status ? hashIssue(asCreated(rendered)) : '',
+			created,
 			heldBy(issue, assignee)
 		);
 		counts.created++;
@@ -312,13 +339,16 @@ export async function executePush(
 		if (hash !== link.bodyHash) {
 			const current = labelsOn.get(link.issueNumber);
 			await pace();
-			const issue = await client.updateIssue(link.issueNumber, {
-				title: rendered.title,
-				body: rendered.body,
-				...(current && { labels: withOthers(rendered.labels, current) }),
-				state: rendered.state,
-				stateReason: rendered.stateReason
-			});
+			const issue = await unlessRefused(() =>
+				client.updateIssue(link.issueNumber, {
+					title: rendered.title,
+					body: rendered.body,
+					...(current && { labels: withOthers(rendered.labels, current) }),
+					state: rendered.state,
+					stateReason: rendered.stateReason
+				})
+			);
+			if (!issue) continue;
 			// Not listed (its taskgraph label was removed): the update returned its labels
 			if (!current) {
 				await pace();
@@ -397,11 +427,22 @@ export async function executePush(
 	for (const step of plan.steps.filter((s) => s.action === 'close')) {
 		if (step.issueNumber === undefined) continue;
 		await pace();
-		await client.updateIssue(step.issueNumber, {
-			state: 'closed',
-			stateReason: 'not_planned'
-		});
-		counts.closed++;
+		const { issueNumber } = step;
+		const closed = await unlessRefused(() =>
+			client.updateIssue(issueNumber, {
+				state: 'closed',
+				stateReason: 'not_planned'
+			})
+		);
+		if (closed) counts.closed++;
+	}
+
+	if (refused.length > 0) {
+		throw errorWithHint(
+			ERROR_CODES.TASK_STATUS_ERROR,
+			`${refused.map((e) => e.message).join('\n')}\nThe rest of the push is done; push again once this is fixed`,
+			[...new Set(refused.map((e) => e.hint))].join('\n')
+		);
 	}
 
 	return counts;

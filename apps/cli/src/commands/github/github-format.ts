@@ -328,20 +328,21 @@ export function formatStatus(status: GitHubStatus): string {
 	const pass = chalk.green('✓');
 	const fail = chalk.red('✗');
 	const total = status.linkedTasks + status.unlinkedTasks;
+	const access = status.cli ? `${status.cli} CLI` : status.tracker;
 	const rows: Array<
 		[mark: string, label: string, value: string, fix?: string]
 	> = [
 		status.ghAvailable
-			? [pass, `${status.cli} CLI`, 'signed in']
+			? [pass, access, 'signed in']
 			: [
 					fail,
-					`${status.cli} CLI`,
-					'not available',
-					`Install the ${status.tracker} CLI, then run \`${status.cli} auth login\``
+					access,
+					status.cli ? 'not available' : 'not signed in',
+					status.signInHint
 				]
 	];
 	if (status.repo) {
-		rows.push([pass, 'Repo', status.repo]);
+		rows.push([pass, status.cli ? 'Repo' : 'Project', status.repo]);
 	} else if (status.ghAvailable) {
 		// Without the CLI the repo was never looked for; the row above says what to fix
 		rows.push([

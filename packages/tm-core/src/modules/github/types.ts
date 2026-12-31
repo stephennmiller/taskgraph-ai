@@ -14,7 +14,7 @@ export type IssueRef = number | string;
 export interface GitHubLink {
 	repo: string;
 	/**
-	 * The GitLab host the issue is on; absent on GitHub. The same path can
+	 * The GitLab or Jira host the issue is on; absent on GitHub. The same path can
 	 * exist on both, so a link counts only for the host it was made on
 	 */
 	host?: string;
@@ -320,11 +320,13 @@ export interface ImportResult {
 }
 
 export interface GitHubStatus {
-	/** Where issues live, from the `origin` remote */
+	/** Where issues live, from config.json or the `origin` remote */
 	tracker: string;
-	/** That tracker's CLI */
-	cli: string;
-	/** Its CLI is installed and signed in */
+	/** That tracker's CLI; Jira needs none */
+	cli?: string;
+	/** What to do when `ghAvailable` is false */
+	signInHint: string;
+	/** Its CLI is installed and signed in; for Jira, its account works */
 	ghAvailable: boolean;
 	repo: string | null;
 	linkedTasks: number;

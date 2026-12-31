@@ -26,6 +26,7 @@ describe('formatStatus', () => {
 		const text = formatStatus({
 			tracker: 'GitHub',
 			cli: 'gh',
+			signInHint: 'Install the GitHub CLI, then run `gh auth login`',
 			ghAvailable: true,
 			repo: 'acme/app',
 			linkedTasks: 2,
@@ -43,10 +44,33 @@ describe('formatStatus', () => {
 		);
 	});
 
+	it('names Jira, which needs no CLI, and how to sign in', () => {
+		const text = formatStatus({
+			tracker: 'Jira',
+			signInHint: 'Set JIRA_EMAIL and JIRA_API_TOKEN',
+			ghAvailable: false,
+			repo: 'PROJ',
+			linkedTasks: 1,
+			unlinkedTasks: 0,
+			progress: 'file',
+			queued: 0
+		});
+
+		expect(plain(text)).toBe(
+			[
+				'✗ Jira     not signed in',
+				'  Set JIRA_EMAIL and JIRA_API_TOKEN',
+				'✓ Project  PROJ',
+				'✓ Linked   1 of 1 task'
+			].join('\n')
+		);
+	});
+
 	it('names glab and GitLab for a GitLab project', () => {
 		const text = formatStatus({
 			tracker: 'GitLab',
 			cli: 'glab',
+			signInHint: 'Install the GitLab CLI, then run `glab auth login`',
 			ghAvailable: false,
 			repo: null,
 			linkedTasks: 0,
@@ -68,6 +92,7 @@ describe('formatStatus', () => {
 		const text = formatStatus({
 			tracker: 'GitHub',
 			cli: 'gh',
+			signInHint: 'Install the GitHub CLI, then run `gh auth login`',
 			ghAvailable: false,
 			repo: null,
 			linkedTasks: 0,
@@ -90,6 +115,7 @@ describe('formatStatus', () => {
 		const text = formatStatus({
 			tracker: 'GitHub',
 			cli: 'gh',
+			signInHint: 'Install the GitHub CLI, then run `gh auth login`',
 			ghAvailable: true,
 			repo: 'acme/app',
 			linkedTasks: 1,
@@ -110,6 +136,7 @@ describe('formatStatus', () => {
 		const text = formatStatus({
 			tracker: 'GitHub',
 			cli: 'gh',
+			signInHint: 'Install the GitHub CLI, then run `gh auth login`',
 			ghAvailable: true,
 			repo: null,
 			linkedTasks: 0,
@@ -132,6 +159,7 @@ describe('formatStatus', () => {
 		const text = formatStatus({
 			tracker: 'GitHub',
 			cli: 'gh',
+			signInHint: 'Install the GitHub CLI, then run `gh auth login`',
 			ghAvailable: true,
 			repo: 'acme/app\u001b[2J',
 			linkedTasks: 0,

@@ -44,7 +44,8 @@ describe('detectTracker', () => {
 
 	it('picks GitLab for a GitLab remote and reads the project path', async () => {
 		const tracker = detectTracker(
-			repoWithOrigin('git@gitlab.com:acme/sub/app.git')
+			repoWithOrigin('git@gitlab.com:acme/sub/app.git'),
+			{}
 		);
 		expect(tracker.name).toBe('GitLab');
 		expect(await tracker.detectRepo()).toBe('acme/sub/app');
@@ -52,24 +53,36 @@ describe('detectTracker', () => {
 
 	it('keeps GitHub for a GitHub remote and for no remote', () => {
 		expect(
-			detectTracker(repoWithOrigin('https://github.com/o/r.git')).name
+			detectTracker(repoWithOrigin('https://github.com/o/r.git'), {}).name
 		).toBe('GitHub');
-		expect(detectTracker(repoWithOrigin()).name).toBe('GitHub');
+		expect(detectTracker(repoWithOrigin(), {}).name).toBe('GitHub');
 	});
 
 	it('goes by issues.tracker from config.json before the remote', async () => {
 		const dir = repoWithOrigin('git@code.example.com:acme/app.git');
-		const gitlab = detectTracker(dir, 'gitlab');
+		const gitlab = detectTracker(dir, { choice: 'gitlab' });
 		expect(gitlab.name).toBe('GitLab');
 		expect(gitlab.linkHost).toBe('code.example.com');
 		expect(await gitlab.detectRepo()).toBe('acme/app');
 		expect(
-			detectTracker(repoWithOrigin('git@gitlab.com:a/b.git'), 'github').name
+			detectTracker(repoWithOrigin('git@gitlab.com:a/b.git'), {
+				choice: 'github'
+			}).name
 		).toBe('GitHub');
 	});
 
+	it('picks Jira when config.json names a project, unless it names another tracker', () => {
+		const dir = repoWithOrigin('git@gitlab.com:a/b.git');
+		const jira = { site: 'https://acme.atlassian.net', project: 'PROJ' };
+		expect(detectTracker(dir, { jira }).name).toBe('Jira');
+		expect(detectTracker(dir, { jira, choice: 'gitlab' }).name).toBe('GitLab');
+		expect(() => detectTracker(dir, { choice: 'jira' })).toThrow(
+			/jira\.site is not set/
+		);
+	});
+
 	it('names the setting when it is not a tracker', () => {
-		expect(() => detectTracker(repoWithOrigin(), 'jra')).toThrow(
+		expect(() => detectTracker(repoWithOrigin(), { choice: 'jra' })).toThrow(
 			/issues\.tracker in \.taskgraph\/config\.json is "jra"/
 		);
 	});
@@ -86,7 +99,7 @@ describe('detectTracker', () => {
 		vi.stubEnv('PATH', `${dir}${path.delimiter}${process.env.PATH}`);
 		vi.stubEnv('GITLAB_TOKEN', 'secret');
 
-		expect(await detectTracker(dir).viewer()).toBeNull();
+		expect(await detectTracker(dir, {}).viewer()).toBeNull();
 		expect(fs.readFileSync(log, 'utf8')).toBe('auth token=\n');
 	});
 
@@ -101,6 +114,6 @@ describe('detectTracker', () => {
 		vi.stubEnv('GITLAB_TOKEN', 'secret');
 		vi.stubEnv('GITLAB_HOST', 'gitlab.example.com');
 
-		expect(await detectTracker(dir).cliAvailable()).toBe(true);
+		expect(await detectTracker(dir, {}).cliAvailable()).toBe(true);
 	});
 });

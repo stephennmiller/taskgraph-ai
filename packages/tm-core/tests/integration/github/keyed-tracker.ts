@@ -119,6 +119,7 @@ export class KeyedClient implements IssueClient {
 export const keyedTracker = (client: KeyedClient): IssueTracker => ({
 	name: 'Keyed',
 	cli: 'keyed',
+	signInHint: 'Install the Keyed CLI, then run `keyed auth login`',
 	linkHost: 'keyed.test',
 	cliAvailable: async () => true,
 	viewer: async () => 'jane',

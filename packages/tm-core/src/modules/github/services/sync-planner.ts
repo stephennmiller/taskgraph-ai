@@ -98,6 +98,19 @@ export function getLink(task: Task, repo: string): GitHubLink | undefined {
 	return link && sameRepo(link.repo, repo) ? link : undefined;
 }
 
+/** Longer than any tracker's listing lags behind a write */
+const LISTING_LAG_MS = 10 * 60_000;
+
+/** Stable IDs of the issues a push or pull synced in the last ten minutes */
+export function writtenLately(tasks: SyncTask[], now: Date): string[] {
+	const ids = tasks.flatMap(({ task }) => {
+		const link = storedLink(task);
+		const age = now.getTime() - Date.parse(link?.syncedAt ?? '');
+		return link?.issueId && age < LISTING_LAG_MS ? [link.issueId] : [];
+	});
+	return [...new Set(ids)];
+}
+
 /**
  * Issues push would close as done now, so it asks GitHub which open pull
  * request closes them (#1227): the task became done since the last sync,

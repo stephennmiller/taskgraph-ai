@@ -48,7 +48,8 @@ import {
 	getLink,
 	onlyLinksOf,
 	planSync,
-	wantedTaskIds
+	wantedTaskIds,
+	writtenLately
 } from './services/sync-planner.js';
 import { tasksOutside } from './services/tasks-outside.js';
 import type {
@@ -94,11 +95,15 @@ export class GitHubDomain {
 	private get tracker(): IssueTracker {
 		this.detected ??=
 			this.options.tracker ??
-			detectTracker(this.projectRoot, this.options.getTracker?.());
+			detectTracker(this.projectRoot, {
+				choice: this.options.getTracker?.(),
+				jira: this.options.getJira?.(),
+				labelPrefix: this.options.getLabelPrefix
+			});
 		return this.detected;
 	}
 
-	/** GitHub or GitLab, from config.json or the git remote */
+	/** GitHub, GitLab or Jira, from config.json or the git remote */
 	get trackerName(): IssueTracker['name'] {
 		return this.tracker.name;
 	}
@@ -119,7 +124,8 @@ export class GitHubDomain {
 		const linkedTasks = tasks.filter((t) => t.task.metadata?.github).length;
 		return {
 			tracker: this.tracker.name,
-			cli: this.tracker.cli,
+			...(this.tracker.cli && { cli: this.tracker.cli }),
+			signInHint: this.tracker.signInHint,
 			ghAvailable,
 			repo,
 			linkedTasks,
@@ -152,7 +158,9 @@ export class GitHubDomain {
 		throw errorWithHint(
 			ERROR_CODES.MISSING_CONFIGURATION,
 			`Can't tell who you are on ${tracker.name}`,
-			`Install the ${tracker.name} CLI and run \`${tracker.cli} auth login\`, then try again`
+			tracker.noAssignees
+				? `${tracker.name} accounts aren't matched to task assignees yet. Leave out \`--mine\` to list every task`
+				: tracker.signInHint
 		);
 	}
 
@@ -396,7 +404,11 @@ export class GitHubDomain {
 			await this.followRenames(repo, [...tasks, ...elsewhere])
 		).filter((t) => tasks.includes(t));
 		const labelPrefix = this.options.getLabelPrefix?.() ?? DEFAULT_LABEL_PREFIX;
-		const remote = await client.listIssues(labelPrefix);
+		const written = writtenLately(
+			[...tasks, ...elsewhere],
+			this.options.now?.() ?? new Date()
+		);
+		const remote = await client.listIssues(labelPrefix, 'all', written);
 		followMoves([...tasks, ...elsewhere], remote);
 		const linkedElsewhere = new Set(linkedIssueNumbers(elsewhere, repo));
 		const wanted = wantedTaskIds(options.taskIds, tasks);
@@ -417,7 +429,8 @@ export class GitHubDomain {
 			remote,
 			wanted,
 			labelPrefix,
-			renamed
+			renamed,
+			written
 		};
 	}
 
@@ -510,7 +523,7 @@ export class GitHubDomain {
 			return link && !labeled.has(link.issueNumber);
 		});
 		if (missing) {
-			remote = await client.listIssues(undefined, 'all');
+			remote = await client.listIssues(undefined, 'all', rest.written);
 			followMoves(selected, remote);
 		}
 		const project = this.options.getProject?.();
@@ -566,9 +579,20 @@ export class GitHubDomain {
 		return this.tasksDomain;
 	}
 
-	/** The tasks, with only the links made on this tracker's host */
+	/**
+	 * The tasks as this tracker sees them: only the links made on its host,
+	 * and no assignees when it doesn't sync those
+	 */
 	async loadTasks(tag?: string): Promise<SyncTask[]> {
-		return onlyLinksOf(this.tracker.linkHost, await this.storedTasks(tag));
+		const tasks = onlyLinksOf(
+			this.tracker.linkHost,
+			await this.storedTasks(tag)
+		);
+		if (!this.tracker.noAssignees) return tasks;
+		return tasks.map(({ tag: name, task: { assignee: _, ...task } }) => ({
+			tag: name,
+			task
+		}));
 	}
 
 	private async storedTasks(tag?: string): Promise<SyncTask[]> {
