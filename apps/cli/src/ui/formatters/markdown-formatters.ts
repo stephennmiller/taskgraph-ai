@@ -15,7 +15,7 @@ import { stripTerminalControls } from '@tm/core';
 import chalk from 'chalk';
 import type { MarkedExtension } from 'marked';
 import type TurndownService from 'turndown';
-import { wrapLine } from '../layout/helpers.js';
+import { sliceToWidth, textWidth, wrapLine } from '../layout/helpers.js';
 import { theme } from '../theme.js';
 
 // marked and marked-terminal (with its syntax highlighter), and turndown, are
@@ -36,13 +36,12 @@ export function terminalSafe(text: unknown): string {
 
 /** Cut `text` to `width` characters, ending with … when cut */
 export const fit = (text: string, width: number) =>
-	text.length > width
-		? `${text.slice(0, Math.max(1, width - 1)).trimEnd()}…`
+	textWidth(text) > width
+		? `${sliceToWidth(text, Math.max(1, width - 1)).trimEnd()}…`
 		: text;
 
 /** Length on screen, not counting ANSI codes */
-export const visibleLength = (text: string) =>
-	stripVTControlCharacters(text).length;
+export const visibleLength = textWidth;
 
 /** Join facts with ` · `, starting a new line rather than splitting one */
 export function joinFacts(

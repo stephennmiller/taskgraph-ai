@@ -126,7 +126,14 @@ async function removeTasks(
 		process.exitCode = 1;
 		return;
 	}
-	console.log(formatTasksRemoved(ids, result.danglingDependents, options.tag));
+	console.log(
+		formatTasksRemoved(
+			ids,
+			result.danglingDependents,
+			options.tag,
+			result.droppedDependents
+		)
+	);
 }
 
 /** Remove subtasks, or with --convert make them tasks; no prompt, as before */

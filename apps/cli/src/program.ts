@@ -14,6 +14,7 @@ import {
 	projectHasTagSync,
 	resolveProjectRoot,
 	stripTerminalControls,
+	TASK_PRIORITIES,
 	TASKGRAPH_VERSION,
 	takeMigrationNotice
 } from '@tm/core';
@@ -32,11 +33,15 @@ import {
 	isAutoInstallEnabled
 } from './utils/auto-update/policy.js';
 import {
+	describeCommanderError,
 	displayError,
-	formatCommanderError,
-	printError
+	printError,
+	writeError
 } from './utils/error-handler.js';
-import { wantsJsonOutput } from './utils/json-output.js';
+import {
+	printErrorAsJsonOnExit,
+	wantsJsonOutput
+} from './utils/json-output.js';
 import { typedOldShortFlagHint } from './utils/old-short-flags.js';
 
 const RUNS_WITHOUT_PROJECT = new Set([
@@ -52,6 +57,17 @@ const RUNS_WITHOUT_PROJECT = new Set([
 	// Runs init itself when the folder isn't a project yet
 	'go'
 ]);
+
+/** `update 3 -p high`: -p is --project, so the priority was read as a folder */
+function priorityAsProjectHint(
+	command: Command,
+	value: unknown
+): string | undefined {
+	return command.options.some((option) => option.long === '--priority') &&
+		TASK_PRIORITIES.some((priority) => priority === value)
+		? `-p means --project; write \`--priority ${value}\` in full`
+		: undefined;
+}
 
 /**
  * Stop a command that needs a project when it runs outside one.
@@ -91,7 +107,8 @@ function requireProject(_hookedCommand: Command, actionCommand: Command) {
 			// a real folder means the caller meant --project
 			(fs.existsSync(explicitRoot)
 				? undefined
-				: typedOldShortFlagHint(topLevel.name(), 'p')) ??
+				: (priorityAsProjectHint(actionCommand, projectOption) ??
+					typedOldShortFlagHint(topLevel.name(), 'p'))) ??
 				'Run `taskgraph init` in that folder to set one up'
 		);
 	} else if (process.env[PROJECT_ROOT_ENV]?.trim()) {
@@ -202,8 +219,9 @@ export function setupCLI(): Command {
 		command.configureOutput({
 			// No leading blank line: printError doesn't start with one (#928)
 			outputError: (text, write) =>
-				write(
-					`${formatCommanderError(text, commandPath || undefined, command.args)}\n`
+				writeError(
+					describeCommanderError(text, commandPath || undefined, command.args),
+					(line) => write(`${line}\n`)
 				)
 		});
 		for (const sub of command.commands) {
@@ -237,6 +255,7 @@ export async function runCLI(argv: string[] = process.argv): Promise<void> {
 		const printsOnlyItsOwnOutput =
 			['completion', 'merge-driver'].includes(argv[2]) ||
 			wantsJsonOutput(argv.slice(2));
+		if (wantsJsonOutput(argv.slice(2))) printErrorAsJsonOnExit();
 		// `upgrade` installs itself. A startup install would run twice.
 		const explicitUpgrade = argv[2] === 'upgrade';
 		// Notify only, unless the user opted in. Never install or ask from a

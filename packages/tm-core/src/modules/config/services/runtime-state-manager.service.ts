@@ -5,6 +5,7 @@
 
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { describePermissionError } from '../../../common/errors/file-errors.js';
 import {
 	ERROR_CODES,
 	TaskGraphError
@@ -27,6 +28,14 @@ export interface RuntimeState {
 	metadata?: Record<string, unknown>;
 }
 
+/** A permission error, raw from Node or already worded by the file writer */
+function describeDenied(error: unknown) {
+	const { hint, code, message } = error as TaskGraphError & { hint?: string };
+	return code === ERROR_CODES.FILE_WRITE_ERROR && hint
+		? { message, hint }
+		: describePermissionError(error);
+}
+
 /**
  * The error for a state.json that can't be read or saved. It names the file
  * and the way out: a corrupt state.json is never overwritten.
@@ -36,16 +45,20 @@ export function stateFileError(
 	statePath: string,
 	error: unknown
 ): TaskGraphError {
+	const denied = describeDenied(error);
 	// The path goes in the message itself: MCP replies show only the message
 	return Object.assign(
 		new TaskGraphError(
-			`Couldn't ${verb} ${statePath}: ${(error as Error).message}`,
+			denied?.message ??
+				`Couldn't ${verb} ${statePath}: ${(error as Error).message}`,
 			ERROR_CODES.CONFIG_ERROR,
 			{ statePath },
 			error as Error
 		),
 		{
-			hint: 'Fix the file, or delete it: it holds only the current tag and branch-tag mappings'
+			hint:
+				denied?.hint ??
+				'Fix the file, or delete it: it holds only the current tag and branch-tag mappings'
 		}
 	);
 }

@@ -11,6 +11,7 @@ import {
 	type InvalidDependency,
 	neutralizeTaskData,
 	type OutputFormat,
+	parseStatusFilter,
 	STATUS_ICONS,
 	sanitizeForTerminal,
 	satisfyArchivedDependencies,
@@ -123,6 +124,12 @@ export class ListTasksCommand extends Command {
 			// Validate options
 			if (!validateListOptions(options)) {
 				process.exit(1);
+			}
+
+			// `todo` lists, and is shown as, pending
+			if (options.status) {
+				options.status =
+					parseStatusFilter(options.status)?.join(',') ?? options.status;
 			}
 
 			// Initialize tm-core (project root auto-detected if not provided)

@@ -1,9 +1,9 @@
 import { TaskGraphError } from '@tm/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+	describeCommanderError,
 	describeError,
 	displayError,
-	formatCommanderError,
 	formatErrorMessage,
 	printError
 } from './error-handler.js';
@@ -11,7 +11,28 @@ import {
 // Strip ANSI codes so assertions read like the terminal does
 const plain = (text: string) => text.replace(/\u001b\[[0-9;]*m/g, '');
 
+const formatCommanderError = (
+	...args: Parameters<typeof describeCommanderError>
+) => formatErrorMessage(describeCommanderError(...args));
+
 describe('describeError', () => {
+	it.each([
+		["EACCES: permission denied, mkdir '/srv/app/tasks.json.lock'", 'create'],
+		[
+			"EPERM: operation not permitted, unlink '/srv/app/tasks.json.lock'",
+			'delete'
+		],
+		[
+			"Failed to read file x: EACCES: permission denied, open '/srv/app/tasks.json.lock'",
+			'open'
+		]
+	])('says a permission error in plain words: %s', (message, verb) => {
+		expect(describeError(new Error(message))).toEqual({
+			message: `Can't ${verb} /srv/app/tasks.json.lock: permission denied`,
+			hint: 'Give your user access to it, then try again'
+		});
+	});
+
 	it('uses the message of a plain error', () => {
 		expect(describeError(new Error('disk is full'))).toEqual({
 			message: 'disk is full',
@@ -159,9 +180,51 @@ describe('formatCommanderError', () => {
 	});
 
 	it.each([
-		['start', 'taskgraph loop -n 1 --id 3'],
-		['autopilot', 'taskgraph loop -n 1 --id 3 --prompt tdd']
-	])('says `%s <id>` was removed and points at loop', (name, replacement) => {
+		['done 1', 'set-status 1 done'],
+		['finish 2.1', 'set-status 2.1 done'],
+		['claim 1', 'set-status 1 in-progress'],
+		['delete 2', 'remove-task 2'],
+		['add Fix login', "add-task 'Fix login'"],
+		["new it's `x`", "add-task 'it'\\''s x'"],
+		['task add Fix', 'add-task Fix'],
+		['task 3', 'show 3'],
+		['3.2', 'show 3.2'],
+		['priority 1 high', 'update 1 --priority=high'],
+		['link 2', 'depend 2 <needs-id>'],
+		['search login page', "list --search 'login page'"],
+		['plan prd.md', 'parse-prd prd.md'],
+		['close', 'set-status <id> done']
+	])('names the command for the guess `%s`', (typed, command) => {
+		const args = typed.split(' ');
+		expect(
+			describeCommanderError(
+				`error: unknown command '${args[0]}'\n(Did you mean init?)`,
+				undefined,
+				args
+			).hint
+		).toBe(`Try \`taskgraph ${command}\``);
+	});
+
+	it.each([
+		['movee', 'one of move, note', 'Did you mean `taskgraph move`?'],
+		['xit', 'init', 'Run `taskgraph --help` to see all commands']
+	])('keeps only likely spelling suggestions for %s', (word, offered, hint) => {
+		expect(
+			describeCommanderError(
+				`error: unknown command '${word}'\n(Did you mean ${offered}?)`,
+				undefined,
+				[word]
+			).hint
+		).toBe(hint);
+	});
+
+	it.each([
+		[
+			'start',
+			'Try taskgraph set-status 3 in-progress, or taskgraph loop -n 1 --id 3 to have Claude do it'
+		],
+		['autopilot', 'Run taskgraph loop -n 1 --id 3 --prompt tdd instead']
+	])('says `%s <id>` was removed and points on', (name, replacement) => {
 		const text = formatCommanderError(
 			`error: unknown command '${name}'\n(Did you mean status?)`,
 			undefined,
@@ -169,7 +232,7 @@ describe('formatCommanderError', () => {
 		);
 
 		expect(plain(text)).toBe(
-			`✗ Command '${name}' was removed\n  Run ${replacement} instead`
+			`✗ Command '${name}' was removed\n  ${replacement}`
 		);
 	});
 
@@ -182,7 +245,7 @@ describe('formatCommanderError', () => {
 
 		expect(text).not.toContain('\x1b]0');
 		expect(plain(text)).toBe(
-			"✗ Command 'start' was removed\n  Run taskgraph loop -n 1 --id 3 instead"
+			"✗ Command 'start' was removed\n  Try taskgraph set-status 3 in-progress, or taskgraph loop -n 1 --id 3 to have Claude do it"
 		);
 	});
 
@@ -194,7 +257,7 @@ describe('formatCommanderError', () => {
 				])
 			)
 		).toBe(
-			"✗ Command 'start' was removed\n  Run taskgraph loop -n 1 --id <id> instead"
+			"✗ Command 'start' was removed\n  Try taskgraph set-status <id> in-progress, or taskgraph loop -n 1 --id <id> to have Claude do it"
 		);
 	});
 
@@ -210,7 +273,7 @@ describe('formatCommanderError', () => {
 				formatCommanderError("error: unknown command 'start'", undefined, args)
 			)
 		).toBe(
-			`✗ Command 'start' was removed\n  Run taskgraph loop -n 1 --id ${id} instead`
+			`✗ Command 'start' was removed\n  Try taskgraph set-status ${id} in-progress, or taskgraph loop -n 1 --id ${id} to have Claude do it`
 		);
 	});
 

@@ -11,10 +11,12 @@ import {
 	parseChecklistNumbers,
 	parseTaskIds,
 	type ReadyTask,
+	resolveStatusWord,
 	TASK_STATUSES,
 	type TaskChecklist,
 	type TaskStatus,
-	type TmCore
+	type TmCore,
+	type UnfinishedWork
 } from '@tm/core';
 import { Command } from 'commander';
 import {
@@ -26,6 +28,7 @@ import {
 	formatHeldTasks,
 	formatReadyAfterDone,
 	formatStatusChanges,
+	formatUnfinished,
 	type StatusChange
 } from '../ui/formatters/status-change-formatters.js';
 import { displayError, printError } from '../utils/error-handler.js';
@@ -77,6 +80,8 @@ export interface SetStatusResult {
 	checklist?: TaskChecklist & { taskId: string };
 	/** Tasks and subtasks that marking done made ready, in `next` order */
 	ready: ReadyTask[];
+	/** What is still open under the tasks marked done */
+	unfinished?: UnfinishedWork[];
 }
 
 /**
@@ -122,11 +127,15 @@ export class SetStatusCommand extends Command {
 					statusArg?: string,
 					options?: SetStatusCommandOptions
 				) => {
+					const typedStatus = statusArg || options?.status;
 					// Prioritize positional arguments over options
 					const mergedOptions: SetStatusCommandOptions = {
 						...options,
 						id: idArg || options?.id,
-						status: (statusArg as TaskStatus) || options?.status
+						status:
+							typedStatus === undefined
+								? undefined
+								: (resolveStatusWord(typedStatus) as TaskStatus)
 					};
 					await this.executeCommand(mergedOptions);
 				}
@@ -143,7 +152,10 @@ export class SetStatusCommand extends Command {
 		try {
 			// Validate required options
 			if (!options.id) {
-				printError('Missing task ID', 'Try `taskgraph set-status 3 done`');
+				printError(
+					'Missing task ID',
+					'Try `taskgraph set-status 3 done`, or `taskgraph list` to see every status'
+				);
 				process.exit(1);
 			}
 
@@ -229,6 +241,7 @@ export class SetStatusCommand extends Command {
 			// Every id in one write: a missing id or a refused done saves none
 			const updatedTasks: StatusChange[] = [];
 			let ready: ReadyTask[] = [];
+			let unfinished: UnfinishedWork[] = [];
 			let failure: unknown;
 			let sync: ProgressSyncResult = {};
 
@@ -241,6 +254,7 @@ export class SetStatusCommand extends Command {
 						{ force: options.force }
 					);
 					ready = result.ready;
+					unfinished = result.unfinished;
 					updatedTasks.push(
 						...result.updated.map(
 							({ taskId, oldStatus, newStatus, heldBy }) => ({
@@ -290,7 +304,8 @@ export class SetStatusCommand extends Command {
 				success: !hasError,
 				updatedTasks,
 				...(checklist && { checklist }),
-				ready
+				ready,
+				...(unfinished.length > 0 && { unfinished })
 			};
 
 			// A JSON failure is already printed. Text still shows a checklist
@@ -381,6 +396,7 @@ export class SetStatusCommand extends Command {
 			lines.push(formatStatusChanges(result.updatedTasks));
 			const held = formatHeldTasks(result.updatedTasks, tag);
 			if (held) lines.push(held);
+			if (result.unfinished) lines.push(formatUnfinished(result.unfinished));
 		}
 		const finished = result.updatedTasks.some(
 			(change) => change.newStatus === 'done' && change.oldStatus !== 'done'

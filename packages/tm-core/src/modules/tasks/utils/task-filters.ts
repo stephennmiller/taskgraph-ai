@@ -5,6 +5,7 @@
 
 import {
 	assertTaskStatus,
+	resolveStatusWord,
 	statusesWhere,
 	TASK_STATUSES
 } from '../../../common/constants/index.js';
@@ -307,7 +308,7 @@ export function filterBySearch<T extends Searchable & { subtasks?: unknown }>(
  */
 export function parseStatusFilter(status?: string): TaskStatus[] | undefined {
 	if (!status || status === 'all') return undefined;
-	const statuses = status.split(',').map((s) => s.trim());
+	const statuses = status.split(',').map((s) => resolveStatusWord(s.trim()));
 	for (const s of statuses) assertTaskStatus(s);
 	return statuses as TaskStatus[];
 }

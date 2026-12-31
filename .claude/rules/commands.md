@@ -79,7 +79,7 @@ command, such as `note.command.ts` or `removal.command.ts`.
   `process.exitCode = 1` and returns, so cleanup still runs. See
   [robustness.md](robustness.md) for multi-ID commands.
 - Let Commander's own errors reach `runCLI` in `program.ts`, which formats
-  them with `formatCommanderError` and its "Did you mean" hint. Don't call
+  them with `describeCommanderError` and its "Did you mean" hint. Don't call
   `.allowUnknownOption()` or print a custom usage box; `--help` is generated.
 
 ## Renamed and removed commands
@@ -94,7 +94,10 @@ command, such as `note.command.ts` or `removal.command.ts`.
 - A command that `loop` replaced goes in `REMOVED_COMMANDS` in
   `utils/error-handler.ts` (the value is the extra `loop` flags), so typing
   it prints `Run taskgraph loop -n 1 --id <id>...`. Any other replacement
-  needs its own hint in `formatCommanderError`.
+  needs its own hint in `describeCommanderError`.
+- A word people guess for a command that never had it (`done`, `delete`) goes
+  in `GUESSES` in `utils/command-guesses.ts`: it prints the command to try and
+  runs nothing.
 
 ## Startup time
 

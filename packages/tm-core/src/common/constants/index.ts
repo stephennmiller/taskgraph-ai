@@ -131,6 +131,34 @@ export function statusesWhere(
 	return TASK_STATUSES.filter((s) => TASK_STATUS_MEANINGS[s][meaning]);
 }
 
+/** Other words people type for a status, by the status they mean */
+const STATUS_SYNONYMS = new Map<string, TaskStatus>([
+	['todo', 'pending'],
+	['open', 'pending'],
+	['started', 'in-progress'],
+	['doing', 'in-progress'],
+	['wip', 'in-progress'],
+	['complete', 'done'],
+	['completed', 'done'],
+	['finished', 'done'],
+	['closed', 'done'],
+	['canceled', 'cancelled']
+]);
+
+/**
+ * The status a typed word means: `completed` is done, `In_Progress` is
+ * in-progress. A word that means none comes back as typed, for
+ * assertTaskStatus to refuse by the name the user gave.
+ */
+export function resolveStatusWord(word: string): string {
+	const status = word
+		.trim()
+		.toLowerCase()
+		.replace(/[_\s]+/g, '-');
+	if (TASK_STATUSES.includes(status as TaskStatus)) return status;
+	return STATUS_SYNONYMS.get(status) ?? word;
+}
+
 /**
  * Throws a VALIDATION_ERROR unless `status` is one of TASK_STATUSES.
  * TaskStatus is compile-time only; MCP, GitHub sync and JS callers pass raw strings

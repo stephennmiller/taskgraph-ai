@@ -220,7 +220,7 @@ describe('formatDoctorReport', () => {
 
 			expect(output).toBe(
 				[
-					"✗ Data files  1 can't be read",
+					'✗ Data files  1 problem',
 					'  .taskgraph/config.json has a git conflict marker on line 3',
 					'    Resolve the conflict in the file, then run taskgraph doctor again'
 				].join('\n')

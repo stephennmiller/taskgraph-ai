@@ -38,7 +38,7 @@ Check `schemaVersion` before you parse. If it is higher than the version your sc
 | `prime` | `--json` | `tag`, `counts`, `inProgress`, `ready`, `rules`; `heldByOthers` (in-progress tasks other running sessions hold) when there are any; `tagMissing: true` when the active tag isn't in tasks.json |
 | `prime --unnoted-since <time>` | `--json` | `unnoted` |
 | `generate` | `--json` or `--format json` | `success`, `count`, `directory`, `orphanedFilesRemoved` |
-| `set-status` | `--json` or `--format json` | `success`, `updatedTasks` (one that someone else is working on has `heldBy`: `claimedBy`, `claimedAt`), `ready` (the tasks marking done made ready: `id`, `title`); on failure `success`, `error`, `taskId`, `timestamp` |
+| `set-status` | `--json` or `--format json` | `success`, `updatedTasks` (one that someone else is working on has `heldBy`: `claimedBy`, `claimedAt`), `ready` (the tasks marking done made ready: `id`, `title`), `unfinished` (tasks marked done over open work: `taskId`, `dependencies`, `subtasks`; only when there are any); on failure `success`, `error`, `taskId`, `timestamp` |
 | `archive` | `--json` or `--format json` | `tasks` (each with `id`, `title`, `status`), `tag`, `olderThanDays`, `dryRun` |
 | `archive restore <id>` | `--json` or `--format json` | `restored`, `tag`, `task` |
 | `github status` | `--json` | `ghAvailable`, `repo`, `linkedTasks`, `unlinkedTasks` |
@@ -52,7 +52,16 @@ A command not in this table, such as `tags use` or `tags add`, has no JSON outpu
 
 In `list` JSON, each task's `blocks` lists the IDs of the tasks that depend on it, whatever their status. `--status` filters the rows, not `blocks`.
 
-When `set-status` fails it prints its JSON error on one line. Other commands print an error as text on stderr and exit with a non-zero code, leaving stdout empty, except `show` with an ID that doesn't exist: it prints `"task": null, "found": false` and exits 1.
+When `set-status` fails it prints its JSON error on one line. `show` with an ID that doesn't exist prints `"task": null, "found": false` and exits 1. Any other command that fails exits with a non-zero code, prints the error as text on stderr, and prints it as JSON on stdout too, with a `hint` when there is one:
+
+```json
+{
+  "schemaVersion": 3,
+  "success": false,
+  "error": "Task 99 not found",
+  "hint": "Run `taskgraph list` to see task IDs"
+}
+```
 
 In a JSON run, stdout holds only the JSON: banners, the update check and other notices are skipped, and warnings (such as a missing config file) go to stderr.
 

@@ -7,6 +7,10 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { TASKGRAPH_LOCAL_CONFIG_FILE } from '../../../common/constants/paths.js';
 import {
+	describePermissionError,
+	invalidJsonError
+} from '../../../common/errors/file-errors.js';
+import {
 	ERROR_CODES,
 	TaskGraphError
 } from '../../../common/errors/taskgraph-error.js';
@@ -87,17 +91,29 @@ export class ConfigLoader {
 	private async readConfigFile(
 		configPath: string
 	): Promise<PartialConfiguration | null> {
+		let configData = '';
 		try {
-			const configData = await fs.readFile(configPath, 'utf-8');
+			configData = await fs.readFile(configPath, 'utf-8');
 			// Shell-only keys (the task-data fence opt-out) are ignored (#929)
 			return omitShellOnlyConfig(JSON.parse(configData));
 		} catch (error: any) {
 			if (error.code === 'ENOENT') return null;
-			throw new TaskGraphError(
-				'Failed to load local configuration',
-				ERROR_CODES.CONFIG_ERROR,
-				{ configPath },
-				error
+			const cause =
+				error instanceof SyntaxError
+					? invalidJsonError(configPath, configData, error)
+					: error;
+			const known = describePermissionError(error) ?? {
+				message: cause.getUserMessage?.() ?? cause.message,
+				hint: cause.hint ?? 'Fix the file, then try again'
+			};
+			throw Object.assign(
+				new TaskGraphError(
+					known.message,
+					ERROR_CODES.CONFIG_ERROR,
+					{ configPath },
+					error
+				),
+				{ hint: known.hint }
 			);
 		}
 	}

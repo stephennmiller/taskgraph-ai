@@ -173,6 +173,42 @@ export function createProgressBar(
 	return `${bar} ${chalk.cyan(`${percentage}%`)} (${completed}/${total})`;
 }
 
+const PLAIN_ASCII = /^[\x20-\x7e]*$/;
+/** Characters a terminal draws two columns wide: CJK, Hangul, kana, emoji */
+const WIDE =
+	/\p{Emoji_Presentation}|\uFE0F|[\u1100-\u115F\u2E80-\u303E\u3041-\uA4CF\uA960-\uA97F\uAC00-\uD7A3\uF900-\uFAFF\uFE30-\uFE6F\uFF01-\uFF60\uFFE0-\uFFE6\u{20000}-\u{3FFFD}]/u;
+let segmenter: Intl.Segmenter | undefined;
+
+/** The characters as a reader sees them, each with its columns on screen */
+function* graphemes(text: string): Generator<[string, number]> {
+	segmenter ??= new Intl.Segmenter();
+	for (const { segment } of segmenter.segment(text)) {
+		yield [segment, WIDE.test(segment) ? 2 : 1];
+	}
+}
+
+/** Columns the text takes on screen, not counting ANSI codes */
+export function textWidth(text: string): number {
+	const plain = stripVTControlCharacters(text);
+	if (PLAIN_ASCII.test(plain)) return plain.length;
+	let width = 0;
+	for (const [, columns] of graphemes(plain)) width += columns;
+	return width;
+}
+
+/** The start of plain `text` that fits in `width` columns */
+export function sliceToWidth(text: string, width: number): string {
+	if (PLAIN_ASCII.test(text)) return text.slice(0, Math.max(0, width));
+	let end = 0;
+	let used = 0;
+	for (const [segment, columns] of graphemes(text)) {
+		if (used + columns > width) break;
+		used += columns;
+		end += segment.length;
+	}
+	return text.slice(0, end);
+}
+
 /**
  * Wrap a line at spaces without counting ANSI codes, starting each
  * continuation line with `indent`.
@@ -190,7 +226,7 @@ export function wrapLine(
 	let lineHasWord = false;
 
 	for (const word of words) {
-		const wordLength = stripVTControlCharacters(word).length;
+		const wordLength = textWidth(word);
 		if (lineHasWord && length + 1 + wordLength > width) {
 			lines.push(current);
 			current = indent + word;

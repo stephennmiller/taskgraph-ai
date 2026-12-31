@@ -234,7 +234,7 @@ function row(
 		case 'data-files':
 			return {
 				mark: fail,
-				value: `${check.findings?.length ?? 0} can't be read`,
+				value: plural(check.findings?.length ?? 0, 'problem'),
 				lines: findingLines(check.findings ?? [])
 			};
 		case 'tasks': {

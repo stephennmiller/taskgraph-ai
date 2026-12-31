@@ -9,6 +9,15 @@ import {
 const plain = (text: string) => text.replace(/\x1b\[[0-9;]*m/g, '');
 
 describe('formatTasksRemoved', () => {
+	it('names the tasks that no longer depend on what was removed', () => {
+		expect(plain(formatTasksRemoved(['2'], 0, undefined, ['3']))).toBe(
+			'✓ Removed task 2\nTask 3 no longer depends on it'
+		);
+		expect(
+			plain(formatTasksRemoved(['2', '5'], 0, undefined, ['3', '4.1']))
+		).toBe('✓ Removed 2 tasks: 2, 5\nTasks 3, 4.1 no longer depend on them');
+	});
+
 	it('names one task', () => {
 		expect(plain(formatTasksRemoved(['2']))).toBe('✓ Removed task 2');
 	});

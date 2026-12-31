@@ -12,40 +12,16 @@ import path from 'node:path';
 import lockfile from 'proper-lockfile';
 import { TASKGRAPH_DIR } from '../../../../common/constants/paths.js';
 import {
+	assertWritable,
+	invalidJsonError
+} from '../../../../common/errors/file-errors.js';
+import {
 	ERROR_CODES,
 	TaskGraphError
 } from '../../../../common/errors/taskgraph-error.js';
 import { isWithin } from '../../../../common/utils/project-root-finder.js';
 import { writeAtomically } from '../../../../common/utils/write-atomically.js';
 import { resolvesWithin } from '../../../migration/import-paths.js';
-
-/**
- * A file that exists but doesn't parse. The user message names the file the
- * way the user would type it and points at the line, which is what they need
- * to fix it by hand.
- */
-function invalidJsonError(
-	filePath: string,
-	error: SyntaxError
-): TaskGraphError {
-	const relative = path.relative(process.cwd(), filePath);
-	const shown =
-		relative && !relative.startsWith('..') && !path.isAbsolute(relative)
-			? relative
-			: filePath;
-	const position = /\(line (\d+) column (\d+)\)/.exec(error.message);
-	const where = position ? ` (line ${position[1]}, column ${position[2]})` : '';
-
-	return new TaskGraphError(
-		`Invalid JSON in file ${filePath}: ${error.message}`,
-		ERROR_CODES.JSON_PARSE_ERROR,
-		{
-			resource: filePath,
-			userMessage: `${shown} isn't valid JSON${where}`
-		},
-		error
-	);
-}
 
 /**
  * File locking configuration for cross-process safety.
@@ -284,15 +260,16 @@ export class FileOperations {
 	 * Read and parse JSON file
 	 */
 	async readJson(filePath: string): Promise<any> {
+		let content = '';
 		try {
-			const content = await fs.readFile(filePath, 'utf-8');
+			content = await fs.readFile(filePath, 'utf-8');
 			return JSON.parse(content);
 		} catch (error: any) {
 			if (error.code === 'ENOENT') {
 				throw error; // Re-throw ENOENT for caller to handle
 			}
 			if (error instanceof SyntaxError) {
-				throw invalidJsonError(filePath, error);
+				throw invalidJsonError(filePath, content, error);
 			}
 			throw new Error(`Failed to read file ${filePath}: ${error.message}`);
 		}
@@ -386,9 +363,7 @@ export class FileOperations {
 						currentData = {} as T;
 					} else {
 						// Actual JSON corruption - this is a serious error
-						throw new Error(
-							`Corrupted JSON in ${filePath}: ${err.message}. File contains: ${content.substring(0, 100)}...`
-						);
+						throw invalidJsonError(filePath, content, err);
 					}
 				} else {
 					// Other errors (permission, I/O) should be surfaced
@@ -455,6 +430,8 @@ export class FileOperations {
 		refuseSymlinkedFolders(filePath);
 		const dir = path.dirname(filePath);
 		await fs.mkdir(dir, { recursive: true });
+		// The lock and the temp file go in the folder
+		await assertWritable(dir);
 		try {
 			// Use 'wx' flag for atomic create - fails if file exists (prevents race)
 			await fs.writeFile(filePath, '{}', { flag: 'wx' });

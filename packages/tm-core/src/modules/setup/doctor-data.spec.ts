@@ -58,6 +58,33 @@ afterEach(() => {
 });
 
 describe('data files', () => {
+	it('gives the commands that redo a conflicted tasks.json merge', () => {
+		write(TASKS, '{\n<<<<<<< HEAD\n=======\n>>>>>>> main\n}');
+
+		expect(checkDataFiles(root).unreadable).toMatchObject([
+			{
+				line: 2,
+				fix: `Run \`taskgraph init --merge-driver\`, then \`git checkout --merge ${TASKS}\` to redo the merge by task, then \`git add\` it`
+			}
+		]);
+	});
+
+	// Root can write to a read-only folder
+	it.skipIf(process.getuid?.() === 0)(
+		'reports a folder this user can only read',
+		() => {
+			const folder = path.join(root, path.dirname(TASKS));
+			fs.chmodSync(folder, 0o555);
+
+			const { unreadable } = checkDataFiles(root);
+			fs.chmodSync(folder, 0o755);
+
+			expect(unreadable).toMatchObject([
+				{ kind: 'not-writable', file: path.dirname(TASKS), fixable: false }
+			]);
+		}
+	);
+
 	it('passes a healthy project, counting the files that exist', () => {
 		const report = checkDataFiles(root);
 

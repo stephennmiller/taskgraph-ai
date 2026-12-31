@@ -26,7 +26,7 @@ import chalk from 'chalk';
 import { fit } from '../formatters/markdown-formatters.js';
 import { getStatusIcon } from '../formatters/status-formatters.js';
 import { formatWaveSummary } from '../formatters/wave-formatters.js';
-import { drawTree } from '../layout/helpers.js';
+import { drawTree, textWidth } from '../layout/helpers.js';
 import { theme } from '../theme.js';
 
 export interface RenderDependencyTreeOptions {
@@ -45,9 +45,6 @@ const LEGEND: [TaskStatus, string][] = [
 	['deferred', 'deferred'],
 	['cancelled', 'cancelled']
 ];
-
-/** Plain-text width, ignoring ANSI color codes */
-const visible = (s: string) => s.replace(/\x1b\[[0-9;]*m/g, '').length;
 
 /** "Critical path: 1 → 2 → ..." wrapped between IDs, continuation lines indented */
 function wrapPath(ids: string[], width: number): string[] {
@@ -121,7 +118,7 @@ export function renderDependencyTree(
 				? theme.brand.bold(next !== nextTask ? `  ← next: ${next}` : '  ← next')
 				: '');
 		const head = `${lead}${getStatusIcon(node.status)} ${idLabel}  `;
-		const room = Math.max(12, width - visible(head) - visible(suffix));
+		const room = Math.max(12, width - textWidth(head) - textWidth(suffix));
 		const title = fit(node.title, room);
 		const styled =
 			isNext || node.status === 'in-progress'

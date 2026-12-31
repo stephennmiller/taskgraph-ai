@@ -120,6 +120,8 @@ export interface RemoveTasksOutcome {
 	messages: string[];
 	/** Top-level task numbers removed, whose task files go too */
 	removedTaskNumbers: number[];
+	/** Tasks and subtasks left that depended on a removed one, and no longer do */
+	droppedDependents: string[];
 	/** Tasks and subtasks left that still depend on a missing task */
 	danglingDependents: number;
 }
@@ -150,6 +152,7 @@ export function removeTasksIn(
 		removedTasks: [],
 		messages: [],
 		removedTaskNumbers: [],
+		droppedDependents: [],
 		danglingDependents: 0
 	};
 	const removedIds = new Set<string>();
@@ -180,7 +183,7 @@ export function removeTasksIn(
 		}
 		outcome.messages.push(`Successfully removed task ${id} from tag '${tag}'`);
 	}
-	dropReferences(tasks, removedIds);
+	outcome.droppedDependents = dropReferences(tasks, removedIds);
 
 	// Dependencies that were already dangling stay; callers point to
 	// fix-dependencies. A failed check must not fail the removal.
