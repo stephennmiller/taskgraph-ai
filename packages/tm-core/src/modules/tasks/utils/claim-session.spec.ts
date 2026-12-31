@@ -52,12 +52,6 @@ describe('currentSession', () => {
 	it('is unknown at a plain terminal', () => {
 		expect(currentSession({ USER: 'steve', CLAUDE_PID: '1' })).toBeUndefined();
 	});
-
-	it("doesn't trust a process an MCP server inherited", () => {
-		const mcp = session('a', process.pid, { TASKGRAPH_MCP: 'true' });
-
-		expect(mcp).toEqual({ id: 'a', inLoop: false });
-	});
 });
 
 describe('set-status in-progress claims (#1286)', () => {

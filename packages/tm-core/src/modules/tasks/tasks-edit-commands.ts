@@ -302,7 +302,7 @@ export class TaskEditCommands {
 	}
 
 	/**
-	 * Which tags a move request means, for the CLI and MCP alike: the source
+	 * Which tags a move request means: the source
 	 * is `fromTag`, else `tag`, else the current tag, and `toTag` is set only
 	 * when the move goes to another tag. Such a move keeps task IDs, so it is
 	 * refused with a destination ID (`to`) instead of ignoring one of the two.

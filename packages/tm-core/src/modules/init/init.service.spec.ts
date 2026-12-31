@@ -523,7 +523,6 @@ describe.skipIf(process.platform === 'win32')('links in the project', () => {
 			projectRoot: projectDir,
 			initGit: false,
 			claudeCode: true,
-			mcp: true,
 			responseLanguage: 'English'
 		});
 
@@ -546,7 +545,6 @@ describe.skipIf(process.platform === 'win32')('links in the project', () => {
 		'.taskgraph/templates/example_prd.txt',
 		'.taskgraph/templates/example_prd_rpg.txt',
 		'.gitignore',
-		'.mcp.json',
 		'CLAUDE.md'
 	];
 

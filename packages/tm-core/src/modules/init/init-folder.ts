@@ -1,7 +1,6 @@
 /**
  * @fileoverview Whether a folder is a place to set up a project, checked by
- * `taskgraph init`, `taskgraph go` and the MCP `initialize_project` tool
- * before anything is written (#1287).
+ * `taskgraph init` and `taskgraph go` before anything is written (#1287).
  */
 
 import fs from 'node:fs';

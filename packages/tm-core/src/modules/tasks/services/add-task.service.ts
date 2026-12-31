@@ -63,10 +63,6 @@ export interface AddTaskInput {
 	assignee?: string;
 	/** The active tag when left out */
 	tag?: string;
-	/** The MCP session, for its env */
-	session?: unknown;
-	/** 'cli' or 'mcp', for usage telemetry */
-	outputType?: string;
 }
 
 /** Calls made while the task is added, so a caller can show progress */
@@ -345,7 +341,7 @@ export class AddTaskService {
 		aiConfig: AiConfig,
 		hooks: AddTaskHooks
 	) {
-		const { prompt, tasks, dependencies, session } = request;
+		const { prompt, tasks, dependencies } = request;
 		const useResearch = request.research === true;
 		const projectRoot = this.configManager.getProjectRoot();
 		const gathered = await gatherTaskContext(tasks, {
@@ -365,7 +361,7 @@ export class AddTaskService {
 				useResearch,
 				priority: request.priority,
 				dependencies,
-				hasCodebaseAnalysis: aiConfig.hasCodebaseAnalysis(useResearch, session),
+				hasCodebaseAnalysis: aiConfig.hasCodebaseAnalysis(useResearch),
 				projectRoot
 			}
 		);
@@ -381,14 +377,12 @@ export class AddTaskService {
 
 		const response = await new AiService(aiConfig.toHost()).generateObject({
 			role: useResearch ? 'research' : 'main',
-			session,
 			projectRoot,
 			schema: COMMAND_SCHEMAS['add-task'],
 			objectName: 'newTaskData',
 			systemPrompt,
 			prompt: userPrompt,
-			commandName: 'add-task',
-			outputType: request.outputType ?? 'cli'
+			commandName: 'add-task'
 		});
 		untrustLoopIfResearch(response, projectRoot);
 

@@ -4,7 +4,7 @@ sidebarTitle: "Dependency Graph"
 description: "How TaskGraph picks the next task, finds bottlenecks, the critical path and parallel waves, explains blocked tasks, and records where each dependency came from"
 ---
 
-Task dependencies form a graph. TaskGraph reads that graph to pick the next task, to show what holds up the most work, and to explain why a task can't start. The analysis (bottlenecks, critical path, parallel waves, blockers, cycles) lives in `@tm/core` (`packages/tm-core/src/modules/dependencies/`), and `taskgraph graph`, `taskgraph why`, `taskgraph next` and the `dependency_analysis` MCP tool only display it. Some older code paths still do their own thing; see [Open issues](#open-issues).
+Task dependencies form a graph. TaskGraph reads that graph to pick the next task, to show what holds up the most work, and to explain why a task can't start. The analysis (bottlenecks, critical path, parallel waves, blockers, cycles) lives in `@tm/core` (`packages/tm-core/src/modules/dependencies/`), and `taskgraph graph`, `taskgraph why` and `taskgraph next` only display it. Some older code paths still do their own thing; see [Open issues](#open-issues).
 
 ## How `next` orders tasks
 
@@ -27,11 +27,11 @@ A subtask's `dependencies` can name a sibling, another task's subtask or a top-l
 - **A dotted string** (`"4.1"`) is that subtask.
 - **Anything else** (a string without a dot, like `"3"`, or a number of 100 or more) is a top-level task.
 
-`depend` and `add-subtask --dependencies` (and their MCP tools) take the IDs you see in `list`: `3` is task 3 and `2.1` is that subtask. They store a task as a string (`"3"`), so it is never read as a sibling. To depend on a sibling, give its dotted ID (`2.1` under task 2). `add-subtask` rejects an entry that is not a task or subtask ID.
+`depend` and `add-subtask --dependencies` take the IDs you see in `list`: `3` is task 3 and `2.1` is that subtask. They store a task as a string (`"3"`), so it is never read as a sibling. To depend on a sibling, give its dotted ID (`2.1` under task 2). `add-subtask` rejects an entry that is not a task or subtask ID.
 
 When `expand` or `update` has the AI write subtasks, the AI uses the same forms: a number for an earlier subtask in its list, a string for a task (`"3"`) or another task's subtask (`"4.1"`). Entries that are none of these, and a dependency on the subtask's own parent, are dropped. `update <id>` also drops a sibling number that is not earlier than the subtask itself.
 
-On a top-level task there is no sibling to name: a number or a plain string is a task, and a dotted string is a subtask. `depend` and `add-task --dependencies` store a task there as `"3"` and a subtask as `"3.2"`, the form tm-core saves, and `depend` rewrites a list that mixes `3` and `"3"` into that form when it adds to it. `next`, `why`, `graph`, the dependency commands and the MCP tools all read dependencies by this rule (`resolveSubtaskDependency` in `@tm/core`).
+On a top-level task there is no sibling to name: a number or a plain string is a task, and a dotted string is a subtask. `depend` and `add-task --dependencies` store a task there as `"3"` and a subtask as `"3.2"`, the form tm-core saves, and `depend` rewrites a list that mixes `3` and `"3"` into that form when it adds to it. `next`, `why`, `graph`, and the dependency commands all read dependencies by this rule (`resolveSubtaskDependency` in `@tm/core`).
 
 ## Parents and subtasks
 
@@ -176,7 +176,7 @@ Provenance lives in the task's `metadata.dependencySources`, a map from dependen
 
 - **Only inferred dependencies are stored.** A dependency with no entry is explicit, so existing files need no migration.
 - **Keys are full IDs**: the ID the dependency names by the [rule above](#how-a-subtasks-dependencies-are-read). A task's keys are plain IDs (`"4"`). On a subtask of task 2, a sibling is keyed `"2.1"` whether it is stored as `1` or `"2.1"`, and a task stored as `"3"` is keyed `"3"`. Code reads marks through `getDependencySource` in `@tm/core`, never from raw keys.
-- **`dependencySources` is a reserved metadata key.** The `metadata` parameter of the MCP `update_task` and `update_subtask` tools (available only with `TASKGRAPH_ALLOW_METADATA_UPDATES=true`) drops it, so a hand-written value can't overwrite provenance.
+- **`dependencySources` is a reserved metadata key.** Don't use it for metadata of your own.
 - Marks for a dependency that is removed are dropped with it, and a moved task carries its marks to the new ID.
 - Running `depend` for a dependency that is already inferred makes it explicit.
 
@@ -210,7 +210,6 @@ Task 7  Export bookmarks
 - **Changing the type.** Running `depend --type=related` on a task that already depends on the other turns the dependency into a link, so the task stops waiting. Running plain `depend` on a linked pair turns the link back into a dependency.
 - **Removing a link.** `depend --remove` removes a link the same way it removes a dependency.
 - **Cleanup.** Removing a task removes the links to it (and to its subtasks), as it does dependencies. Moving a task within a tag carries the links to its new ID. Moving it to another tag drops links that would cross tags. `fix-dependencies --check` reports a link to a task that doesn't exist and `fix-dependencies` removes it.
-- **MCP.** `add_dependency` takes `type` (`blocks`, `related` or `discovered-from`) and `add_task` takes `discoveredFrom`.
 
 ### Where links are stored
 
@@ -226,17 +225,13 @@ Non-blocking links live in the task's `metadata.taskLinks`, a map from full ID t
 }
 ```
 
-Everything in `dependencies` is a `blocks` link, so files written before link types existed load unchanged. Keeping the other links out of `dependencies` means no code that reads dependencies can mistake them for blockers. Keys are always full IDs (`"2.1"` for a subtask), on a task or a subtask. If the same task is both a dependency and a link, the dependency wins. Like `dependencySources`, `taskLinks` is a reserved metadata key that the `metadata` parameter of `update_task` and `update_subtask` drops.
+Everything in `dependencies` is a `blocks` link, so files written before link types existed load unchanged. Keeping the other links out of `dependencies` means no code that reads dependencies can mistake them for blockers. Keys are always full IDs (`"2.1"` for a subtask), on a task or a subtask. If the same task is both a dependency and a link, the dependency wins. Like `dependencySources`, `taskLinks` is a reserved metadata key.
 
 ## Schema version
 
 Each tag in `.taskgraph/tasks/tasks.json` records `metadata.schemaVersion` (currently `2`), stamped whenever TaskGraph saves the tag, from any command, and in the empty file `init` creates. A missing or malformed value is read as version 1. A tag written by a newer version, or with a malformed `schemaVersion`, prints a warning to stderr once per file and tag, and is still read. The stamp never lowers a version already on disk.
 
 Version 2 saves each subtask's `id` as a string (`"2"`), as task IDs are. A version 1 file, with numeric subtask IDs, loads as it did and is saved in the new form the next time TaskGraph writes it. A subtask `id` some older files hold with its parent's prefix (`"3.2"` on task 3) loads as its own number (`"2"`) and is saved that way too, unless another subtask of that task already has that number. An older TaskGraph still reads a version 2 file, with a warning that the version is newer than it understands.
-
-## MCP
-
-The `dependency_analysis` tool, in the `standard` and `all` tiers, returns the bottlenecks, critical path and cycles for a tag. Pass `id` to also get an `explanation` with the blockers and root causes for one task (what `taskgraph why` shows). `limit` sets how many bottlenecks come back (default 5). A `tag` the project doesn't have is an error, not an empty result. See [MCP tool loading](/capabilities/mcp) for the tiers.
 
 ## Open issues
 

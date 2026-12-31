@@ -38,7 +38,6 @@ describe('tasks.syncReadme', () => {
 		await expect(tmCore.tasks.syncReadme()).rejects.toThrow(
 			`No tasks file at ${path.join(projectDir, '.taskgraph', 'tasks', 'tasks.json')}`
 		);
-		expect(() => tmCore.tasks.requireTasksFile()).toThrow('No tasks file');
 		expect(fs.readFileSync(readmePath(), 'utf8')).toBe('# Mine\n');
 	});
 

@@ -208,8 +208,7 @@ async function updateOne(
 				assignee,
 				research: options.research,
 				append: options.append,
-				tag,
-				outputType: 'cli'
+				tag
 			},
 			{
 				...hooks,
@@ -427,8 +426,7 @@ Examples:
 					from,
 					prompt: options.prompt as string,
 					research: options.research,
-					tag,
-					outputType: 'cli'
+					tag
 				},
 				{
 					...hooks,

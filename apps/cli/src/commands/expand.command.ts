@@ -152,8 +152,7 @@ Examples:
 				complexityReportPath:
 					options.complexityReport &&
 					path.resolve(projectRoot, options.complexityReport),
-				tag,
-				outputType: 'cli'
+				tag
 			};
 			if (options.all) {
 				await this.expandAll(tmCore, expandOptions);

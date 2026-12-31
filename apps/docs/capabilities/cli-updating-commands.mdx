@@ -33,9 +33,9 @@ taskgraph update <id> --priority=high
 taskgraph update <id> --test-strategy='Open a PR with a failing test; the check fails'
 ```
 
-`--title`, `--priority`, `--test-strategy` and `--assignee` work on a task or a subtask (`3.2`), can be combined, and print one line such as `✓ Updated task 3: renamed, high priority  <title>`. A title or test strategy can't be empty (spaces around it are dropped). With a prompt as well, they are saved first and the AI rewrite starts from them. MCP clients pass `title`, `priority`, `testStrategy` and `assignee` to the `update_task` tool.
+`--title`, `--priority`, `--test-strategy` and `--assignee` work on a task or a subtask (`3.2`), can be combined, and print one line such as `✓ Updated task 3: renamed, high priority  <title>`. A title or test strategy can't be empty (spaces around it are dropped). With a prompt as well, they are saved first and the AI rewrite starts from them.
 
-When `update` has the AI rewrite a task's subtasks, each one it kept keeps its ID, so dependencies on it from other tasks still point at it. Each one it kept also keeps its status (a done one is kept exactly as it was), and so does the task: an AI rewrite never changes a status, even when your prompt mentions one. Use `set-status` for that. The one exception: a task whose rewrite adds or drops subtasks takes the status its subtasks then give it, as below. A subtask it adds gets the next free ID and starts as `pending`. Dependencies and `related` / `discovered-from` links to a subtask it drops are removed, with a warning that names the subtask and the tasks that lost a dependency or a link. If the AI returns no subtasks at all, the task keeps the ones it had. A dependency the AI adds that would make a loop is left out, with a warning. `expand` warns the same way when it leaves out a loop-making dependency, and the MCP tools return these warnings in a `warnings` list.
+When `update` has the AI rewrite a task's subtasks, each one it kept keeps its ID, so dependencies on it from other tasks still point at it. Each one it kept also keeps its status (a done one is kept exactly as it was), and so does the task: an AI rewrite never changes a status, even when your prompt mentions one. Use `set-status` for that. The one exception: a task whose rewrite adds or drops subtasks takes the status its subtasks then give it, as below. A subtask it adds gets the next free ID and starts as `pending`. Dependencies and `related` / `discovered-from` links to a subtask it drops are removed, with a warning that names the subtask and the tasks that lost a dependency or a link. If the AI returns no subtasks at all, the task keeps the ones it had. A dependency the AI adds that would make a loop is left out, with a warning. `expand` warns the same way when it leaves out a loop-making dependency.
 
 ## Update a Subtask
 
@@ -72,7 +72,7 @@ block `update-subtask` writes, and nothing else in `tasks.json` changes.
 repeated in the closing `</info added on <time>>` line. A note can be at
 most 64 KB. `taskgraph show` lists a task's notes under `Notes`, each with
 the local date and time it was added.
-MCP clients use the `add_note` tool. Use `update-subtask` or
+Use `update-subtask` or
 `update <id> --append` when you want the AI to write the note instead.
 
 ## Set Task Status
@@ -120,7 +120,7 @@ Pick another with taskgraph next --claim, or take it over with
 taskgraph set-status 1 in-progress --force
 ```
 
-Nothing is locked: any status can still be set from anywhere, `--force` takes the task over, and once the session ends the claim no longer counts. A session you resume takes its claims up again when the plugin's hooks run, unless another session took the task over meanwhile. TaskGraph sees that on the same machine only, from the process ID that Claude Code 2.1.214 or later gives its commands and hooks. At a plain terminal, over MCP and with an older Claude Code, `set-status` records nobody.
+Nothing is locked: any status can still be set from anywhere, `--force` takes the task over, and once the session ends the claim no longer counts. A session you resume takes its claims up again when the plugin's hooks run, unless another session took the task over meanwhile. TaskGraph sees that on the same machine only, from the process ID that Claude Code 2.1.214 or later gives its commands and hooks. At a plain terminal and with an older Claude Code, `set-status` records nobody.
 
 A parent's status follows its subtasks whichever command changes them (`set-status`, `add-subtask`, `move`, `remove-subtask`, `remove-task`, `expand`, `scope-up`, `scope-down`, and `update-task` or `update --from` when the rewrite adds or drops subtasks): when the last open subtask finishes or goes, the parent is done, and a done parent that gains an open subtask is in progress again. A parent you put in `review` stays there, and only a subtask's own status change moves a parent you put in `blocked`, `deferred` or `cancelled`.
 

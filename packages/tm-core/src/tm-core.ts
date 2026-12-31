@@ -8,12 +8,7 @@ import {
 	ERROR_CODES,
 	TaskGraphError
 } from './common/errors/taskgraph-error.js';
-import {
-	createLogger,
-	type Logger,
-	type LoggerConfig
-} from './common/logger/index.js';
-import { isTaskGraphProject } from './common/utils/project-root-finder.js';
+import { createLogger, type Logger } from './common/logger/index.js';
 import { ConfigDomain } from './modules/config/config-domain.js';
 import { ConfigManager } from './modules/config/managers/config-manager.js';
 import { GitHubDomain } from './modules/github/github-domain.js';
@@ -27,13 +22,6 @@ import { TasksDomain } from './modules/tasks/tasks-domain.js';
 export interface TmCoreOptions {
 	/** Absolute path to project root */
 	projectPath: string;
-	/** Optional logger configuration for MCP integration and debugging */
-	loggerConfig?: LoggerConfig;
-	/**
-	 * Refuse a path that isn't a TaskGraph project (see isTaskGraphProject)
-	 * instead of opening it, which creates `.taskgraph/` there
-	 */
-	requireProject?: boolean;
 }
 
 /**
@@ -46,26 +34,6 @@ export interface TmCoreOptions {
  * // Access any domain
  * const { tasks } = await tmcore.tasks.list();
  * const modelConfig = tmcore.config.getModelConfig();
- * ```
- *
- * @example MCP integration with logging
- * ```typescript
- * // In MCP tool execute function
- * async function execute(args, log) {
- *   const tmcore = await createTmCore({
- *     projectPath: args.projectRoot,
- *     loggerConfig: {
- *       mcpMode: true,
- *       logCallback: log  // MCP log function
- *     }
- *   });
- *
- *   // All internal logging will now be sent to MCP
- *   const { tasks } = await tmcore.tasks.list();
- *
- *   // You can also log custom messages
- *   tmcore.logger.info('Operation completed');
- * }
  * ```
  */
 export class TmCore {
@@ -110,8 +78,6 @@ export class TmCore {
 		return instance;
 	}
 
-	private _options: TmCoreOptions;
-
 	/**
 	 * Private constructor - use TmCore.create() instead
 	 * This ensures TmCore is always properly initialized
@@ -134,13 +100,6 @@ export class TmCore {
 
 		// Normalize the path
 		this._projectPath = path.resolve(options.projectPath);
-		if (options.requireProject && !isTaskGraphProject(this._projectPath)) {
-			throw new TaskGraphError(
-				`No TaskGraph project at ${this._projectPath}. Use the project's root folder (not a folder inside it), or set one up there with \`taskgraph init\` (MCP: initialize_project)`,
-				ERROR_CODES.NOT_FOUND
-			);
-		}
-		this._options = options;
 		// Domain facades will be initialized in initialize()
 	}
 
@@ -151,7 +110,7 @@ export class TmCore {
 	private async initialize(): Promise<void> {
 		try {
 			// Initialize logger first (before anything else that might log)
-			this._logger = createLogger(this._options.loggerConfig);
+			this._logger = createLogger();
 
 			// Create config manager
 			this._configManager = await ConfigManager.create(this._projectPath);

@@ -124,10 +124,7 @@ async function main(judge: boolean): Promise<void> {
 	try {
 		step('parsing the PRD');
 		await timed('parse-prd', () =>
-			tmCore.tasks.parsePrd(
-				{ prdPath: prdFile, force: true, tag: TAG, outputType: 'mcp' },
-				hooks
-			)
+			tmCore.tasks.parsePrd({ prdPath: prdFile, force: true, tag: TAG }, hooks)
 		);
 		output.tasks = readTasks();
 		if (output.tasks.length === 0) throw new Error('parse-prd made no tasks');
@@ -136,7 +133,7 @@ async function main(judge: boolean): Promise<void> {
 		// Its `skipped` counts done tasks; timed() would read it as a skipped call
 		const { report } = await timed('analyze-complexity', async () => {
 			const { telemetryData, report } = await tmCore.tasks.analyzeComplexity(
-				{ output: reportPath, tag: TAG, outputType: 'mcp' },
+				{ output: reportPath, tag: TAG },
 				// A task the AI left out gets a default score
 				hooks
 			);
@@ -154,8 +151,7 @@ async function main(judge: boolean): Promise<void> {
 							id: task.id,
 							force: true,
 							tag: TAG,
-							complexityReportPath: reportPath,
-							outputType: 'mcp'
+							complexityReportPath: reportPath
 						},
 						hooks
 					),
@@ -179,8 +175,7 @@ async function main(judge: boolean): Promise<void> {
 					objectName: 'plan_grades',
 					systemPrompt,
 					prompt,
-					commandName: 'eval-judge',
-					outputType: 'mcp'
+					commandName: 'eval-judge'
 				},
 				hooks
 			)

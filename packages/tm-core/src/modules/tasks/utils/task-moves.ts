@@ -54,7 +54,7 @@ export interface CrossTagConflict {
 
 /**
  * What can clear the conflicts that refused a move to another tag, for the
- * CLI and MCP to word: moving the dependencies along (withDependencies),
+ * CLI to word: moving the dependencies along (withDependencies),
  * restoring the archived ones first, since those can't move, and removing
  * the missing ones (fix-dependencies). Dropping them (ignoreDependencies)
  * always works.

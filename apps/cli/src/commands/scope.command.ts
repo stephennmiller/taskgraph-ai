@@ -195,8 +195,7 @@ Examples:
 					strength: options.strength,
 					prompt: options.prompt,
 					research: options.research,
-					tag,
-					outputType: 'cli'
+					tag
 				},
 				{
 					onWarning: (message) =>

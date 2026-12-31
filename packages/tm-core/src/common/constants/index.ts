@@ -161,7 +161,7 @@ export function resolveStatusWord(word: string): string {
 
 /**
  * Throws a VALIDATION_ERROR unless `status` is one of TASK_STATUSES.
- * TaskStatus is compile-time only; MCP, GitHub sync and JS callers pass raw strings
+ * TaskStatus is compile-time only; GitHub sync and JS callers pass raw strings
  */
 export function assertTaskStatus(
 	status: unknown,

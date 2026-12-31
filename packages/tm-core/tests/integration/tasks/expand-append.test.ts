@@ -76,18 +76,6 @@ describe('tasks.expand with append (#992)', () => {
 		]);
 	});
 
-	it('expands a task with subtasks under keepExpanded (MCP expand_task)', async () => {
-		const result = await tmCore.tasks.expand({
-			id: '2',
-			num: 2,
-			append: true,
-			keepExpanded: true
-		});
-
-		expect(result.skipped).toBeUndefined();
-		expect(result.task.subtasks).toHaveLength(4);
-	});
-
 	it('leaves the prompt as it was for a task without subtasks', async () => {
 		await tmCore.tasks.expand({ id: '3', num: 2, append: true });
 

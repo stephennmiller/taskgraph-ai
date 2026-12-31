@@ -92,8 +92,7 @@ describe('analyze-complexity and complexity-report', () => {
 			threshold: '7',
 			research: true,
 			output: undefined,
-			tag: 'feat',
-			outputType: 'cli'
+			tag: 'feat'
 		});
 	});
 

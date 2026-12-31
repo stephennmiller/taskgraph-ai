@@ -197,7 +197,7 @@ Invariants:
 - A `next --claim` that names no process, or one on another host, is never
   stale.
 - A `set-status` claim is made only when `CLAUDE_PID` is known (not at a
-  terminal, over MCP or in an older Claude Code), and holds only while that
+  terminal or in an older Claude Code), and holds only while that
   process is seen alive on this host. Anything uncertain counts as free: a
   wrong claim would hide work someone left.
 - `prime` and the hooks leave out only what another session or parallel run
@@ -211,7 +211,7 @@ Invariants:
   either branch gave the task up.
 - A claim never blocks a status change, and a session a loop started never
   replaces its run's claim.
-- Only `updateStatuses` (the CLI and MCP tool) claims; the loop's and GitHub
+- Only `updateStatuses` (behind `set-status`) claims; the loop's and GitHub
   pull's own status changes don't.
 
 Known limits: a container can outlive its docker client; a rerun that
@@ -364,5 +364,4 @@ recovery by `(tag, id)` can't adopt another task's issue (#1040).
 
 `apps/cli/src/utils/auto-update/`: check (cached for an hour, ten minutes
 after a failure), take `update.lock` (`O_EXCL`, a stale lock is taken
-over), `npm i -g`, restart with the skip flag set. MCP server start is
-idempotent; SIGINT and SIGTERM stop it.
+over), `npm i -g`, restart with the skip flag set.

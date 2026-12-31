@@ -135,26 +135,22 @@ export function findProjectRoot(startDir: string = process.cwd()): string {
 }
 
 /**
- * The environment variable that names the project root. The MCP server reads
- * it too. `loop --parallel` sets it for each task's Claude Code process, so
+ * The environment variable that names the project root.
+ * `loop --parallel` sets it for each task's Claude Code process, so
  * `taskgraph` commands run in a task worktree record status and notes in the
  * main project rather than in the worktree's copy of tasks.json.
  */
 export const PROJECT_ROOT_ENV = 'TASKGRAPH_PROJECT_ROOT';
 
 /**
- * The project named by `explicit` (a `--project` flag or an MCP tool's
- * `projectRoot`) when given, else by TASKGRAPH_PROJECT_ROOT in the first of
+ * The project named by `explicit` (a `--project` flag) when given, else by TASKGRAPH_PROJECT_ROOT in the first of
  * `envs` that sets it, as an absolute path; undefined when neither names one.
  * Relative paths resolve against the current directory, and a blank variable
- * counts as unset. The CLI and both MCP servers use this order, so an explicit
- * path wins over the variable.
+ * counts as unset.
  *
  * One exception: an explicit path inside the variable's project's
  * `.taskgraph/worktrees` is a `loop --parallel` task worktree, and gives the
- * variable's project. MCP tools require `projectRoot`, so Claude Code in a
- * task worktree passes the worktree, and the task's status belongs in the
- * main project.
+ * variable's project: the task's status belongs in the main project.
  */
 export function namedProjectRoot(
 	explicit?: string,

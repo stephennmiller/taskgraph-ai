@@ -3,7 +3,7 @@ export interface FakeClaudeInstall {
 	executable: string;
 	/** Directory holding trace.jsonl and replies.json */
 	dir: string;
-	/** Environment variables the CLI or MCP server process needs */
+	/** Environment variables the CLI process needs */
 	env: Record<string, string>;
 }
 

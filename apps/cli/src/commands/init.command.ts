@@ -49,7 +49,6 @@ interface InitCommandOptions {
 	description?: string;
 	rules?: string[];
 	claude?: boolean;
-	mcp?: boolean;
 	dryRun?: boolean;
 	separate?: boolean;
 	aliases?: boolean;
@@ -101,7 +100,6 @@ export class InitCommand extends Command {
 			.optionsGroup('Claude Code:')
 			.option('--claude', 'Set up the Claude Code integration (the default)')
 			.option('--no-claude', 'Skip the Claude Code integration')
-			.option('--mcp', 'Also add the TaskGraph MCP server to .mcp.json')
 			.option(
 				'--rules <rules...>',
 				'Rule profiles to install (claude; comma or space separated)'
@@ -160,13 +158,6 @@ export class InitCommand extends Command {
 			printError(
 				`"${terminalSafe(invalid.join(', '))}" isn't a rule profile`,
 				`TaskGraph supports Claude Code only; use \`--rules ${RULE_PROFILES.join(',')}\``
-			);
-			process.exit(1);
-		}
-		if (options.mcp && options.claude === false) {
-			printError(
-				'--mcp writes Claude Code’s .mcp.json, so it needs the Claude Code integration',
-				'Drop --no-claude, or drop --mcp'
 			);
 			process.exit(1);
 		}
@@ -247,7 +238,6 @@ export class InitCommand extends Command {
 					storeTasksInGit: answers.storeTasksInGit,
 					aliasFile: plan.aliasFile && displayPath(plan.aliasFile),
 					claudeCode: answers.claudeCode,
-					mcp: options.mcp === true,
 					fileSizeHook: options.fileSizeHook === true
 				})
 			);
@@ -260,7 +250,6 @@ export class InitCommand extends Command {
 			projectRoot,
 			...answers,
 			projectName: options.name,
-			mcp: options.mcp === true,
 			fileSizeHook: options.fileSizeHook === true,
 			importUpstream,
 			onProblem: printInitProblem

@@ -1,7 +1,6 @@
 /**
  * @fileoverview `init` sets up the Claude Code integration by default (also
- * under --yes), writes .mcp.json only with --mcp, and edits the shell startup
- * file only with --aliases (never under --yes alone). Run against the built
+ * under --yes), and edits the shell startup file only with --aliases (never under --yes alone). Run against the built
  * CLI.
  *
  * @integration
@@ -100,31 +99,6 @@ describe('init and the Claude Code integration', () => {
 		expect(exists('CLAUDE.md')).toBe(false);
 		expect(exists('.taskgraph/CLAUDE.md')).toBe(false);
 		expect(result.stdout).not.toContain('taskgraph doctor');
-	});
-
-	it('--mcp also registers the MCP server in .mcp.json', () => {
-		const result = init('--mcp');
-
-		expect(result.status).toBe(0);
-		const config = JSON.parse(
-			fs.readFileSync(path.join(dir, '.mcp.json'), 'utf8')
-		);
-		expect(Object.values(config.mcpServers)).toEqual([
-			expect.objectContaining({ type: 'stdio' })
-		]);
-		expect(result.stdout).toContain('.mcp.json');
-		expect(fs.readFileSync(path.join(home, '.bashrc'), 'utf8')).toBe(
-			'# mine\n'
-		);
-	});
-
-	it('--mcp with --no-claude exits 1 with a fix and changes nothing', () => {
-		const result = init('--mcp', '--no-claude');
-
-		expect(result.status).toBe(1);
-		expect(result.stderr).toContain('--mcp');
-		expect(result.stderr).toContain('Drop --no-claude, or drop --mcp');
-		expect(fs.readdirSync(dir)).toEqual([]);
 	});
 
 	it('--dry-run says it would set up Claude Code', () => {

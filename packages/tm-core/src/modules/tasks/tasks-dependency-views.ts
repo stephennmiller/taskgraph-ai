@@ -7,10 +7,8 @@
 import type { Task } from '../../common/types/index.js';
 import type { ConfigManager } from '../config/managers/config-manager.js';
 import {
-	analyzeDependencies,
 	type BlockerExplanation,
 	buildDependencyTree,
-	type DependencyAnalysis,
 	type DependencyTree,
 	explainBlockers,
 	explainNothingReady,
@@ -41,22 +39,6 @@ export class TaskDependencyViews {
 	): Promise<DependencyTree> {
 		const tasks = await this.taskService.getDependencyView(options.tag);
 		return buildDependencyTree(tasks, { rootId: options.rootId });
-	}
-
-	/**
-	 * Bottlenecks (top 5 unless limit is set), critical path and dependency
-	 * cycles for a tag's tasks. With taskId, also explains what blocks that
-	 * task (see explainBlockers) from the same task list. Throws NOT_FOUND for
-	 * a tag the project doesn't have.
-	 */
-	async analyzeDependencies(
-		options: { tag?: string; limit?: number; taskId?: string } = {}
-	): Promise<DependencyAnalysis> {
-		const tasks = await this.taskService.getDependencyView(options.tag);
-		return analyzeDependencies(tasks, {
-			limit: options.limit,
-			id: options.taskId
-		});
 	}
 
 	/**

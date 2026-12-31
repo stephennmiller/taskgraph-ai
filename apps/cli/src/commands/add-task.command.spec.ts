@@ -86,8 +86,7 @@ describe('add-task', () => {
 				discoveredFrom: '2',
 				// Left to tm-core, which applies global.defaultPriority
 				priority: undefined,
-				tag: 'master',
-				outputType: 'cli'
+				tag: 'master'
 			}),
 			expect.any(Object)
 		);

@@ -2,7 +2,7 @@
  * @fileoverview Releases before the move to @tm/core locked tasks.json with a
  * plain `tasks.json.lock` file; tm-core locks it with a `tasks.json.lock`
  * directory. An older release can still run on the same project (a global
- * install, an MCP server that wasn't restarted), so tm-core must wait while
+ * install), so tm-core must wait while
  * that file is held.
  *
  * @integration

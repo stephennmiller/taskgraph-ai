@@ -1,7 +1,7 @@
 ---
 title: GitHub Sync
 sidebarTitle: "GitHub Sync"
-description: "Push your tasks to GitHub Issues from the CLI or an MCP client, with a preview first, import issues you already have, and pull issue status back"
+description: "Push your tasks to GitHub Issues from the CLI, with a preview first, import issues you already have, and pull issue status back"
 ---
 
 TaskGraph can mirror your tasks as GitHub Issues. Pushing is one way: TaskGraph writes the issues. Pulling is optional and reads status only: whether an issue was closed, reopened or relabelled. Importing goes the other way once: it turns issues you already have into tasks. It runs through the [`gh` CLI](https://cli.github.com), so there is no token to configure.
@@ -56,7 +56,7 @@ To put the issues push creates into a milestone, name it by title for each tag i
 }
 ```
 
-Push reads the repository's milestones once per run, open and closed, and sets the milestone only on issues it creates. It never changes the milestone of an existing issue, so one someone moved stays where they put it. Push doesn't create milestones: when the repository has none with that title, push creates the tag's issues without one and says so after the counts (`warnings` in `--json` output and the MCP result). `--dry-run` doesn't check the title.
+Push reads the repository's milestones once per run, open and closed, and sets the milestone only on issues it creates. It never changes the milestone of an existing issue, so one someone moved stays where they put it. Push doesn't create milestones: when the repository has none with that title, push creates the tag's issues without one and says so after the counts (`warnings` in `--json` output). `--dry-run` doesn't check the title.
 
 A task that is deferred or cancelled when push creates its issue gets no milestone, so follow-up work kept out of a release doesn't count against it. Push doesn't add the milestone later when the task becomes active; set it by hand if you want it there.
 
@@ -132,36 +132,6 @@ taskgraph github pull -y   # the task for #41 is now done
 ## Progress on GitHub
 
 To keep status and assignees on GitHub instead of in `tasks.json`, so a status change needs no commit, run `taskgraph github progress on`. See [Progress on GitHub](/capabilities/github-progress).
-
-## MCP tools
-
-There is no MCP tool for pull or import, because it changes your local tasks. Use the CLI. Both tools below are in the `all` tier. Set `TASKGRAPH_TOOLS` to `all` (see [MCP Tools](/capabilities/mcp)) to load them. `all` gives the MCP host full project control. Prefer `core` or `standard` unless you need these tools.
-
-### `github_status`
-
-Read-only. Reports whether `gh` is usable, the repository that would be used, the counts of linked and unlinked tasks, where task progress lives (`progress`: `"file"` or `"github"`) and how many changes are queued for GitHub (`queued`).
-
-| Parameter | Description |
-|-----------|-------------|
-| `projectRoot` | Absolute path to the project |
-| `repo` | Optional `owner/name` to check instead of the detected repository |
-
-### `github_push`
-
-Creates, updates and closes issues. **It is a preview unless you pass `dryRun: false`**, so an agent that calls it without thinking cannot write to your repository. The intended flow is to call it once, read the plan, then call it again with `dryRun: false`.
-
-| Parameter | Description |
-|-----------|-------------|
-| `projectRoot` | Absolute path to the project |
-| `dryRun` | Defaults to `true`. Pass `false` to write |
-| `tag` | Tag to push. Defaults to the active tag |
-| `allTags` | Push every tag. Cannot be combined with `tag` |
-| `id` | Comma-separated top-level task IDs to push |
-| `repo` | Optional `owner/name` |
-| `includeDetails` | Include `details` and `testStrategy` in bodies. Left out, each issue keeps the choice of its last push; `false` removes them |
-| `closeOrphans` | Close open issues whose task is gone from every tag and the archive |
-
-The result has the plan (one step per task: `create`, `update`, `skip` or `close`, with a reason, and a `blockedBy` list of the "blocked by" relationships to add and remove), the counts, any orphan issues, `warnings`, such as a configured milestone the repository lacks or issue dependencies GitHub can't give, and with a project board configured, `plan.project`: how many issues push adds to it and how many Status and Priority values it sets, and after a real push `project`: how many it added and set, with `synced: false` when the board couldn't be read or a write to it failed.
 
 ## What an issue looks like
 

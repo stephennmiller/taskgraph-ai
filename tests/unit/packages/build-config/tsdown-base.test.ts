@@ -18,17 +18,17 @@ describe('baseConfig.deps.neverBundle', () => {
 		'commander',
 		'node:fs',
 		'@ai-sdk/anthropic',
-		'@modelcontextprotocol/sdk/server/index.js'
+		'@anthropic-ai/claude-agent-sdk/sdk.mjs'
 	])('keeps the npm dependency %s external', (id) => {
 		expect(isExternal(id)).toBe(true);
 	});
 
 	it.each([
 		'./no-color.js',
-		'../apps/mcp/src/server.ts',
+		'../apps/cli/src/program.ts',
 		'/home/runner/work/taskgraph-ai/apps/cli/src/no-color.ts',
 		'D:\\a\\taskgraph-ai\\taskgraph-ai\\apps\\cli\\src\\no-color.ts',
-		'c:/projects/taskgraph-ai/apps/mcp/src/server.ts',
+		'c:/projects/taskgraph-ai/apps/cli/src/program.ts',
 		'@tm/core',
 		'date-fns',
 		'date-fns/format'

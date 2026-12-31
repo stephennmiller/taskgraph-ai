@@ -1,5 +1,5 @@
 /**
- * @fileoverview `taskgraph init` and the MCP `initialize_project` tool: set up
+ * @fileoverview `taskgraph init`: set up
  * .taskgraph/ (tasks, settings, templates), .gitignore, Git and the
  * tasks.json merge driver, the Claude Code integration, the response
  * language, the `tm` alias and the import from the upstream project.
@@ -82,8 +82,6 @@ export interface InitProjectOptions {
 	storeTasksInGit?: boolean;
 	/** Set up Claude Code's CLAUDE.md import */
 	claudeCode: boolean;
-	/** Also register the MCP server in .mcp.json (needs claudeCode) */
-	mcp?: boolean;
 	/** Add the `tm` alias to the shell startup file */
 	aliases?: boolean;
 	/** Written to config.json's global.responseLanguage */
@@ -156,7 +154,7 @@ const TASKGRAPH_PATHS = [
 const TASKGRAPH_GITIGNORE_LINES = `# TaskGraph per-machine files\n${TASKGRAPH_STATE_FILE}\n${TASKGRAPH_LOCAL_CONFIG_FILE}\n`;
 
 /** What init writes in the project root */
-const ROOT_FILES = [GITIGNORE_FILE, 'CLAUDE.md', '.mcp.json'];
+const ROOT_FILES = [GITIGNORE_FILE, 'CLAUDE.md'];
 
 /**
  * Refuse a link leading out of the project; `file` is directly in the root.
@@ -346,7 +344,7 @@ export function initializeProject(
 		: undefined;
 
 	if (options.claudeCode) {
-		setUpClaudeCode(targetDir, { mcp: options.mcp === true }, report);
+		setUpClaudeCode(targetDir, report);
 	}
 
 	if (options.responseLanguage) {

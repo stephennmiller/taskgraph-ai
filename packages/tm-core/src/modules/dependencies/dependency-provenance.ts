@@ -98,23 +98,6 @@ function withInferred(
 	return Object.keys(rest).length > 0 ? rest : undefined;
 }
 
-/**
- * User-supplied metadata (update-task / update-subtask --metadata) without the
- * reserved provenance and link keys, so callers can't overwrite them by
- * accident. Returns undefined when nothing else is left.
- */
-export function withoutReservedMetadata(
-	metadata: Metadata | null | undefined
-): Metadata | undefined {
-	if (!metadata) return undefined;
-	const {
-		[DEPENDENCY_SOURCES_KEY]: _reserved,
-		[TASK_LINKS_KEY]: _links,
-		...rest
-	} = metadata;
-	return Object.keys(rest).length > 0 ? rest : undefined;
-}
-
 /** Set a task's metadata, or delete the field when there is none. */
 export function assignMetadata(
 	task: { metadata?: Metadata },

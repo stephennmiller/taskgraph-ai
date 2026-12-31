@@ -1,70 +1,10 @@
 ---
 title: Advanced Configuration
 sidebarTitle: "Advanced Configuration"
-description: "Advanced TaskGraph settings: which MCP tools load, timeouts, tagged task lists for branches and features, and the state file."
+description: "Advanced TaskGraph settings: timeouts, tagged task lists for branches and features, and the state file."
 ---
 
-This page covers MCP tool loading, timeouts, tagged task lists and the state file. For models and environment variables, see the [Configuration reference](/configuration).
-
-## MCP tool loading
-
-The `TASKGRAPH_TOOLS` environment variable controls which tools the TaskGraph MCP server loads, so you can trade features for context.
-
-- **`core`** (default, alias `lean`): 7 essential tools. `get_tasks`, `next_task`, `get_task`, `set_task_status`, `add_note`, `parse_prd`, `expand_task`.
-- **`standard`**: 16 tools. Core plus `update_subtask`, project initialization, complexity analysis, `dependency_analysis`, `expand_all`, subtask and task add/remove.
-- **`all`**: every tool, including dependencies, tags, `research` and scope up/down. `all` gives the MCP host full project control. Prefer `core` or `standard`.
-- **Custom list**: comma-separated tool names, for example `"get_tasks,next_task,set_task_status"`.
-
-Set it in the `env` block of `.mcp.json` (recommended):
-
-```json
-{
-  "mcpServers": {
-    "taskgraph-ai": {
-      "command": "npx",
-      "args": ["-y", "taskgraph-ai@<version>"],
-      "env": { "TASKGRAPH_TOOLS": "standard" }
-    }
-  }
-}
-```
-
-Replace `<version>` with the one `taskgraph --version` prints, or let `taskgraph init --mcp` write the entry.
-
-Or when registering the server with Claude Code:
-
-```bash
-claude mcp add taskgraph-ai --scope user \
-  --env TASKGRAPH_TOOLS="core" \
-  -- npx -y taskgraph-ai
-```
-
-Behavior:
-
-- When `TASKGRAPH_TOOLS` is unset or empty, `core` is used.
-- An unknown tier (such as `standart`) or any unknown name in a custom list stops the server with exit code 1 and an error on stderr naming the unknown entries. It does not fall back to another set of tools.
-- If a tool fails to register, the server also exits with code 1 instead of starting without it.
-- Values are case-insensitive.
-
-## MCP timeouts
-
-Long-running AI operations such as `parse_prd`, `expand_task`, `research` and `analyze_project_complexity` can take 2 to 5 minutes, which exceeds the default 60-second MCP timeout. Add a `timeout` (in seconds, 1 to 3600) to the server entry in `.mcp.json`:
-
-```json
-{
-  "mcpServers": {
-    "taskgraph-ai": {
-      "command": "npx",
-      "args": ["-y", "taskgraph-ai@<version>"],
-      "timeout": 300
-    }
-  }
-}
-```
-
-Replace `<version>` with the one `taskgraph --version` prints, or let `taskgraph init --mcp` write the entry.
-
-If you still see `MCP request timed out after 60000ms`, check that `timeout` is present, restart Claude Code, and try `600` for very large operations.
+This page covers timeouts, tagged task lists and the state file. For models and environment variables, see the [Configuration reference](/configuration).
 
 ## AI call timeout
 

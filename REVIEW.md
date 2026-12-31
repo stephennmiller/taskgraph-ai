@@ -22,7 +22,7 @@ suggestions to make it look thorough.
 - An AI call reaches outside the project or runs the project's hooks. Calls go
   through `packages/tm-core/src/modules/ai/providers/claude-code.ts` with
   `settingSources: []` and the path guard in `claude-code-path-guard.ts`.
-- Business logic in `apps/cli` or `apps/mcp` instead of `@tm/core`.
+- Business logic in `apps/cli` instead of `@tm/core`.
 - CLI output that breaks `.claude/rules/ui.md`.
 - Any bug in the robustness checklist (`.claude/rules/robustness.md`).
 - A bug fix without a regression test.

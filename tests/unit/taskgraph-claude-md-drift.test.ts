@@ -3,15 +3,13 @@
  * drift from the code.
  *
  * The guide (repo's .taskgraph/CLAUDE.md and assets/AGENTS.md, the copy
- * `init` ships to users) and the prime rules name CLI commands, flags, MCP
- * tools and slash commands by hand. This extracts those names and asserts
+ * `init` ships to users) and the prime rules name CLI commands, flags
+ * and slash commands by hand. This extracts those names and asserts
  * each one is registered, so a rename or removal fails CI instead of silently
  * misleading agents. The flag check also runs over every user and agent doc
  * (apps/docs, README, docs/, .claude/rules, the plugin's markdown).
  *
- * Lives in the legacy root suite because it needs both the Commander program
- * (apps/cli) and the MCP tool registry (apps/mcp/). Slash commands
- * are checked against the plugin's command files.
+ * Slash commands are checked against the plugin's command files.
  */
 
 import fs from 'node:fs';
@@ -19,10 +17,6 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Command } from 'commander';
 import { setupCLI } from '../../apps/cli/src/program.js';
-import {
-	standardTools,
-	toolRegistry
-} from '../../apps/mcp/src/tools/tool-registry.js';
 import { JSON_OUTPUT_SCHEMA_VERSION } from '../../packages/tm-core/src/common/utils/json-output.js';
 import { PRIME_RULES } from '../../packages/tm-core/src/modules/tasks/utils/prime-context.js';
 import { codeSpans, stripComment } from './doc-code.js';
@@ -97,8 +91,6 @@ describe.each(DOCS)('%s', (docPath) => {
 	const calls = spans.flatMap(invocations);
 	const cliCommands = unique(calls.map((c) => c.command));
 
-	const mcpTools = unique(spans.filter((s) => /^[a-z]+(_[a-z]+)+$/.test(s)));
-
 	const slashCommands = unique(
 		spans.flatMap((s) =>
 			[...s.matchAll(/\/taskgraph:([a-z][a-z-]*)/g)].map((m) => m[1])
@@ -120,11 +112,6 @@ describe.each(DOCS)('%s', (docPath) => {
 
 	it('only uses flags those commands define', () => {
 		expect(unknownFlags(calls)).toEqual([]);
-	});
-
-	it('only names MCP tools the registry registers', () => {
-		const missing = mcpTools.filter((t) => !Object.hasOwn(toolRegistry, t));
-		expect(missing).toEqual([]);
 	});
 
 	it('only names slash commands the plugin ships', () => {
@@ -214,34 +201,6 @@ describe('the plugin skill and hooks', () => {
 	});
 });
 
-describe('other places that state the tool tier counts', () => {
-	const read = (file: string) =>
-		fs.readFileSync(path.join(rootDir, file), 'utf8');
-
-	it('MCP docs tier table and README setup text match the registry', () => {
-		const table = read('apps/docs/capabilities/mcp.mdx');
-		const readme = read('README.md');
-		const row = (tier: string) =>
-			Number(
-				table.match(
-					new RegExp(`\\|\\s*\`${tier}\`[^|]*\\|\\s*(\\d+)\\s*\\|`)
-				)?.[1]
-			);
-		expect(row('standard')).toBe(standardTools.length);
-		expect(row('all')).toBe(Object.keys(toolRegistry).length);
-		expect(Number(readme.match(/`standard` loads (\d+) tools/)?.[1])).toBe(
-			standardTools.length
-		);
-	});
-
-	it('llms-install.md states the standard tier count', () => {
-		const text = read('llms-install.md');
-		expect(Number(text.match(/`standard` \((\d+)\)/)?.[1])).toBe(
-			standardTools.length
-		);
-	});
-});
-
 describe('docs that state the JSON output schemaVersion', () => {
 	const read = (file: string) =>
 		fs.readFileSync(path.join(rootDir, file), 'utf8');
@@ -265,29 +224,6 @@ describe('docs that state the JSON output schemaVersion', () => {
 			).toBe(JSON_OUTPUT_SCHEMA_VERSION);
 		}
 	});
-});
-
-describe('TASKGRAPH_TOOLS=all is documented as full project control', () => {
-	const read = (file: string) =>
-		fs.readFileSync(path.join(rootDir, file), 'utf8');
-	const files = [
-		'llms-install.md',
-		'.claude/rules/mcp.md',
-		'apps/docs/capabilities/mcp.mdx',
-		'apps/docs/capabilities/grok-bot.mdx',
-		'apps/docs/best-practices/configuration-advanced.mdx',
-		'apps/docs/capabilities/github-sync.mdx',
-		'apps/docs/configuration.mdx'
-	];
-
-	it.each(files)(
-		'%s says all gives the MCP host full project control and prefers core or standard',
-		(file) => {
-			const text = read(file);
-			expect(text).toContain('gives the MCP host full project control');
-			expect(text).toContain('`core` or `standard`');
-		}
-	);
 });
 
 describe('every doc that shows taskgraph invocations', () => {

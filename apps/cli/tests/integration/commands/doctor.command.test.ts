@@ -43,8 +43,6 @@ describe('doctor command', () => {
 			env: {
 				...process.env,
 				PATH: bin,
-				// No Claude Code config, so no MCP server from this machine's
-				CLAUDE_CONFIG_DIR: bin,
 				FORCE_COLOR: '0',
 				COLUMNS: '80',
 				TASKGRAPH_SKIP_AUTO_UPDATE: '1',
@@ -88,7 +86,7 @@ describe('doctor command', () => {
 		expect(result.stdout).toContain('/plugin install taskgraph@taskgraph');
 	});
 
-	it('exits 0 when every check passes, and lists the optional MCP server', () => {
+	it('exits 0 when every check passes', () => {
 		fs.mkdirSync(path.join(dir, '.taskgraph'));
 		fs.writeFileSync(path.join(dir, '.taskgraph', 'config.json'), '{}');
 		const plugin = path.join(bin, 'plugin');
@@ -109,9 +107,6 @@ describe('doctor command', () => {
 		expect(result.status).toBe(0);
 		expect(result.stdout).toContain('✓ Claude sign-in  signed in');
 		expect(result.stdout).toContain('✓ Plugin          1.2.3');
-		expect(result.stdout).toContain(
-			'– MCP server      optional; add it with taskgraph init --mcp'
-		);
 	});
 
 	it('prints the checks as JSON with --json', () => {

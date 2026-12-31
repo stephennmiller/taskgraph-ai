@@ -80,8 +80,7 @@ describe('scope-up / scope-down', () => {
 				strength: 'heavy',
 				prompt: 'Security',
 				research: true,
-				tag: 'master',
-				outputType: 'cli'
+				tag: 'master'
 			},
 			expect.any(Object)
 		);

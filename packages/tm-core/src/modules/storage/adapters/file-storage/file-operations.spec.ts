@@ -315,7 +315,7 @@ describe('FileOperations', () => {
 		});
 
 		it('waits out a lock another process holds for a few seconds', async () => {
-			// The CLI next to a busy MCP server waits behind several writes (#697);
+			// The CLI next to a busy loop waits behind several writes (#697);
 			// the old 2.5 s budget gave up
 			await fs.writeFile(testFilePath, JSON.stringify({ count: 0 }));
 			const release = await lockfile.lock(testFilePath, { realpath: false });
@@ -353,8 +353,8 @@ describe('FileOperations', () => {
 		});
 
 		it('takes the file lock once per file, even from several instances', async () => {
-			// One MCP server builds a new FileOperations for every tool call and
-			// runs those calls at the same time (#697). They must share one
+			// One process can hold several FileOperations that write at the same
+			// time (#697). They must share one
 			// in-process queue: two overlapping lock() calls means they are
 			// competing for the file lock and can give up.
 			await fs.writeFile(testFilePath, JSON.stringify({ count: 0 }));

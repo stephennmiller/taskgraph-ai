@@ -29,7 +29,7 @@ export const BUDGETS = [
 
 /**
  * Packages that the commands in BUDGETS must not load: the AI SDKs, markdown
- * rendering, prompts and the MCP server. The timing budgets catch them on a
+ * rendering and prompts. The timing budgets catch them on a
  * fast runner; this catches them deterministically, including when rolldown
  * moves a @tm/core module into a lazy chunk that loads one of them.
  */
@@ -46,17 +46,14 @@ export const HEAVY_PACKAGES = [
 	'inquirer',
 	'@inquirer/',
 	'ajv',
-	'fastmcp',
-	'@modelcontextprotocol/',
 	'date-fns'
 ];
 
 /**
- * The heavy packages, and any MCP server code, among the module URLs a
- * command loaded.
+ * The heavy packages among the module URLs a command loaded.
  *
  * @param {string[]} urls - Resolved module URLs
- * @returns {string[]} The offending package names and dist files, sorted
+ * @returns {string[]} The offending package names, sorted
  */
 export function findHeavyImports(urls) {
 	const found = new Set();
@@ -70,7 +67,6 @@ export function findHeavyImports(urls) {
 		) {
 			found.add(pkg);
 		}
-		if (/\/dist\/mcp-server\.js$/.test(url)) found.add('dist/mcp-server.js');
 	}
 	return [...found].sort();
 }

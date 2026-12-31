@@ -300,13 +300,6 @@ jobs:
           NODE_ENV: test
           CI: true
 
-      - name: Run @tm/mcp tests
-        if: ${{ !cancelled() && needs.parity-changes.outputs.code != 'false' }}
-        run: npm run test -w @tm/mcp
-        env:
-          NODE_ENV: test
-          CI: true
-
       - name: Upload Test Results
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
@@ -361,10 +354,10 @@ jobs:
         run: node .github/scripts/check-startup-time.mjs dist/taskgraph.js 9
 
   # The full suites above run on ubuntu only. This builds on each OS, then runs,
-  # on Node 24 and on the oldest Node that `engines` allows, the CLI smoke tests (the
-  # @tm/cli integration tests that spawn the built CLI for the everyday
-  # commands; list in apps/cli/package.json "test:smoke") and the MCP stdio
-  # smoke test, including the AI-path tests that run the fake `claude`.
+  # on Node 24 and on the oldest Node that `engines` allows, the CLI smoke tests
+  # (the @tm/cli integration tests that spawn the built CLI for the everyday
+  # commands; list in apps/cli/package.json "test:smoke"), including the
+  # AI-path tests that run the fake `claude`.
   smoke:
     name: Smoke (${{ matrix.os }}, Node ${{ matrix.node }})
     runs-on: ${{ matrix.os }}
@@ -420,19 +413,6 @@ jobs:
         env:
           NODE_ENV: test
           CI: true
-
-      - name: MCP smoke test
-        if: ${{ !cancelled() && needs.parity-changes.outputs.code != 'false' }}
-        run: npm run smoke:mcp
-
-      # With a log level set, a tm-core logger built before TASKGRAPH_MCP was set
-      # printed to stdout. get_tasks logs that no complexity report exists (#612).
-      - name: MCP smoke test with debug logging
-        if: ${{ !cancelled() && needs.parity-changes.outputs.code != 'false' }}
-        # node prints the cwd as JSON, so Windows paths keep their backslashes escaped
-        run: npm run smoke:mcp -- --call get_tasks --args "{\"projectRoot\":$(node -p 'JSON.stringify(process.cwd())')}"
-        env:
-          TASKGRAPH_LOG_LEVEL: debug
 
   # Installs the tarball `npm pack` makes, as a user would get it from the
   # registry, and runs the CLI from it. Catches a file missing from "files",
@@ -511,7 +491,7 @@ jobs:
           *) exit "$code" ;;
           esac
 
-  # Runs the scripted CLI and MCP scenarios on the target branch's build and on
+  # Runs the scripted CLI scenarios on the target branch's build and on
   # this PR's build and reports where they differ. Informational: a difference is
   # shown in the job summary and does not fail the PR. Only a scenario that
   # cannot run fails the job.

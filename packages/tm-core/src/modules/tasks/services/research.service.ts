@@ -74,10 +74,6 @@ export interface ResearchInput {
 	history?: ResearchExchange[];
 	/** The active tag when left out */
 	tag?: string;
-	/** The MCP session, for its env */
-	session?: unknown;
-	/** 'cli' or 'mcp', for usage telemetry */
-	outputType?: string;
 }
 
 /** Calls made while researching, so a caller can show progress */
@@ -283,7 +279,7 @@ export class ResearchService {
 
 		// Every ID, file and path is checked before spending an AI call
 		const taskIds = (input.taskIds ?? []).map((id) => String(id).trim());
-		// An empty saveTo means don't save, as legacy MCP treated it
+		// An empty saveTo means don't save
 		const saveTo = input.saveTo?.trim() || undefined;
 		for (const id of [...taskIds, ...(saveTo !== undefined ? [saveTo] : [])]) {
 			if (!isTaskOrSubtaskId(id)) {
@@ -403,12 +399,10 @@ export class ResearchService {
 		);
 		const response = await new AiService(aiConfig.toHost()).generateText({
 			role: 'research',
-			session: input.session,
 			projectRoot,
 			systemPrompt,
 			prompt: userPrompt,
-			commandName: 'research',
-			outputType: input.outputType ?? 'cli'
+			commandName: 'research'
 		});
 		const answer = stripThinking(
 			typeof response?.mainResult === 'string' ? response.mainResult : ''

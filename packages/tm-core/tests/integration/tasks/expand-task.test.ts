@@ -315,7 +315,7 @@ describe('tasks.expand', () => {
 		});
 
 		it.each(['task-complexity.json', 'complexity-report.json'])(
-			'falls back to %s, as the legacy MCP tool did',
+			'falls back to %s',
 			async (name) => {
 				fs.writeFileSync(
 					path.join(projectDir, '.taskgraph', 'reports', name),
@@ -430,32 +430,6 @@ describe('tasks.expand', () => {
 		});
 	});
 
-	describe('keepExpanded (MCP expand_task)', () => {
-		it('refuses a done task', async () => {
-			await expect(
-				tmCore.tasks.expand({ id: '6', keepExpanded: true })
-			).rejects.toThrow('Task 6 is already marked as done');
-		});
-
-		it('leaves a task with subtasks alone unless force', async () => {
-			const kept = await tmCore.tasks.expand({ id: '2', keepExpanded: true });
-			const forced = await tmCore.tasks.expand({
-				id: '2',
-				keepExpanded: true,
-				force: true,
-				num: 2
-			});
-
-			expect(kept).toMatchObject({
-				skipped: 'has-subtasks',
-				hadSubtasks: true
-			});
-			expect(forced).toMatchObject({ hadSubtasks: true });
-			expect(forced.task.subtasks).toHaveLength(2);
-			expect(generateObject).toHaveBeenCalledOnce();
-		});
-	});
-
 	describe('tags', () => {
 		it('expands in the tag given and leaves the others as they were', async () => {
 			await tmCore.tasks.expand({
@@ -486,7 +460,7 @@ describe('tasks.expand', () => {
 			const before = readFile();
 
 			await expect(
-				tmCore.tasks.expand({ id: '3', tag: 'featuer', keepExpanded: true })
+				tmCore.tasks.expand({ id: '3', tag: 'featuer' })
 			).rejects.toMatchObject({
 				message: 'Tag "featuer" not found',
 				hint: 'Run `taskgraph tags` to see your tags'

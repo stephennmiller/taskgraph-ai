@@ -151,53 +151,6 @@ The AI is given the PRD's headings and picks one per task; an answer that matche
 | `expand`         | Parent task metadata is preserved; subtasks inherit `source` only |
 | `update-subtask` | Subtask metadata is preserved                                |
 | Manual edit      | You can add/modify metadata directly in tasks.json           |
-| MCP (with flag)  | Use the `metadata` parameter to explicitly update metadata   |
-
-### Updating Metadata via MCP
-
-The `update_task` and `update_subtask` MCP tools support a `metadata` parameter for updating task metadata. This feature is disabled by default for safety.
-
-**To enable MCP metadata updates:**
-
-Add `TASKGRAPH_ALLOW_METADATA_UPDATES=true` to your MCP server environment configuration in `.mcp.json`:
-
-```json
-{
-  "mcpServers": {
-    "taskgraph-ai": {
-      "command": "npx",
-      "args": ["-y", "taskgraph-ai@<version>"],
-      "env": {
-        "TASKGRAPH_ALLOW_METADATA_UPDATES": "true"
-      }
-    }
-  }
-}
-```
-
-Replace `<version>` with the one `taskgraph --version` prints, or let `taskgraph init --mcp` write the entry.
-
-**Usage example:**
-
-```javascript
-// Update task metadata (merges with existing)
-update_task({
-  id: "1",
-  projectRoot: "/path/to/project",
-  metadata: '{"githubIssue": 42, "sprint": "Q1-S3"}'
-})
-
-// Update only metadata (no prompt required)
-update_task({
-  id: "1",
-  projectRoot: "/path/to/project",
-  metadata: '{"status": "reviewed"}'
-})
-```
-
-<Note>
-  The `metadata` parameter accepts a JSON string. The new metadata is merged with existing metadata, allowing you to update specific fields without losing others.
-</Note>
 
 ## Commands that read and change tasks
 

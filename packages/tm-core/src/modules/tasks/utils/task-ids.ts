@@ -3,7 +3,7 @@
  *
  * tasks.json stores task and subtask IDs as strings, but older files may hold
  * numbers and leave a subtask's `parentId` out. Everything @tm/core hands to the
- * CLI and MCP gives IDs as strings:
+ * CLI gives IDs as strings:
  *  - a task's `id` and `dependencies` are strings
  *  - a subtask's `id` is a string, and `parentId` is its task's ID
  *

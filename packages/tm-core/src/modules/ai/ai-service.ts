@@ -64,14 +64,12 @@ export interface AiServiceHost {
 
 export interface AiServiceParams {
 	role: string;
-	session?: unknown;
 	projectRoot?: string | null;
 	systemPrompt?: string;
 	prompt?: string;
 	schema?: unknown;
 	objectName?: string;
 	commandName?: string;
-	outputType?: string;
 	experimental_transform?: unknown;
 	[key: string]: unknown;
 }
@@ -99,7 +97,6 @@ export interface AiUsageParams {
 	inputTokens?: number;
 	outputTokens?: number;
 	cachedInputTokens?: number;
-	outputType?: string;
 }
 
 export interface AiTagInfo {
@@ -183,25 +180,24 @@ export class AiService {
 	}
 
 	generateText(params: AiServiceParams): Promise<AiServiceResult> {
-		return this.run('generateText', { outputType: 'cli', ...params });
+		return this.run('generateText', params);
 	}
 
 	// Usage for a stream is only known once it ends; callers rebuild telemetry then
 	streamText(params: AiServiceParams): Promise<AiServiceResult> {
-		return this.run('streamText', { outputType: 'cli', ...params });
+		return this.run('streamText', params);
 	}
 
 	async streamObject(params: AiServiceParams): Promise<AiServiceResult> {
 		if (!params.schema) {
 			throw new Error('streamObject requires a schema parameter');
 		}
-		return this.run('streamObject', { outputType: 'cli', ...params });
+		return this.run('streamObject', params);
 	}
 
 	generateObject(params: AiServiceParams): Promise<AiServiceResult> {
 		return this.run('generateObject', {
 			objectName: 'generated_object',
-			outputType: 'cli',
 			...params
 		});
 	}
@@ -432,15 +428,12 @@ export class AiService {
 	): Promise<AiServiceResult> {
 		const {
 			role: initialRole,
-			// Left out of what the provider gets; AiConfig reads its env, not this
-			session,
 			projectRoot,
 			systemPrompt,
 			prompt,
 			schema,
 			objectName,
 			commandName,
-			outputType,
 			experimental_transform,
 			...restApiParams
 		} = params;
@@ -449,7 +442,6 @@ export class AiService {
 			log('debug', `${serviceType}Service called`, {
 				role: initialRole,
 				commandName,
-				outputType,
 				projectRoot
 			});
 		}
@@ -568,8 +560,7 @@ export class AiService {
 						modelId,
 						inputTokens: providerResponse.usage.inputTokens,
 						outputTokens: providerResponse.usage.outputTokens,
-						cachedInputTokens: providerResponse.usage.cachedInputTokens,
-						outputType
+						cachedInputTokens: providerResponse.usage.cachedInputTokens
 					});
 				} else if (!isStream && userId && providerResponse) {
 					log(

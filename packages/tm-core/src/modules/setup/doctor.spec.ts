@@ -24,12 +24,11 @@ afterEach(() => {
 	}
 });
 
-/** A TaskGraph project, optionally with a .mcp.json */
-function project(mcp?: object): string {
+/** A TaskGraph project */
+function project(): string {
 	const root = tempDir('tg-doctor-project-');
 	fs.mkdirSync(path.join(root, '.taskgraph'));
 	fs.writeFileSync(path.join(root, '.taskgraph', 'config.json'), '{}');
-	if (mcp) fs.writeFileSync(path.join(root, '.mcp.json'), JSON.stringify(mcp));
 	return root;
 }
 
@@ -81,11 +80,7 @@ const byName = (checks: DoctorCheck[]) =>
 
 describe('runDoctor', () => {
 	it('passes a complete setup', async () => {
-		const root = project({
-			mcpServers: {
-				'taskgraph-ai': { command: 'npx', args: ['-y', 'taskgraph-ai'] }
-			}
-		});
+		const root = project();
 		const pluginPath = installedPlugin({
 			version: '0.58.0',
 			metadata: { taskgraphCli: '>=0.57.2' }
@@ -116,8 +111,7 @@ describe('runDoctor', () => {
 			{ name: 'tasks', status: 'skip' },
 			// Not a Git repository: no merge driver to check
 			{ name: 'merge-driver', status: 'skip' },
-			{ name: 'plugin', status: 'pass', detail: '0.58.0' },
-			{ name: 'mcp', status: 'pass', detail: '.mcp.json' }
+			{ name: 'plugin', status: 'pass', detail: '0.58.0' }
 		]);
 	});
 
@@ -260,7 +254,7 @@ describe('runDoctor', () => {
 		});
 	});
 
-	it('fails outside a project and leaves the MCP check out', async () => {
+	it('fails outside a project', async () => {
 		const dir = tempDir('tg-doctor-none-');
 
 		const report = await runDoctor({
@@ -275,49 +269,6 @@ describe('runDoctor', () => {
 			status: 'fail',
 			detail: dir,
 			problem: 'not-found'
-		});
-		expect(checks.mcp).toEqual({ name: 'mcp', status: 'skip' });
-	});
-
-	it('finds the MCP server in Claude Code config, for this project or all', async () => {
-		const root = project();
-		const configFile = path.join(tempDir('tg-doctor-home-'), '.claude.json');
-		const server = { command: 'npx', args: ['-y', 'taskgraph-ai'] };
-		const mcpFrom = async (config: object, projectPath = root) => {
-			fs.writeFileSync(configFile, JSON.stringify(config));
-			const report = await runDoctor({
-				projectPath,
-				nodeVersion: '22.19.0',
-				run: noClaude,
-				claudeConfigFile: configFile
-			});
-			return byName(report.checks).mcp;
-		};
-
-		// Claude Code keys projects by the real path, with / on Windows
-		const linked = path.join(tempDir('tg-doctor-link-'), 'project');
-		fs.symlinkSync(root, linked, 'junction');
-		const realKey = fs.realpathSync(root).replace(/\\/g, '/');
-		expect(
-			(
-				await mcpFrom(
-					{ projects: { [realKey]: { mcpServers: { tg: server } } } },
-					linked
-				)
-			).status
-		).toBe('pass');
-
-		expect(
-			await mcpFrom({ projects: { [root]: { mcpServers: { tg: server } } } })
-		).toEqual({
-			name: 'mcp',
-			status: 'pass',
-			detail: 'Claude Code, this project'
-		});
-		expect(await mcpFrom({ mcpServers: { 'taskgraph-ai': server } })).toEqual({
-			name: 'mcp',
-			status: 'pass',
-			detail: 'Claude Code, all projects'
 		});
 	});
 
@@ -388,21 +339,6 @@ describe('runDoctor', () => {
 			expect(fs.readFileSync(path.join(root, '.gitattributes'), 'utf8')).toBe(
 				'*.json merge=union'
 			);
-		});
-	});
-
-	it('treats a missing MCP server as optional, not a failure', async () => {
-		const report = await runDoctor({
-			projectPath: project({ mcpServers: { other: { args: ['x'] } } }),
-			claudeConfigFile: path.join(tempDir('tg-doctor-home-'), '.claude.json'),
-			nodeVersion: '22.19.0',
-			run: claude({ version: '2.1.309', auth: { loggedIn: true }, plugins: [] })
-		});
-
-		expect(byName(report.checks).mcp).toEqual({
-			name: 'mcp',
-			status: 'skip',
-			problem: 'not-set-up'
 		});
 	});
 

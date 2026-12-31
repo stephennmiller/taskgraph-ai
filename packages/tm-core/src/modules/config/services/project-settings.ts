@@ -1,7 +1,6 @@
 /**
- * @fileoverview The settings `models` and `lang` (and their MCP tools) read
- * and change: each role's Claude Code model and the response language.
- * Results keep the `{ success, data | error }` shape the MCP replies carry.
+ * @fileoverview The settings `models` and `lang` read and change: each
+ * role's Claude Code model and the response language.
  */
 
 import fs from 'node:fs';
@@ -185,71 +184,47 @@ export function setModel(
 	role: string,
 	modelId: unknown
 ): SettingResult<SetModelData> {
-	return setModels(projectRoot, [
-		[role, modelId]
-	]) as SettingResult<SetModelData>;
-}
-
-/**
- * Set each given role's model as setModel does. Every role and model is
- * checked first, so one bad one sets none, then all are saved together.
- * A single role replies as setModel does.
- */
-export function setModels(
-	projectRoot: string,
-	requested: [role: string, modelId: unknown][]
-): SettingResult<SetModelData | { models: SetModelData[]; message: string }> {
 	assertConfigPresent(projectRoot);
 	const provider = CUSTOM_PROVIDERS.CLAUDE_CODE;
 	const supported = getAvailableModels().filter((m) => m.provider === provider);
-	const checked: [string, AvailableModel][] = [];
-	for (const [role, modelId] of requested) {
-		if (!MODEL_ROLES.includes(role as AiRole)) {
-			return failure(
-				'INVALID_ROLE',
-				`Invalid role: ${role}. Must be one of: ${MODEL_ROLES.join(', ')}.`
-			);
-		}
-		if (typeof modelId !== 'string' || modelId.trim() === '') {
-			return failure(
-				'INVALID_MODEL_ID',
-				`Invalid model ID: ${modelId}. Must be a non-empty string.`
-			);
-		}
-		const model = supported.find((m) => m.id === modelId);
-		if (!model) {
-			return failure(
-				'MODEL_NOT_FOUND',
-				`Model ID "${modelId}" is not supported. TaskGraph uses Claude Code; valid models: ${supported.map((m) => m.id).join(', ')}.`
-			);
-		}
-		checked.push([role, model]);
+	if (!MODEL_ROLES.includes(role as AiRole)) {
+		return failure(
+			'INVALID_ROLE',
+			`Invalid role: ${role}. Must be one of: ${MODEL_ROLES.join(', ')}.`
+		);
+	}
+	if (typeof modelId !== 'string' || modelId.trim() === '') {
+		return failure(
+			'INVALID_MODEL_ID',
+			`Invalid model ID: ${modelId}. Must be a non-empty string.`
+		);
+	}
+	const model = supported.find((m) => m.id === modelId);
+	if (!model) {
+		return failure(
+			'MODEL_NOT_FOUND',
+			`Model ID "${modelId}" is not supported. TaskGraph uses Claude Code; valid models: ${supported.map((m) => m.id).join(', ')}.`
+		);
 	}
 
 	const written = updateProjectConfig(projectRoot, (config) => {
 		config.models ??= {};
-		for (const [role, model] of checked) {
-			// Keep existing params like temperature
-			const entry = { ...config.models[role], provider, modelId: model.id };
-			delete entry.baseURL;
-			if (model.max_tokens) entry.maxTokens = model.max_tokens;
-			config.models[role] = entry;
-		}
+		// Keep existing params like temperature
+		const entry = { ...config.models[role], provider, modelId: model.id };
+		delete entry.baseURL;
+		if (model.max_tokens) entry.maxTokens = model.max_tokens;
+		config.models[role] = entry;
 	});
 	if (!written.success) return written;
 
-	const models = checked.map(([role, model]) => ({
-		role,
-		provider,
-		modelId: model.id,
-		message: `Successfully set ${role} model to ${model.id} (Provider: ${provider})`
-	}));
 	return {
 		success: true,
-		data:
-			models.length === 1
-				? models[0]
-				: { models, message: models.map((m) => m.message).join('. ') }
+		data: {
+			role,
+			provider,
+			modelId: model.id,
+			message: `Successfully set ${role} model to ${model.id} (Provider: ${provider})`
+		}
 	};
 }
 

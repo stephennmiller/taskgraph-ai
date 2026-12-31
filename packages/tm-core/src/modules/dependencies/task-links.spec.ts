@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import type { Task } from '../../common/types/index.js';
 import { selectNextTask } from '../tasks/utils/next-task.js';
 import { blockedCount, criticalPath, findCycles } from './dependency-graph.js';
-import { withoutReservedMetadata } from './dependency-provenance.js';
 import { explainBlockers } from './explain-blockers.js';
 import {
 	findDanglingLinks,
@@ -147,12 +146,6 @@ describe('writing links', () => {
 		expect(
 			removeTaskLink({ taskLinks: { '3': 'related' } }, 3)
 		).toBeUndefined();
-	});
-
-	it('is reserved, so --metadata on update cannot overwrite it', () => {
-		expect(
-			withoutReservedMetadata({ taskLinks: { '1': 'related' }, owner: 'sam' })
-		).toEqual({ owner: 'sam' });
 	});
 });
 

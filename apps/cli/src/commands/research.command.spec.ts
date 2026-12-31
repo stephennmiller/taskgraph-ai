@@ -103,8 +103,7 @@ describe('research', () => {
 				saveTo: '3',
 				saveToFile: true,
 				saveAs: path.resolve(process.cwd(), 'notes.md'),
-				tag: 'feature',
-				outputType: 'cli'
+				tag: 'feature'
 			},
 			expect.any(Object)
 		);

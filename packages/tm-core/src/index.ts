@@ -94,7 +94,7 @@ export * from './modules/codebase/index.js';
 // Setup checks (`taskgraph doctor`, plugin and CLI versions)
 export * from './modules/setup/index.js';
 
-// Setting up a project (`taskgraph init`, MCP `initialize_project`)
+// Setting up a project (`taskgraph init`)
 export * from './modules/init/index.js';
 
 // Zod schemas for validation
@@ -192,7 +192,7 @@ export type {
 	ProgressSyncResult
 } from './modules/github/index.js';
 
-// ========== Advanced API (for CLI/Extension/MCP) ==========
+// ========== Advanced API (for the CLI) ==========
 
 // Git - Advanced
 export * from './modules/git/merge-driver/index.js';
@@ -218,7 +218,6 @@ export {
 	shellRunsUnderClaudeCode,
 	type EnvMap
 } from './modules/config/services/project-env.js';
-export { readCurrentTag } from './modules/config/services/runtime-state-manager.service.js';
 
 // The tag names add-tag accepts
 export {
@@ -333,12 +332,7 @@ export type { RemoveTasksResult } from './modules/tasks/services/task-removal.se
 export { promotedSubtaskDescription } from './modules/tasks/utils/index.js';
 
 // Which fields of each task a listing returns
-export {
-	DEFAULT_TASK_FIELDS,
-	parseTaskFields,
-	selectTaskFields,
-	withFullSubtaskIds
-} from './modules/tasks/utils/index.js';
+export { withFullSubtaskIds } from './modules/tasks/utils/index.js';
 
 // Acceptance criteria and the Definition of Done
 export {
@@ -346,7 +340,6 @@ export {
 	normalizeDefinitionOfDone,
 	buildChecklist,
 	applyChecklistChanges,
-	checkDoneGate,
 	getUncheckedCriteria,
 	parseChecklistNumbers,
 	setGeneratedCriteria,
@@ -438,7 +431,6 @@ export type {
 	ComplexityAnalysisItem,
 	ComplexityReportFile
 } from './modules/tasks/services/analyze-complexity.service.js';
-export { countComplexity } from './modules/tasks/services/analyze-complexity.service.js';
 export { withoutPlaceholders } from './modules/reports/managers/complexity-report-manager.js';
 
 // ========== Update subtask ==========
@@ -474,7 +466,6 @@ export {
 	DEFAULT_PROJECT_CONFIG,
 	dropOldNumTasksDefault,
 	readConfigJson,
-	readLogLevel,
 	toSavedConfig,
 	UNREADABLE_CONFIG,
 	writeSplitConfig

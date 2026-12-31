@@ -1,7 +1,7 @@
 /**
  * @fileoverview Next-task selection
- * One rule for which task or subtask to work on next, shared by the service
- * and the legacy scripts so the CLI, MCP and list view never disagree.
+ * One rule for which task or subtask to work on next, shared so
+ * `next`, the list view and the loop never disagree.
  */
 
 import {

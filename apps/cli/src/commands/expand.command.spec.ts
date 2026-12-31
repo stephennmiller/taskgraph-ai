@@ -84,8 +84,7 @@ describe('expand', () => {
 				prompt: 'Use Postgres',
 				force: true,
 				complexityReportPath: '/test/project/reports/r.json',
-				tag: 'master',
-				outputType: 'cli'
+				tag: 'master'
 			},
 			expect.any(Object)
 		);

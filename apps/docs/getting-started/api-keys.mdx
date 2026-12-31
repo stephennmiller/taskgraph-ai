@@ -4,7 +4,7 @@ sidebarTitle: "Authentication"
 description: "TaskGraph runs on your signed-in Claude Code. No provider API keys are needed."
 ---
 
-TaskGraph runs every AI call through [Claude Code](https://docs.claude.com/en/docs/claude-code). If `claude` works in your terminal, TaskGraph works. There are no provider accounts to create and no API keys to add to `.env` or `.mcp.json`.
+TaskGraph runs every AI call through [Claude Code](https://docs.claude.com/en/docs/claude-code). If `claude` works in your terminal, TaskGraph works. There are no provider accounts to create and no API keys to add to `.env`.
 
 ## Sign in to Claude Code
 
@@ -18,29 +18,9 @@ Run it once and follow the sign-in prompts. TaskGraph then uses that session.
 
 By default TaskGraph withholds `ANTHROPIC_API_KEY` from Claude Code, so Claude Code uses its own sign-in. If you want TaskGraph's AI calls billed to a specific Anthropic API key instead, set `CLAUDE_CODE_API_KEY`. When it is set, it is used exclusively.
 
-<CodeGroup>
-
-```bash Shell
+```bash
 export CLAUDE_CODE_API_KEY="sk-ant-api03-your-key-here"
 ```
-
-```json .mcp.json
-{
-  "mcpServers": {
-    "taskgraph-ai": {
-      "command": "npx",
-      "args": ["-y", "taskgraph-ai@<version>"],
-      "env": {
-        "CLAUDE_CODE_API_KEY": "sk-ant-api03-your-key-here"
-      }
-    }
-  }
-}
-```
-
-</CodeGroup>
-
-Replace `<version>` with the one `taskgraph --version` prints, or let `taskgraph init --mcp` write the entry.
 
 This is the only API key TaskGraph reads, and it is optional.
 

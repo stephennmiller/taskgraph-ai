@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * A stand-in for the Claude Code executable, so the built CLI and MCP server
+ * A stand-in for the Claude Code executable, so the built CLI
  * can run AI commands without a real model.
  *
  * ai-sdk-provider-claude-code starts `claude` with stream-json on stdin and

@@ -25,7 +25,6 @@
  */
 
 import type { Task, TaskStatus } from '../../common/types/index.js';
-import { DEFAULT_BOTTLENECK_LIMIT } from './dependency-analysis.js';
 import {
 	type Bottleneck,
 	bottlenecks,
@@ -35,6 +34,9 @@ import {
 } from './dependency-graph.js';
 import { getDependencySource } from './dependency-provenance.js';
 import { type ParallelWaves, parallelWaves } from './parallel-waves.js';
+
+/** How many bottlenecks a tree names */
+const DEFAULT_BOTTLENECK_LIMIT = 5;
 
 export interface DependencyTreeNode {
 	id: string;

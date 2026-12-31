@@ -51,7 +51,6 @@ function isMainTask(taskId: string): boolean {
 
 /**
  * Zod schema for any task ID (main task or subtask)
- * Safe to use in MCP tool schemas (no transform)
  *
  * @example
  * ```typescript
@@ -67,7 +66,6 @@ export const TaskIdSchema = z.string().trim().refine(isValidTaskIdFormat, {
 
 /**
  * Zod schema for main task IDs only (no subtasks)
- * Safe to use in MCP tool schemas (no transform)
  *
  * @example
  * ```typescript

@@ -15,7 +15,7 @@ npm run turbo:typecheck           # run before pushing
 npm run typecheck:root            # root tsc: scripts/dev.js and evals/, which no workspace covers; CI runs it
 npm run format-check              # Biome format and import order; `npm run format` to fix
 npm run knip                      # unused files, exports and dependencies; CI runs it
-npm run test -w @tm/core          # one package (also @tm/cli, @tm/mcp); coverage off
+npm run test -w @tm/core          # one package (also @tm/cli); coverage off
 npm run test:coverage -w @tm/core # coverage and the 80% thresholds; CI runs this; Vitest
 npm test                          # root tests/ suite: repo-level checks (Vitest, vitest.root.config.ts)
 npm run evals                     # real-model plan evals (parse-prd, expand, analyze-complexity); not in CI
@@ -94,7 +94,6 @@ Structure tests as Arrange, Act, Assert.
 
 - **@tm/core**: Mock only external I/O (APIs, filesystem). Use real internal services.
 - **apps/cli**: Mock tm-core responses. Use real Commander/chalk/inquirer/other npm packages (test display logic).
-- **apps/mcp**: Mock tm-core responses. Use real MCP framework (test response formatting).
 
 **Integration tests** (`tests/integration/` - test multiple units together):
 
@@ -117,7 +116,7 @@ Structure tests as Arrange, Act, Assert.
 ### Workspaces
 
 - `packages/tm-core` (`@tm/core`): all business logic
-- `apps/cli` (`@tm/cli`), `apps/mcp` (`@tm/mcp`): thin presentation layers over tm-core
+- `apps/cli` (`@tm/cli`): thin presentation layer over tm-core
 - `packages/tm-profiles` (`@tm/profiles`): `pruneLegacySlashCommands`, which removes the files older `init` runs wrote to `.claude/commands/tm`. Slash commands live only in the plugin
 - `packages/claude-code-plugin`: the Claude Code plugin (`commands/`, `agents/`, `skills/`, `.claude-plugin/plugin.json`), Markdown and JSON only, no hooks, no `package.json` and no `allowed-tools` beyond Read/Grep/Glob/LS, because the Claude plugin directory refuses those from an unverified org (`manifest.test.ts` checks)
 - `packages/claude-code-hooks`: the `taskgraph-hooks` plugin, POSIX shell and JSON. Each hook is a script in `hooks/` that `hooks.json` runs by name (`sh "${CLAUDE_PLUGIN_ROOT}/hooks/<name>.sh"`; the plugin validator rejects inline commands), tested in `tests/unit/packages/claude-code-plugin/`
@@ -127,7 +126,7 @@ Structure tests as Arrange, Act, Assert.
 
 ### Business Logic Separation
 
-**CRITICAL RULE**: ALL business logic must live in `@tm/core`, NOT in presentation layers.
+**CRITICAL RULE**: ALL business logic must live in `@tm/core`, NOT in the CLI.
 
 - **`@tm/core`** (packages/tm-core/):
   - Contains ALL business logic, domain models, services, and utilities
@@ -141,24 +140,16 @@ Structure tests as Arrange, Act, Assert.
   - Handles CLI-specific concerns: argument parsing, output formatting, user prompts
   - NO business logic, NO data transformations, NO calculations
 
-- **`@tm/mcp`** (apps/mcp/):
-  - Thin presentation layer ONLY
-  - Calls tm-core methods and returns MCP-formatted responses
-  - Handles MCP-specific concerns: tool schemas, parameter validation, response formatting
-  - NO business logic, NO data transformations, NO calculations
-
 **Examples of violations to avoid:**
 
-- ❌ Creating helper functions in CLI/MCP to parse task IDs → Move to tm-core
-- ❌ Data transformation logic in CLI/MCP → Move to tm-core
-- ❌ Validation logic in CLI/MCP → Move to tm-core
-- ❌ Duplicating logic across CLI and MCP → Implement once in tm-core
+- ❌ Creating helper functions in the CLI to parse task IDs → Move to tm-core
+- ❌ Data transformation logic in the CLI → Move to tm-core
+- ❌ Validation logic in the CLI → Move to tm-core
 
 **Correct approach:**
 
 - ✅ Add method to TasksDomain: `tasks.get(taskId)` (automatically handles task and subtask IDs)
 - ✅ CLI calls: `await tmCore.tasks.get(taskId)` (supports "1" and "1.2")
-- ✅ MCP calls: `await tmCore.tasks.get(taskId)` (same intelligent ID parsing)
 - ✅ Single source of truth in tm-core
 
 ## Code Quality

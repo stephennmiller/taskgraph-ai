@@ -227,12 +227,10 @@ export class AiConfig {
 	 * turns it off, never for research (web tools only), and only with
 	 * Claude Code as the main provider.
 	 */
-	hasCodebaseAnalysis(useResearch: boolean, session?: unknown): boolean {
+	hasCodebaseAnalysis(useResearch: boolean): boolean {
 		const name = 'TASKGRAPH_ENABLE_CODEBASE_ANALYSIS';
-		// The MCP session's env, then the shell, then the project's .env (allowlisted)
-		const flag =
-			(session as { env?: Record<string, string> })?.env?.[name] ||
-			readProjectEnv(this.projectRoot)[name];
+		// The shell, then the project's .env (allowlisted)
+		const flag = readProjectEnv(this.projectRoot)[name];
 		const enabled = flag
 			? flag.toLowerCase() === 'true' || flag === '1'
 			: this.raw.global?.enableCodebaseAnalysis !== false;

@@ -1,6 +1,6 @@
 /**
  * @fileoverview tasks.get with a subtask status filter against a real
- * tasks.json: `show --status`, `show --json` and MCP get_task share it, so
+ * tasks.json: `show --status` and `show --json` share it, so
  * each takes several statuses and refuses an unknown one (#1070)
  */
 

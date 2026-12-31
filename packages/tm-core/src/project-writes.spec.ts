@@ -4,8 +4,8 @@
  * makeProjectDir, removeProjectFile or renameProjectFile
  * (storage/adapters/file-storage/file-operations.ts), which refuse a
  * symlinked file or folder. Writers that placed those checks by hand kept
- * forgetting one (GHSA-62pv, #1072). Covers tm-core, the CLI, the MCP
- * server and tm-profiles (#1123).
+ * forgetting one (GHSA-62pv, #1072). Covers tm-core, the CLI
+ * and tm-profiles (#1123).
  */
 
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
@@ -104,9 +104,7 @@ describe('project file writes', () => {
 		).toEqual([2]);
 		expect(directWrites(`${fs}await tmCore.tags.rename(a, b);`)).toEqual([]);
 		expect(directWrites('await unlink(issue);')).toEqual([]);
-		expect(SCANNED).toEqual(
-			expect.arrayContaining(['apps/cli/src', 'apps/mcp/src'])
-		);
+		expect(SCANNED).toContain('apps/cli/src');
 	});
 
 	it('go through writeProjectFile outside the allowed files', () => {

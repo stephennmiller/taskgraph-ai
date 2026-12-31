@@ -1,7 +1,7 @@
 /**
  * @fileoverview `taskgraph doctor`: checks that each setup step worked.
- * Setup is several steps (npm install, `init`, two `/plugin` commands, an
- * optional MCP server), and a missing one otherwise shows up only when a
+ * Setup is several steps (npm install, `init`, two `/plugin` commands),
+ * and a missing one otherwise shows up only when a
  * slash command fails mid-conversation.
  *
  * Returns data only; the CLI words it. Claude Code is asked through its own
@@ -13,7 +13,6 @@
 
 import { execFile } from 'node:child_process';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import {
 	NODE_VERSION_RANGE,
@@ -32,7 +31,6 @@ import {
 	type DoctorRepair,
 	repairTasks
 } from './doctor-data.js';
-import { launchesTaskGraphPackage } from './mcp-server.js';
 import { readPluginManifest } from './plugin-manifest.js';
 import { satisfiesMinimum } from './version-range.js';
 
@@ -47,8 +45,7 @@ export type DoctorCheckName =
 	| 'tasks'
 	/** `.gitattributes` routes tasks.json to the merge driver this clone's git config defines */
 	| 'merge-driver'
-	| 'plugin'
-	| 'mcp';
+	| 'plugin';
 
 /** `skip`: not checked (it depends on a failed check), or optional and unset */
 export type DoctorStatus = 'pass' | 'fail' | 'skip';
@@ -61,10 +58,7 @@ export type DoctorProblem =
 	/** The optional plugin isn't installed in Claude Code */
 	| 'not-installed'
 	| 'disabled'
-	/**
-	 * The optional MCP server isn't in the project's .mcp.json, or this
-	 * clone has no merge driver for the `.gitattributes` line
-	 */
+	/** This clone has no merge driver for the `.gitattributes` line */
 	| 'not-set-up'
 	/** A data file doesn't parse, or the tasks break a rule: see `findings` */
 	| 'invalid';
@@ -110,8 +104,6 @@ export interface DoctorOptions {
 	nodeVersion?: string;
 	cliVersion?: string;
 	run?: CommandRunner;
-	/** Claude Code's `.claude.json`; defaults to the one in CLAUDE_CONFIG_DIR or home */
-	claudeConfigFile?: string;
 	/** The Claude Code bundled with the Agent SDK, null for none; defaults to the installed one */
 	bundledClaude?: string | null;
 	/** Repair what has one safe answer: tasks.json, the merge driver (`doctor --fix`) */
@@ -290,48 +282,6 @@ function samePath(a: string, b: string): boolean {
 	return pathForms(a).some((form) => forms.has(form));
 }
 
-type McpServers = Record<string, unknown> | undefined;
-
-const launchesTaskGraph = (servers: McpServers) =>
-	Object.values(servers ?? {}).some(launchesTaskGraphPackage);
-
-/** Claude Code's own config file, which holds user- and local-scope MCP servers */
-function claudeConfigFile(): string {
-	const dir = process.env.CLAUDE_CONFIG_DIR || os.homedir();
-	return path.join(dir, '.claude.json');
-}
-
-/**
- * The optional MCP server, wherever Claude Code reads it from: the project's
- * .mcp.json (`taskgraph init --mcp`), or Claude Code's config for this
- * project or for every project (`claude mcp add`). Read from the files,
- * because `claude mcp get` starts the server to health-check it.
- */
-function checkMcp(root: string, configFile: string): DoctorCheck {
-	const project = parseJson(readText(path.join(root, '.mcp.json'))) as
-		| { mcpServers?: McpServers }
-		| undefined;
-	if (launchesTaskGraph(project?.mcpServers)) {
-		return { name: 'mcp', status: 'pass', detail: '.mcp.json' };
-	}
-	const claudeConfig = parseJson(readText(configFile)) as
-		| {
-				mcpServers?: McpServers;
-				projects?: Record<string, { mcpServers?: McpServers } | undefined>;
-		  }
-		| undefined;
-	const projectServers = pathForms(root).map(
-		(key) => claudeConfig?.projects?.[key]?.mcpServers
-	);
-	if (projectServers.some(launchesTaskGraph)) {
-		return { name: 'mcp', status: 'pass', detail: 'Claude Code, this project' };
-	}
-	if (launchesTaskGraph(claudeConfig?.mcpServers)) {
-		return { name: 'mcp', status: 'pass', detail: 'Claude Code, all projects' };
-	}
-	return { name: 'mcp', status: 'skip', problem: 'not-set-up' };
-}
-
 /**
  * The `data-files` and `tasks` checks. With `fix`, findings marked fixable
  * are repaired first, but only when every data file parses: a file doctor
@@ -412,17 +362,9 @@ function checkMergeDriver(root: string, fix: boolean): DoctorCheck {
 	return { name: 'merge-driver', status: 'fail', problem: 'not-set-up' };
 }
 
-function readText(file: string): string | null {
-	try {
-		return fs.readFileSync(file, 'utf8');
-	} catch {
-		return null;
-	}
-}
-
 /**
  * Check Node, Claude Code and its sign-in, the project and its data files
- * and tasks (doctor-data.ts), its merge driver, the plugin and the MCP server. Checks that
+ * and tasks (doctor-data.ts), its merge driver and the plugin. Checks that
  * need Claude Code are skipped when it's missing.
  */
 export async function runDoctor(
@@ -475,10 +417,7 @@ export async function runDoctor(
 			: { name: 'merge-driver', status: 'skip' },
 		claudeFound
 			? checkPlugin(pluginList, cliVersion, root)
-			: { name: 'plugin', status: 'skip' },
-		inProject
-			? checkMcp(root, options.claudeConfigFile ?? claudeConfigFile())
-			: { name: 'mcp', status: 'skip' }
+			: { name: 'plugin', status: 'skip' }
 	];
 	return {
 		checks,

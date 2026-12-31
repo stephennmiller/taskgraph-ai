@@ -44,16 +44,14 @@ describe('parity-paths.txt', () => {
 		'packages/tm-profiles/src/index.ts',
 		'packages/build-config/src/tsdown.base.ts',
 		'apps/cli/src/index.ts',
-		'apps/mcp/src/index.ts',
 		'apps/cli/tests/parity/compare-builds.mjs',
-		'apps/mcp/tests/smoke/mcp-stdio.smoke.mjs',
 		'.github/scripts/run-parity.sh',
 		'.github/scripts/parity-paths.txt',
 		'.github/workflows/ci.yml',
 		'tsdown.config.ts',
 		'package.json',
 		'packages/tm-core/package.json',
-		'apps/mcp/package.json',
+		'apps/cli/package.json',
 		'package-lock.json'
 	])('runs the comparison for %s', (file) => {
 		expect(fs.existsSync(path.join(root, file))).toBe(true);
@@ -100,12 +98,10 @@ describe('test-paths.txt', () => {
 
 	it.each([
 		'apps/cli/tests/integration/parity-paths.test.ts',
-		'apps/mcp/vitest.config.ts',
 		'packages/tm-core/tests/fixtures/taskmaster-project',
 		'packages/tm-profiles/package.json',
 		'.github/scripts/pack-smoke.sh',
 		'.github/scripts/check-startup-time.mjs',
-		'.mcp.json',
 		'turbo.json',
 		'tsconfig.json',
 		'vitest.config.ts',

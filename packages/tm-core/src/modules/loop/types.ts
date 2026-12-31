@@ -19,7 +19,7 @@ export type LoopPreset =
 
 /**
  * Output callbacks for loop execution.
- * These allow the caller (CLI/MCP) to handle presentation while
+ * These allow the caller (the CLI) to handle presentation while
  * the service stays focused on business logic.
  *
  * Callback modes:
@@ -104,7 +104,7 @@ export interface LoopConfig {
 	 */
 	resumeMaxContextTokens?: number;
 	/**
-	 * Output callbacks for presentation layer (CLI/MCP).
+	 * Output callbacks for presentation layer (the CLI).
 	 * If not provided, the service runs silently (no console output).
 	 */
 	callbacks?: LoopOutputCallbacks;

@@ -2,7 +2,6 @@
  * @fileoverview A tasks.json that says 'completed' (the older spelling of
  * 'done') loads: list and next read it as 'done', and the next save writes
  * 'done' back. So does a task restored from an archive.json that says it.
- * The MCP side is in apps/mcp next-task-completed.tool.test.ts.
  */
 
 import * as fs from 'node:fs';

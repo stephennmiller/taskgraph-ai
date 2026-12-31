@@ -1,7 +1,0 @@
-{
-	"command": "npx",
-	"args": ["-y", "taskgraph-ai@<version>"],
-	"env": {
-		"TASKGRAPH_TOOLS": "get_tasks,next_task,get_task,set_task_status"
-	}
-}

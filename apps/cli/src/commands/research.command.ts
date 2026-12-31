@@ -122,8 +122,7 @@ export class ResearchCommand extends Command {
 				customContext: options.context,
 				includeProjectTree: Boolean(options.tree),
 				detailLevel: options.detail,
-				tag,
-				outputType: 'cli'
+				tag
 			};
 			const result = await this.ask(tmCore, {
 				...input,
