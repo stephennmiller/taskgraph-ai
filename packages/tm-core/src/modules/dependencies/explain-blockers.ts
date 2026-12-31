@@ -39,12 +39,7 @@ import {
  * - `cycle`: it depends, through the chain above it, on itself
  */
 export type BlockerKind =
-	| 'ready'
-	| 'in-progress'
-	| 'review'
-	| 'stalled'
-	| 'missing'
-	| 'cycle';
+	'ready' | 'in-progress' | 'review' | 'stalled' | 'missing' | 'cycle';
 
 export interface BlockerNode {
 	id: string;

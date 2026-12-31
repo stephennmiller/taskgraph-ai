@@ -26,11 +26,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { createInterface } from 'node:readline';
+import { flagValue } from './flag-value.mjs';
 import { sampleFromSchema } from './schema-sample.mjs';
 
 const args = process.argv.slice(2);
-const flagIndex = args.indexOf('--json-schema');
-let schema = flagIndex >= 0 ? JSON.parse(args[flagIndex + 1]) : null;
+const schemaFlag = flagValue(args, '--json-schema');
+let schema = schemaFlag ? JSON.parse(schemaFlag) : null;
 let initializeRequest = null;
 const dir = process.env.FAKE_CLAUDE_DIR || null;
 const sessionId = 'fake-session';
