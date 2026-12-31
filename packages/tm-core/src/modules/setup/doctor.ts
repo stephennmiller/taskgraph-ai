@@ -31,6 +31,7 @@ import {
 	type DoctorRepair,
 	repairTasks
 } from './doctor-data.js';
+import { checkJira } from './doctor-jira.js';
 import { readPluginManifest } from './plugin-manifest.js';
 import { satisfiesMinimum } from './version-range.js';
 
@@ -45,6 +46,8 @@ export type DoctorCheckName =
 	| 'tasks'
 	/** `.gitattributes` routes tasks.json to the merge driver this clone's git config defines */
 	| 'merge-driver'
+	/** The Jira project config.json names can be opened; left out when it names none */
+	| 'jira'
 	| 'plugin';
 
 /** `skip`: not checked (it depends on a failed check), or optional and unset */
@@ -60,6 +63,8 @@ export type DoctorProblem =
 	| 'disabled'
 	/** This clone has no merge driver for the `.gitattributes` line */
 	| 'not-set-up'
+	/** Jira couldn't be reached, or the account can't open the project */
+	| 'unreachable'
 	/** A data file doesn't parse, or the tasks break a rule: see `findings` */
 	| 'invalid';
 
@@ -75,6 +80,8 @@ export interface DoctorCheck {
 	bundled?: boolean;
 	/** `data-files` and `tasks`: each thing wrong, left after any repair */
 	findings?: DoctorFinding[];
+	/** `jira`: why it failed, and how to fix it */
+	reason?: { message: string; fix?: string };
 	/** `tasks` with `fix`: what was changed in tasks.json */
 	repaired?: DoctorRepair[];
 	/** `tasks` or `merge-driver` with `fix`: why nothing was repaired */
@@ -106,6 +113,8 @@ export interface DoctorOptions {
 	run?: CommandRunner;
 	/** The Claude Code bundled with the Agent SDK, null for none; defaults to the installed one */
 	bundledClaude?: string | null;
+	/** Injectable for tests */
+	checkJira?: typeof checkJira;
 	/** Repair what has one safe answer: tasks.json, the merge driver (`doctor --fix`) */
 	fix?: boolean;
 }
@@ -415,6 +424,7 @@ export async function runDoctor(
 		inProject
 			? checkMergeDriver(root, options.fix === true)
 			: { name: 'merge-driver', status: 'skip' },
+		...(inProject ? await (options.checkJira ?? checkJira)(root) : []),
 		claudeFound
 			? checkPlugin(pluginList, cliVersion, root)
 			: { name: 'plugin', status: 'skip' }

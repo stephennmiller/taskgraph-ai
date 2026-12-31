@@ -331,6 +331,8 @@ export interface GitHubStatus {
 	/** Its CLI is installed and signed in; for Jira, its account works */
 	ghAvailable: boolean;
 	repo: string | null;
+	/** Why `repo` can't be opened. Only Jira's is checked: config.json names it */
+	repoProblem?: { message: string; fix?: string };
 	linkedTasks: number;
 	unlinkedTasks: number;
 	/** `github.progress`: where task status lives (#1228) */

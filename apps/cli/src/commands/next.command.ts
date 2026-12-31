@@ -80,7 +80,7 @@ export class NextCommand extends Command {
 			.addOption(jsonOption())
 			.option(
 				'--claim',
-				'Start the next task and record who took it, in one locked write; assigns it to your GitHub login if nobody has it'
+				'Start the next task and record who took it, in one locked write; assigns it to you, by your issue tracker login, if nobody has it'
 			)
 			.option('--silent', 'Print nothing')
 			.addOption(projectOption())

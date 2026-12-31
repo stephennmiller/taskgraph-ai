@@ -88,7 +88,7 @@ export class GithubCommand extends Command {
 		super(name || 'issues');
 
 		this.alias('github')
-			.description('Sync tasks with GitHub or GitLab issues')
+			.description('Sync tasks with GitHub, GitLab or Jira')
 			.helpCommand('help [command]', 'Show help for a command');
 		this.addStatusCommand();
 		this.addPushCommand();
@@ -101,9 +101,9 @@ export class GithubCommand extends Command {
 	private addStatusCommand(): void {
 		this.command('status')
 			.description(
-				'Show the gh or glab CLI, target repo and linked task counts'
+				'Show the sign-in, the repo or Jira project, and linked task counts'
 			)
-			.option('--repo <owner/name>', 'Repository to check')
+			.option('--repo <name>', 'Repository, or Jira project key, to check')
 			.addOption(projectOption())
 			.option('--json', 'Print JSON')
 			.action((options: StatusOptions) =>
@@ -120,8 +120,8 @@ export class GithubCommand extends Command {
 			.option('--dry-run', 'Show the plan without writing anything')
 			.option('-y, --yes', 'Write without asking for confirmation')
 			.option(
-				'--repo <owner/name>',
-				'Repository (default: from the git remote)'
+				'--repo <name>',
+				'Repository, or Jira project key (default: from the git remote or config.json)'
 			)
 			.option(
 				'--include-details',
@@ -150,6 +150,7 @@ Settings under "github" in .taskgraph/config.json change what push does:
   issueTypes   Give new issues an issue type, per tag
   labelPrefix  Start labels with another word than taskgraph
 See https://taskgraph-ai.com/capabilities/github-sync
+For Jira: https://taskgraph-ai.com/capabilities/jira-sync
 
 Examples:
   $ taskgraph issues push --dry-run      # Preview the active tag
@@ -173,8 +174,8 @@ Examples:
 			.option('--dry-run', 'Show the plan without changing any task')
 			.option('-y, --yes', 'Update tasks without asking for confirmation')
 			.option(
-				'--repo <owner/name>',
-				'Repository (default: from the git remote)'
+				'--repo <name>',
+				'Repository, or Jira project key (default: from the git remote or config.json)'
 			)
 			.addOption(projectOption())
 			.option('--json', 'Print JSON (needs --yes or --dry-run)')
@@ -203,8 +204,8 @@ Examples:
 			.addOption(tagOption())
 			.option('--dry-run', 'Show what would be imported without adding tasks')
 			.option(
-				'--repo <owner/name>',
-				'Repository (default: from the git remote)'
+				'--repo <name>',
+				'Repository, or Jira project key (default: from the git remote or config.json)'
 			)
 			.addOption(projectOption())
 			.option('--json', 'Print JSON')
@@ -280,8 +281,8 @@ Examples:
 			)
 			.addArgument(new Argument('<state>', 'on or off').choices(['on', 'off']))
 			.option(
-				'--repo <owner/name>',
-				'Repository (default: from the git remote)'
+				'--repo <name>',
+				'Repository, or Jira project key (default: from the git remote or config.json)'
 			)
 			.addOption(projectOption())
 			.option('--json', 'Print JSON')

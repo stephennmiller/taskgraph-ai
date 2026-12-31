@@ -81,7 +81,7 @@ export const HELP_GROUPS: readonly HelpGroup[] = [
 			{ name: 'sync-readme', desc: 'Export tasks to README.md' },
 			{
 				name: 'issues <push|pull|status|unlink>',
-				desc: 'Sync tasks with GitHub or GitLab issues'
+				desc: 'Sync tasks with GitHub, GitLab or Jira'
 			}
 		]
 	},

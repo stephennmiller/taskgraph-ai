@@ -265,6 +265,7 @@ On the docs site:
 - [GitHub sync][github-sync]: issues, project boards and progress on
   GitHub.
 - [GitLab sync][gitlab-sync]: issues, through the `glab` CLI.
+- [Jira sync][jira-sync]: issues in a Jira Cloud project.
 - [Troubleshooting][troubleshooting]: `doctor`, sign-in and building from
   source.
 - [Benchmarks][benchmarks]: the full results behind
@@ -323,6 +324,7 @@ See [LICENSE](LICENSE) and [licensing details](docs/licensing.md).
 [benchmarks]: https://taskgraph-ai.com/best-practices/benchmarks
 [github-sync]: https://taskgraph-ai.com/capabilities/github-sync
 [gitlab-sync]: https://taskgraph-ai.com/capabilities/gitlab-sync
+[jira-sync]: https://taskgraph-ai.com/capabilities/jira-sync
 [installation]: https://taskgraph-ai.com/getting-started/installation
 [migrating]: https://taskgraph-ai.com/migrating-from-taskmaster
 [models]: https://taskgraph-ai.com/capabilities/claude-code#models

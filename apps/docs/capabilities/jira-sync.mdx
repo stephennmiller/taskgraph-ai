@@ -1,0 +1,151 @@
+---
+title: Jira Sync
+sidebarTitle: "Jira Sync"
+description: "Push tasks to a Jira Cloud project, pull status and assignees back and import issues you already have"
+---
+
+TaskGraph syncs tasks with Jira issues the same way it does with [GitHub
+Issues](/capabilities/github-sync): push writes the issues, pull reads their
+status and assignee back, and import turns open issues into tasks. It calls
+Jira's API directly, so there is no CLI to install.
+
+It works with Jira Cloud, on a site at `https://<name>.atlassian.net`. Jira
+Data Center and custom domains aren't supported.
+
+## Set it up
+
+1. Name the site and the project in `.taskgraph/config.json`. The project is
+   the key in front of its issue numbers: `PROJ` for `PROJ-12`.
+
+   ```json
+   {
+     "jira": {
+       "site": "https://acme.atlassian.net",
+       "project": "PROJ"
+     }
+   }
+   ```
+
+2. [Create an API token](https://id.atlassian.com/manage-profile/security/api-tokens)
+   in your Atlassian account. Pick **Create API token**, not the one with
+   scopes, which doesn't work on your site's own address.
+
+3. Set `JIRA_EMAIL` and `JIRA_API_TOKEN` in your environment. Each person uses
+   their own. TaskGraph reads the token from there and never saves it, so keep
+   it out of `config.json`.
+
+4. Run `taskgraph doctor`. Its Jira line says whether the project can be
+   opened, and what to fix when it can't. Without the two variables, `doctor`
+   exits 1.
+
+A `jira` section makes `taskgraph issues` use Jira. To keep the section and use
+GitHub or GitLab, set `"issues": { "tracker": "github" }` or `"gitlab"`.
+
+## CLI
+
+```bash
+taskgraph issues status              # sign-in, project and linked tasks
+taskgraph issues push --dry-run      # show the plan, write nothing
+taskgraph issues push                # show the plan, ask, then write
+taskgraph issues pull                # update tasks from their issues
+taskgraph issues import              # add a linked task for each open issue
+taskgraph issues unlink 3            # forget the issue task 3 is linked to
+```
+
+The options are the ones in [GitHub Sync](/capabilities/github-sync). `--repo`
+takes a project key: `--repo OPS`.
+
+## What syncs
+
+| Task | Jira | Push | Pull |
+|------|------|------|------|
+| Title and description, subtasks | Summary, description | Yes | No |
+| Status | Status, through the project's workflow | Yes | Yes |
+| Assignee | Assignee | Yes | Yes |
+| Priority | Priority | Yes | No |
+| Dependencies | `Blocks` links | Yes | No |
+| Tag | Label | Yes | No |
+
+Pushing a changed task overwrites its issue's summary and description, so put
+notes in a Jira comment instead. When the status changed on both sides, the
+task's status wins.
+
+Push keeps other changes made in Jira. Someone assigned there stays, and the
+push says so. A priority changed there stays until the task's own priority
+changes. A link someone made stays, and one they removed isn't made again.
+
+When an issue was deleted in Jira, the push finishes the others, names it and
+exits 1. `taskgraph issues unlink 3` lets the next push create a new one.
+
+Milestones, project boards and `taskgraph issues progress on` don't work with
+Jira.
+
+## Statuses
+
+A task status goes to a Jira status in the same category:
+
+| Jira category | Task statuses |
+|---------------|---------------|
+| To Do | `pending`, `blocked`, `deferred` |
+| In Progress | `in-progress`, `review` |
+| Done | `done`, `cancelled` |
+
+A label such as `taskgraph:status/review` tells apart the ones that share a
+category. To use statuses of your own, name them:
+
+```json
+{
+  "jira": {
+    "site": "https://acme.atlassian.net",
+    "project": "PROJ",
+    "statuses": { "review": "In Review", "blocked": "On Hold" }
+  }
+}
+```
+
+Push moves an issue only along its workflow. When no transition leads to the
+status, or one needs a field TaskGraph can't fill, the push finishes the other
+issues, names the ones it couldn't move and exits 1.
+
+## Priorities
+
+Priorities match by name: `critical` is Critical, Highest or Blocker, `high` is
+High or Major, `medium` is Medium or Normal, and `low` is Low or Minor. For
+other names, set them:
+
+```json
+"priorities": { "critical": "P0", "high": "P1", "medium": "P2", "low": "P3" }
+```
+
+## Assignees
+
+A task holds the person's Jira display name, in lowercase. `--assignee` also
+takes an email, or a first or last name only one person in the project has:
+
+```bash
+taskgraph update 3 --assignee='Jane Doe'
+taskgraph update 3 --assignee=jane@example.com
+```
+
+The next pull turns an email into the name. `list --mine` and `next --claim`
+use your own display name.
+
+## Issue types and required fields
+
+New issues are of type Task, or the project's first type when it has no Task.
+`github.issueTypes` picks one per tag:
+
+```json
+{
+  "github": { "issueTypes": { "bugs": "Bug" } }
+}
+```
+
+When the project requires a field TaskGraph doesn't fill, the push stops and
+names it. Give new issues a fixed value under its ID, as Jira's API takes it:
+
+```json
+"fields": { "customfield_10030": { "value": "Web" } }
+```
+
+`statuses`, `priorities` and `fields` all go in the `jira` section.

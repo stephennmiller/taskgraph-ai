@@ -212,20 +212,28 @@ export async function executePush(
 		wrote = true;
 	};
 
-	// Issues whose workflow refused their status. One must not hold up the
-	// others, so the push finishes first and reports them last
+	// Issues that are gone, or whose workflow refused their status. One must
+	// not hold up the others, so the push finishes first and reports them last
 	const refused: Array<TaskGraphError & { hint?: string }> = [];
-	const unlessRefused = async (write: () => Promise<RemoteIssue>) => {
+	const unlessRefused = async (
+		step: PlanStep,
+		call: () => Promise<RemoteIssue>
+	) => {
 		try {
-			return await write();
+			return await call();
 		} catch (error) {
-			if (
-				!(error instanceof TaskGraphError) ||
-				error.code !== ERROR_CODES.TASK_STATUS_ERROR
-			) {
-				throw error;
-			}
-			refused.push(error);
+			if (!(error instanceof TaskGraphError)) throw error;
+			if (error.code === ERROR_CODES.NOT_FOUND) {
+				refused.push(
+					errorWithHint(
+						error.code,
+						`Task ${step.taskId}: ${error.message}`,
+						`If it was deleted, run \`taskgraph issues unlink ${step.taskId} --tag ${step.tag}\`; the next push creates a new one`
+					)
+				);
+			} else if (error.code === ERROR_CODES.TASK_STATUS_ERROR) {
+				refused.push(error);
+			} else throw error;
 			return undefined;
 		}
 	};
@@ -349,7 +357,10 @@ export async function executePush(
 		// Not listed (its label was removed, or the prefix changed): read it,
 		// to keep its other labels and a status changed there
 		if (!labelsOn.has(link.issueNumber)) {
-			const issue = await client.getIssue(link.issueNumber);
+			const issue = await unlessRefused(step, () =>
+				client.getIssue(link.issueNumber)
+			);
+			if (!issue) continue;
 			// By the link's number: an issue that moved answers with another
 			remoteOf.set(link.issueNumber, issue);
 			labelsOn.set(link.issueNumber, issue.labels);
@@ -369,7 +380,7 @@ export async function executePush(
 		let base = link.assignee;
 		if (rewrite) {
 			await pace();
-			const issue = await unlessRefused(() =>
+			const issue = await unlessRefused(step, () =>
 				client.updateIssue(link.issueNumber, {
 					title: rendered.title,
 					body: rendered.body,
@@ -458,7 +469,7 @@ export async function executePush(
 		if (step.issueNumber === undefined) continue;
 		await pace();
 		const { issueNumber } = step;
-		const closed = await unlessRefused(() =>
+		const closed = await unlessRefused(step, () =>
 			client.updateIssue(issueNumber, {
 				state: 'closed',
 				stateReason: 'not_planned'
@@ -546,7 +557,7 @@ async function resolveIssueTypes(
 		if (type) types.set(tag, type);
 		else
 			warnings.push(
-				`Issue type "${name}" (github.issueTypes for tag ${tag}) is not offered by ${repo}; new issues for that tag have no type`
+				`Issue type "${name}" (github.issueTypes for tag ${tag}) is not offered by ${repo}; new issues for that tag are created without it`
 			);
 	}
 	return types;

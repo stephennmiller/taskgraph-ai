@@ -342,7 +342,13 @@ export function formatStatus(status: GitHubStatus): string {
 				]
 	];
 	if (status.repo) {
-		rows.push([pass, status.cli ? 'Repo' : 'Project', status.repo]);
+		const label = status.cli ? 'Repo' : 'Project';
+		const { repoProblem } = status;
+		rows.push(
+			repoProblem
+				? [fail, label, repoProblem.message, repoProblem.fix]
+				: [pass, label, status.repo]
+		);
 	} else if (status.ghAvailable) {
 		// Without the CLI the repo was never looked for; the row above says what to fix
 		rows.push([

@@ -204,7 +204,7 @@ describe('GitHub push - integration', () => {
 		expect(result.created).toBe(1);
 		expect(typeOf(github.issues[0])).toBeUndefined();
 		expect(result.warnings).toEqual([
-			`Issue type "Epic" (github.issueTypes for tag master) is not offered by ${REPO}; new issues for that tag have no type`
+			`Issue type "Epic" (github.issueTypes for tag master) is not offered by ${REPO}; new issues for that tag are created without it`
 		]);
 	});
 

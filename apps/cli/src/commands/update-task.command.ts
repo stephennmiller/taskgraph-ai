@@ -283,7 +283,7 @@ export class UpdateTaskCommand extends Command {
 			)
 			.option(
 				'--assignee <login>',
-				"GitHub login of who the task is for ('' clears it); no prompt needed"
+				"GitHub or GitLab login, or Jira name, of who the task is for ('' clears it); no prompt needed"
 			)
 			.addOption(tagOption())
 			.addOption(projectOption())
@@ -348,7 +348,7 @@ export class UpdateCommand extends Command {
 			)
 			.option(
 				'--assignee <login>',
-				"One task: GitHub login of who it is for ('' clears it); no prompt needed"
+				"One task: GitHub or GitLab login, or Jira name, of who it is for ('' clears it); no prompt needed"
 			)
 			.addOption(tagOption())
 			.addOption(projectOption())
