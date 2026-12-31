@@ -112,7 +112,7 @@ export class JiraPriorities {
 				issue ? [{ key: PRIORITY, value: waitingAt(issue) }] : []
 			);
 		}
-		const sent = issue ? [{ key: PRIORITY, value: {} }] : [];
+		const sent = issue ? [{ key: PRIORITY, value: { sent: true } }] : [];
 		try {
 			return await write({ priority: { id } }, sent);
 		} catch (error) {

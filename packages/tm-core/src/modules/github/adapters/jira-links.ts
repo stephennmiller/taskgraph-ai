@@ -32,7 +32,8 @@ interface LinkedIssue {
 }
 
 const pushedOn = (issue: LinkedIssue): string[] => {
-	const ids = issue.properties?.[PUSHED];
+	const record = issue.properties?.[PUSHED] as { ids?: unknown } | undefined;
+	const ids = record?.ids;
 	return Array.isArray(ids) ? ids.filter((id) => typeof id === 'string') : [];
 };
 
@@ -94,7 +95,8 @@ export class JiraLinks {
 		await this.api.request(
 			'PUT',
 			`issue/${issueId}/properties/${PUSHED}`,
-			pushed
+			// Jira takes no empty value, which a bare list can be
+			{ ids: pushed }
 		);
 	}
 
