@@ -54,13 +54,22 @@ const keyOf = (tag: string, id: string) => `${tag}\u0000${id}`;
 export const sameRepo = (a: string, b: string) =>
 	a.toLowerCase() === b.toLowerCase();
 
+/** A key as trackers write them, such as `PROJ-123` */
+const ISSUE_KEY = /^[A-Z][A-Z0-9_]*-[1-9]\d*$/;
+
+/**
+ * Whether a link's issue is a number or a key. tasks.json is shared, and the
+ * value ends up in request paths: anything else is no link
+ */
+const isIssueRef = (value: unknown): value is IssueRef =>
+	typeof value === 'number'
+		? Number.isSafeInteger(value) && value > 0
+		: typeof value === 'string' && ISSUE_KEY.test(value);
+
 /** The stored link to any repo, if it is one */
 export const storedLink = (task: Task) => {
 	const link = task.metadata?.github as GitHubLink | undefined;
-	return link &&
-		(typeof link.issueNumber === 'number' ||
-			(typeof link.issueNumber === 'string' && link.issueNumber !== '')) &&
-		typeof link.repo === 'string'
+	return isIssueRef(link?.issueNumber) && typeof link?.repo === 'string'
 		? link
 		: undefined;
 };

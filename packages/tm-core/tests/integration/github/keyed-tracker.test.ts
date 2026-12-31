@@ -135,6 +135,65 @@ describe('a tracker with string issue keys', () => {
 		});
 	});
 
+	it('keeps its imported issues when the project key changes', async () => {
+		await client.createIssue({ title: 'Work', body: 'Text', labels: [] });
+		await domain.import({ tag: 'master' });
+		client.renameProject('NEW');
+
+		expect(await domain.import({ tag: 'master' })).toMatchObject({
+			created: 0,
+			skipped: 1
+		});
+		client.issues[0].state = 'closed';
+		client.issues[0].stateReason = 'completed';
+		expect((await domain.pull({ tag: 'master' })).applied).toBe(1);
+		expect((await readTask('3')).status).toBe('done');
+	});
+
+	it.each(['comments/987654', '../../acme%2Fother/issues/5', '', 0, 1.5])(
+		'does not take %j in tasks.json for an issue',
+		async (issueNumber) => {
+			await push();
+			await tmCore.tasks.modifyTask(
+				'1',
+				(current) => ({
+					metadata: {
+						...current.metadata,
+						github: { ...(current.metadata?.github as object), issueNumber }
+					}
+				}),
+				'master'
+			);
+
+			// Found by its marker again, not by the value
+			const { plan } = await push({ dryRun: true });
+			expect(plan.steps[0]).toMatchObject({
+				issueNumber: 'PROJ-1',
+				recovered: true
+			});
+		}
+	);
+
+	it('a config.json that names no tracker stops sync, not claims or status changes', async () => {
+		const broken = new GitHubDomain(projectDir, {
+			getTracker: () => 'jra',
+			getProgressMode: () => 'github',
+			getActiveTag: () => 'master'
+		});
+		broken.setTasksDomain(tmCore.tasks);
+
+		expect(await broken.currentLogin()).toBeNull();
+		expect(await broken.progress.afterChange('master', ['1'])).toMatchObject({
+			githubSync: 'queued',
+			reason: expect.stringContaining('issues.tracker')
+		});
+		expect((await broken.progress.claimNext()).claim?.task.id).toBe('1');
+		await expect(broken.push({ tag: 'master' })).rejects.toThrow(
+			/issues\.tracker/
+		);
+		await expect(broken.requireLogin()).rejects.toThrow(/issues\.tracker/);
+	});
+
 	it('import adds a task per issue, links one titled with its key, and adds nothing twice', async () => {
 		await tmCore.tasks.modifyTask(
 			'1',

@@ -8,6 +8,7 @@ import {
 	TaskGraphError
 } from '../../../common/errors/taskgraph-error.js';
 import { runCli } from '../../../common/utils/git-utils.js';
+import type { IssueRef } from '../types.js';
 
 const MAX_RETRIES = 3;
 const MAX_WAIT_MS = 120_000;
@@ -33,6 +34,17 @@ export interface ApiOptions {
 	cwd?: string;
 	timeoutMs?: number;
 	sleep: (ms: number) => Promise<void>;
+}
+
+/** `issues/<number>` for a request path; GitHub and GitLab have no keys */
+export function issuePath(issue: IssueRef): string {
+	if (!Number.isSafeInteger(issue) || Number(issue) < 1) {
+		throw new TaskGraphError(
+			`${JSON.stringify(issue)} is not an issue number`,
+			ERROR_CODES.INVALID_INPUT
+		);
+	}
+	return `issues/${issue}`;
 }
 
 /** Split `api -i` output into status, headers and JSON body */

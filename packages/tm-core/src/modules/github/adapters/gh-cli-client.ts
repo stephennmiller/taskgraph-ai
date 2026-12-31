@@ -10,8 +10,8 @@ import {
 	ERROR_CODES,
 	TaskGraphError
 } from '../../../common/errors/taskgraph-error.js';
-import type { LabelSpec, RemoteIssue, RepoInfo } from '../types.js';
-import { apiRequest, defaultSleep } from './cli-api.js';
+import type { IssueRef, LabelSpec, RemoteIssue, RepoInfo } from '../types.js';
+import { apiRequest, defaultSleep, issuePath } from './cli-api.js';
 import type {
 	BoardField,
 	CreateIssueInput,
@@ -135,10 +135,10 @@ export class GhCliClient implements IssueClient {
 		}
 	}
 
-	async getIssue(number: number): Promise<RemoteIssue> {
+	async getIssue(number: IssueRef): Promise<RemoteIssue> {
 		const { data } = await this.request(
 			'GET',
-			`repos/${this.repo}/issues/${number}`
+			`repos/${this.repo}/${issuePath(number)}`
 		);
 		return toRemoteIssue(data);
 	}
@@ -153,27 +153,27 @@ export class GhCliClient implements IssueClient {
 	}
 
 	async updateIssue(
-		number: number,
+		number: IssueRef,
 		input: UpdateIssueInput
 	): Promise<RemoteIssue> {
 		const { stateReason, ...rest } = input;
 		const body = stateReason ? { ...rest, state_reason: stateReason } : rest;
 		const { data } = await this.request(
 			'PATCH',
-			`repos/${this.repo}/issues/${number}`,
+			`repos/${this.repo}/${issuePath(number)}`,
 			body
 		);
 		return toRemoteIssue(data);
 	}
 
 	async changeAssignees(
-		number: number,
+		number: IssueRef,
 		change: 'add' | 'remove',
 		logins: string[]
 	): Promise<RemoteIssue> {
 		const { data } = await this.request(
 			change === 'add' ? 'POST' : 'DELETE',
-			`repos/${this.repo}/issues/${number}/assignees`,
+			`repos/${this.repo}/${issuePath(number)}/assignees`,
 			{ assignees: logins }
 		);
 		return toRemoteIssue(data);

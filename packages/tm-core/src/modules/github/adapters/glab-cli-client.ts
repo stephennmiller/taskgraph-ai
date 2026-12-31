@@ -10,8 +10,8 @@ import {
 	ERROR_CODES,
 	TaskGraphError
 } from '../../../common/errors/taskgraph-error.js';
-import type { LabelSpec, RemoteIssue, RepoInfo } from '../types.js';
-import { apiRequest, defaultSleep } from './cli-api.js';
+import type { IssueRef, LabelSpec, RemoteIssue, RepoInfo } from '../types.js';
+import { apiRequest, defaultSleep, issuePath } from './cli-api.js';
 import { glabEnv } from './glab-env.js';
 import type {
 	CreateIssueInput,
@@ -121,10 +121,10 @@ export class GlabCliClient implements IssueClient {
 		return raw.map(toRemoteIssue);
 	}
 
-	async getIssue(number: number): Promise<RemoteIssue> {
+	async getIssue(number: IssueRef): Promise<RemoteIssue> {
 		const { data } = await this.request(
 			'GET',
-			`projects/${this.id}/issues/${number}`
+			`projects/${this.id}/${issuePath(number)}`
 		);
 		return toRemoteIssue(data);
 	}
@@ -145,12 +145,12 @@ export class GlabCliClient implements IssueClient {
 
 	/** GitLab has no close reason: `stateReason` is dropped */
 	async updateIssue(
-		number: number,
+		number: IssueRef,
 		input: UpdateIssueInput
 	): Promise<RemoteIssue> {
 		const { data } = await this.request(
 			'PUT',
-			`projects/${this.id}/issues/${number}`,
+			`projects/${this.id}/${issuePath(number)}`,
 			{
 				...(input.title !== undefined && { title: input.title }),
 				...(input.body !== undefined && { description: input.body }),
@@ -164,7 +164,7 @@ export class GlabCliClient implements IssueClient {
 	}
 
 	async changeAssignees(
-		number: number,
+		number: IssueRef,
 		change: 'add' | 'remove',
 		logins: string[]
 	): Promise<RemoteIssue> {
@@ -177,7 +177,7 @@ export class GlabCliClient implements IssueClient {
 				: issue.assignees.filter((a) => !wanted.has(a));
 		const { data } = await this.request(
 			'PUT',
-			`projects/${this.id}/issues/${number}`,
+			`projects/${this.id}/${issuePath(number)}`,
 			// An empty list clears every assignee; `[0]` is GitLab's way to say so
 			{ assignee_ids: next.length ? await this.idsOf(next) : [0] }
 		);
@@ -226,7 +226,7 @@ export class GlabCliClient implements IssueClient {
 			if (!Number.isSafeInteger(n) || n <= 0) continue;
 			const { data } = await this.request(
 				'GET',
-				`projects/${this.id}/issues/${n}/closed_by`
+				`projects/${this.id}/${issuePath(n)}/closed_by`
 			);
 			const open = (data as Array<{ iid: number; state: string }>)
 				.filter((mr) => mr.state === 'opened')
