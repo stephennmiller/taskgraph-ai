@@ -25,19 +25,12 @@ rules:
       # write access to the repo (checkWritePermissions; `allowed_non_write_users` is
       # not set here). The comment text is never interpolated into a `run:` script.
       - claude.yml:4
-      # `workflow_run` is needed to release only after CI passes on main. The job is
-      # gated on `workflow_run.conclusion == 'success'` and `workflow_run.event == 'push'`
-      # with `branches: [main]`, checks out `main` (not the triggering run's head), and
-      # fails early if the release app credentials are unset. No PR-controlled code is checked out or run.
-      # The publish job checks out the release tag this run pushed, never PR code, and
-      # has no secrets: it authenticates to npm with OIDC trusted publishing.
-      - version-bump.yml:11
   adhoc-packages:
     ignore:
       # Installed from the registry at an exact version, in the job that stages
       # the npm release. The npm CLI must be upgraded outside the lockfile for
       # trusted publishing. Bump it by hand when updating the release flow.
-      - version-bump.yml:145
+      - version-bump.yml:142
       # Same exact npm, in the job that moves the `latest` dist-tag over OIDC.
       - npm-dist-tag.yml:41
       # CI installs and packs with the same npm as release, at the same exact version.

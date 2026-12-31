@@ -1,17 +1,16 @@
 name: Version Bump
 
-# Runs after CI passes on main. Bumps the version from conventional commits
-# (feat -> minor, fix/perf/revert -> patch, "!" or BREAKING CHANGE -> major;
-# one level lower below 1.0.0), commits the new version, tags it, stages the
-# build on npm for a maintainer to approve, then creates the GitHub Release.
+# Started by hand (Actions tab, or `gh workflow run version-bump.yml`), so one
+# release carries everything merged since the last one. Merging to main releases
+# nothing. Bumps the version from conventional commits (feat -> minor,
+# fix/perf/revert -> patch, "!" or BREAKING CHANGE -> major; one level lower
+# below 1.0.0), commits the new version, tags it, stages the build on npm for a
+# maintainer to approve, then creates the GitHub Release.
 # The release waits for staging so a failed stage (for example npm's cap of
 # 100 staged versions, issue #1167) leaves no release that npm lacks;
 # re-running the failed job finishes both.
 on:
-  workflow_run:
-    workflows: [ CI ]
-    types: [ completed ]
-    branches: [ main ]
+  workflow_dispatch:
 
 # Serialize runs but never cancel one mid-push.
 concurrency:
@@ -24,10 +23,11 @@ permissions: {}
 jobs:
   bump:
     name: Bump version and release
-    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
+      actions: read # check that CI passed on the commit being released
       contents: write # push the release commit and tag
     steps:
       # main's ruleset requires pull requests, and the GitHub Actions app
@@ -63,49 +63,46 @@ jobs:
           fetch-depth: 0 # full history and tags to find the last release
           token: ${{ steps.release-token.outputs.token }}
 
-      # If main moved on, the newer commit's own CI run will cover these
-      # commits too (the bump range is "last release tag..HEAD").
-      - name: Skip if main has moved past the tested commit
-        id: fresh
-        env:
-          TESTED_SHA: ${{ github.event.workflow_run.head_sha }}
-        run: |
-          if [ "$(git rev-parse HEAD)" = "$TESTED_SHA" ]; then
-            echo "current=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "main moved past $TESTED_SHA; a newer run will release."
-            echo "current=false" >> "$GITHUB_OUTPUT"
-          fi
-
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        if: steps.fresh.outputs.current == 'true'
         with:
           node-version: 22
 
       - name: Compute and apply version bump
         id: bump
-        if: steps.fresh.outputs.current == 'true'
         run: node ./.github/scripts/version-bump.mjs
 
+      - name: Require a passing CI run on this commit
+        if: steps.bump.outputs.bumped == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          sha=$(git rev-parse HEAD)
+          passed=$(gh api "repos/$GH_REPO/actions/workflows/ci.yml/runs?branch=main&head_sha=$sha&status=success" --jq .total_count)
+          if [ "$passed" -eq 0 ]; then
+            echo "::error::CI has not passed on $sha, the tip of main. Wait for it or fix it, then run this workflow again."
+            exit 1
+          fi
+
+      # The push is atomic, and fails if main moved while this job ran. Nothing
+      # is released then; run the workflow again.
       - name: Commit, tag and push
-        id: push
         if: steps.bump.outputs.bumped == 'true'
         env:
           VERSION: ${{ steps.bump.outputs.version }}
           TAG: ${{ steps.bump.outputs.tag }}
-          TESTED_SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add package.json package-lock.json packages/claude-code-plugin/.claude-plugin/plugin.json packages/claude-code-hooks/.claude-plugin/plugin.json
           git commit -m "chore(release): v${VERSION} [skip ci]"
           git tag "$TAG"
-          .github/scripts/release-push.sh
+          git push --atomic origin HEAD:main "$TAG"
 
     # Placed after the steps so the lines above keep the positions that
     # .github/zizmor.yml ignores by line number.
     outputs:
-      pushed: ${{ steps.push.outputs.pushed }}
+      bumped: ${{ steps.bump.outputs.bumped }}
       tag: ${{ steps.bump.outputs.tag }}
       baseline: ${{ steps.bump.outputs.baseline }}
 
@@ -121,7 +118,7 @@ jobs:
   publish:
     name: Stage npm release
     needs: bump
-    if: needs.bump.outputs.pushed == 'true'
+    if: needs.bump.outputs.bumped == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:

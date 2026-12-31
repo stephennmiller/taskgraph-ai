@@ -102,15 +102,16 @@ needs a new approval.
 
 ## Versioning
 
-Releases are cut automatically when a PR merges to `main`, from its squashed
-commit title.
+Merging to `main` doesn't release anything. The maintainer starts a release by
+hand, and it carries every PR merged since the last one. The highest bump among
+their squashed commit titles sets the version.
 
-| Title prefix                            | Release                                    |
+| Title prefix                            | Version bump                               |
 | --------------------------------------- | ------------------------------------------ |
 | `feat:`                                 | Minor (patch while TaskGraph is below 1.0) |
 | `fix:`, `perf:`, `revert:`              | Patch                                      |
 | `feat!:` or a `BREAKING CHANGE:` footer | Major (minor while below 1.0)              |
-| `chore:`, `docs:`, `ci:`, `test:`       | No release                                 |
+| `chore:`, `docs:`, `ci:`, `test:`       | None                                       |
 
 Say what users get or what is fixed:
 
@@ -121,13 +122,23 @@ Weak:  feat: refactor research.js
 
 ### Releasing and rolling back (maintainers)
 
-Merging cuts the tag and the GitHub Release, but it does not publish to npm.
-`version-bump.yml` **stages** the build under the `next` dist-tag. Nothing is
-installable until a maintainer approves it, and `latest` (what
-`npm install -g taskgraph-ai` and the CLI's update check use) moves only when
-it is promoted.
+Release about once a week, and right away after merging a security fix.
+`version-bump.yml` cuts the tag, **stages** the build on npm under the `next`
+dist-tag and creates the GitHub Release. Nothing is installable until a
+maintainer approves it, and `latest` (what `npm install -g taskgraph-ai` and the
+CLI's update check use) moves only when it is promoted.
 
-1. **Approve** the staged build. It goes to `next`:
+1. **Start** the release once CI has passed on the tip of `main`:
+
+   ```bash
+   gh workflow run version-bump.yml
+   ```
+
+   It stops without releasing if CI hasn't passed there, if `main` moves while
+   it runs, or if nothing since the last tag bumps the version. To see what is
+   waiting, compare the last tag with `main` on GitHub.
+
+2. **Approve** the staged build. It goes to `next`:
 
    ```bash
    npm stage list taskgraph-ai        # staged versions and their ids
@@ -139,14 +150,14 @@ it is promoted.
    the newest includes every earlier fix. Then reject the older ones with
    `npm stage reject <stage-id>`: staged versions never expire, and npm refuses
    new stages once 100 are waiting (`E409 Too many staged versions`). When that
-   happens, the merge's Version Bump run fails at "Stage npm release" before it
+   happens, the Version Bump run fails at "Stage npm release" before it
    creates the GitHub Release. Reject the stale stages and re-run its failed
    jobs.
 
-2. **Soak.** Install it with `npm install -g taskgraph-ai@next` and use it for
+3. **Soak.** Install it with `npm install -g taskgraph-ai@next` and use it for
    a while.
 
-3. **Promote.** Run the **Set npm latest** workflow with that version, then
+4. **Promote.** Run the **Set npm latest** workflow with that version, then
    approve its `npm-release` deployment:
 
    ```bash
@@ -158,8 +169,8 @@ it is promoted.
 1. Run **Set npm latest** with the last good version. New installs and the
    update check get it at once; anyone on the bad version runs
    `npm install -g taskgraph-ai@latest`.
-2. Revert the PR on `main` with a `revert:` title. That stages a new patch
-   release under `next` like any other.
+2. Revert the PR on `main` with a `revert:` title, then start a release as
+   above.
 3. Deprecate the bad version from your machine, since trusted publishing can't
    run it: `npm deprecate "taskgraph-ai@<bad>" "<what breaks>; use <good>"`.
    Don't unpublish.
