@@ -130,6 +130,8 @@ In a Git repository whose `.gitattributes` routes `tasks.json` or `archive.json`
 
 `doctor --fix` sets it up the way `taskgraph init --merge-driver` does. Outside a Git repository, or without such a `.gitattributes` line, there's no merge driver line.
 
+In a project that syncs with [Jira](/capabilities/jira-sync), doctor signs in and opens the Jira project, and says why when it can't. Other projects have no Jira line, and doctor makes no request for them.
+
 The CLI works without the plugin, so a missing one doesn't fail. The plugin check fails when the plugin is installed but disabled, or when this CLI is older than the installed plugin needs.
 
 ### Data files and tasks

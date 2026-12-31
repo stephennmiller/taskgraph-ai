@@ -43,6 +43,18 @@ export class JiraTracker implements IssueTracker {
 		return this.config.host;
 	}
 
+	/**
+	 * What `taskgraph doctor` asks: can the account open the project
+	 * @returns The project, such as `PROJ on acme.atlassian.net`
+	 * @throws With a hint, when it can't be signed in to or reached
+	 */
+	async check(): Promise<string> {
+		const client = this.client(this.config.project, 10_000);
+		await client.getViewer();
+		const { fullName } = await client.getRepo();
+		return `${fullName} on ${this.config.host}`;
+	}
+
 	async cliAvailable(): Promise<boolean> {
 		return this.client(this.config.project, 10_000)
 			.getViewer()

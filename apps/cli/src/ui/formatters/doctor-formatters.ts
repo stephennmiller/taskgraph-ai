@@ -71,6 +71,7 @@ const LABELS: Record<DoctorCheckName, string> = {
 	'data-files': 'Data files',
 	tasks: 'Tasks',
 	'merge-driver': 'Merge driver',
+	jira: 'Jira',
 	plugin: 'Plugin'
 };
 
@@ -271,6 +272,24 @@ function row(
 						? undefined
 						: wrapped(`Couldn't set it up: ${check.repairError}`, '  ')
 			};
+		case 'jira': {
+			const { message, fix } = check.reason ?? { message: '' };
+			return {
+				mark: fail,
+				value:
+					check.problem === 'signed-out'
+						? 'not signed in'
+						: check.problem === 'invalid'
+							? 'not set up'
+							: "can't open the project",
+				lines: [
+					...wrapped(message, '  '),
+					...(fix
+						? wrapped(fix, '  ', withCode).map((line) => theme.muted(line))
+						: [])
+				]
+			};
+		}
 		case 'plugin':
 			if (check.problem === 'disabled') {
 				return {

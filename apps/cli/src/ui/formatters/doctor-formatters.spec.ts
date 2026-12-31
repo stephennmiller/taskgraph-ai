@@ -47,6 +47,21 @@ describe('formatDoctorReport', () => {
 		expect(output).toBe('✓ Project  ..');
 	});
 
+	it('says why Jira failed and how to fix it, without escape codes', () => {
+		const output = format([
+			{
+				name: 'jira',
+				status: 'fail',
+				problem: 'unreachable',
+				reason: { message: 'No project\u001b[2J PROJ', fix: 'Check `jira`' }
+			}
+		]);
+
+		expect(output).toBe(
+			"✗ Jira  can't open the project\n  No project PROJ\n  Check jira"
+		);
+	});
+
 	it('marks a missing plugin as optional, with how to install it (#1147)', () => {
 		const output = format([
 			{ name: 'plugin', status: 'skip', problem: 'not-installed' }

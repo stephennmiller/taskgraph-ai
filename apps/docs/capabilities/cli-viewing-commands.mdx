@@ -33,7 +33,8 @@ taskgraph list -w -c
 # Hide the header
 taskgraph list --no-header
 
-# Only the tasks assigned to you (your GitHub login, from gh)
+# Only the tasks assigned to you (your GitHub login, from gh, or
+# your GitLab login or Jira name)
 taskgraph list --mine
 
 # Tasks whose title, description, details or test strategy contain the
@@ -54,7 +55,7 @@ taskgraph next
 # who claimed it (session ID, else your user name) in one locked write,
 # so two sessions never get the same task. Setting it back to pending
 # releases it. A task nobody is assigned to is assigned to your GitHub
-# login when gh is signed in. A task whose Claude Code session has ended
+# or GitLab login, or Jira name, when you're signed in. A task whose Claude Code session has ended
 # comes first, so the work is picked up again.
 taskgraph next --claim
 ```

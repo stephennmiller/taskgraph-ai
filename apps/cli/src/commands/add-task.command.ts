@@ -95,7 +95,10 @@ export class AddTaskCommand extends Command {
 				'An acceptance criterion; repeat for more (set-status --check ticks them)',
 				(value: string, previous: string[] = []) => [...previous, value]
 			)
-			.option('--assignee <login>', 'GitHub login of who the task is for')
+			.option(
+				'--assignee <login>',
+				'GitHub or GitLab login, or Jira name, of who the task is for'
+			)
 			.addOption(tagOption())
 			.addOption(projectOption())
 			.action(async (words: string[], options: AddTaskCommandOptions) => {

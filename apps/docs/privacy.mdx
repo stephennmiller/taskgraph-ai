@@ -10,8 +10,8 @@ collects nothing about you or your project.
 
 - Tasks, config, reports and notes live in `.taskgraph/` in your project.
   TaskGraph uploads them only when you run a
-  [GitHub](/capabilities/github-sync) or [GitLab](/capabilities/gitlab-sync)
-  sync command.
+  [GitHub](/capabilities/github-sync), [GitLab](/capabilities/gitlab-sync) or
+  [Jira](/capabilities/jira-sync) sync command.
 - The usage and cost summary printed after an AI command is computed locally
   and not sent anywhere.
 - The `taskgraph-hooks` plugin's hooks run your installed `taskgraph` CLI, read
@@ -46,6 +46,12 @@ collects nothing about you or your project.
   write its GitLab issues through your signed-in `glab` CLI. Your GitLab
   instance's privacy policy applies, such as
   [gitlab.com's](https://about.gitlab.com/privacy/).
+- **Jira sync:** in a project whose config names a Jira project, the same
+  commands read and write its issues on your `atlassian.net` site, signed in
+  with the email and API token in your environment. TaskGraph never saves the
+  token. `next --claim`, `list --mine` and `doctor` ask the site who you are.
+  [Atlassian's privacy policy](https://www.atlassian.com/legal/privacy-policy)
+  applies.
 - **Containers:** `loop --parallel --container` installs TaskGraph from npm
   inside the container when its image doesn't have it.
 - **Research:** the `research` skill and command search and fetch web pages

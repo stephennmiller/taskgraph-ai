@@ -49,7 +49,7 @@ export function planPull(input: PullPlanInput): PullPlan {
 				...base,
 				action: 'skip',
 				issueNumber: link.issueNumber,
-				reason: 'issue not found on GitHub'
+				reason: 'issue not found'
 			};
 		}
 
@@ -91,7 +91,7 @@ export function planPull(input: PullPlanInput): PullPlan {
 				...step,
 				action: 'skip',
 				reason: localChanged
-					? 'changed locally, push to update GitHub'
+					? 'changed locally, push to update the issue'
 					: 'unchanged'
 			};
 		}
