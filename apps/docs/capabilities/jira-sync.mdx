@@ -27,7 +27,8 @@ Data Center and custom domains aren't supported.
    ```
 
 2. [Create an API token](https://id.atlassian.com/manage-profile/security/api-tokens)
-   in your Atlassian account.
+   in your Atlassian account. Pick **Create API token**, not the one with
+   scopes, which doesn't work on your site's own address.
 
 3. Set `JIRA_EMAIL` and `JIRA_API_TOKEN` in your environment. Each person uses
    their own. TaskGraph reads the token from there and never saves it, so keep
@@ -72,6 +73,9 @@ task's status wins.
 Push keeps other changes made in Jira. Someone assigned there stays, and the
 push says so. A priority changed there stays until the task's own priority
 changes. A link someone made stays, and one they removed isn't made again.
+
+When an issue was deleted in Jira, the push finishes the others, names it and
+exits 1. `taskgraph issues unlink 3` lets the next push create a new one.
 
 Milestones, project boards and `taskgraph issues progress on` don't work with
 Jira.

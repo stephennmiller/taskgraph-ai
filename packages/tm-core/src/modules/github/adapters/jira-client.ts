@@ -563,11 +563,16 @@ export class JiraClient implements IssueClient {
 		return marker ? [{ key: PROPERTY, value: marker }] : [];
 	}
 
+	/** @throws NOT_FOUND for one that was deleted, or that the account can't see */
 	private readIssue(path: string): Promise<RawIssue> {
-		return this.api.request(
-			'GET',
-			`${path}?fields=${FIELDS.join(',')}&properties=${PROPERTIES.join(',')}`
-		);
+		const query = `?fields=${FIELDS.join(',')}&properties=${PROPERTIES.join(',')}`;
+		return this.api.request('GET', `${path}${query}`).catch((error) => {
+			if (statusOfFailure(error) !== 404) throw error;
+			throw new TaskGraphError(
+				`${path.slice('issue/'.length)} was deleted in Jira, or your account can't see it`,
+				ERROR_CODES.NOT_FOUND
+			);
+		});
 	}
 
 	private myself(): Promise<JiraUser> {

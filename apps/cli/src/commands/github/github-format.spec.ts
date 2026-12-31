@@ -66,6 +66,29 @@ describe('formatStatus', () => {
 		);
 	});
 
+	it("says why a Jira project can't be opened, and what to check", () => {
+		const text = formatStatus({
+			tracker: 'Jira',
+			signInHint: 'Set JIRA_EMAIL and JIRA_API_TOKEN',
+			ghAvailable: true,
+			repo: 'NOPE',
+			repoProblem: { message: 'No such project', fix: 'Check jira.project' },
+			linkedTasks: 0,
+			unlinkedTasks: 1,
+			progress: 'file',
+			queued: 0
+		});
+
+		expect(plain(text)).toBe(
+			[
+				'✓ Jira     signed in',
+				'✗ Project  No such project',
+				'  Check jira.project',
+				'– Linked   0 of 1 task'
+			].join('\n')
+		);
+	});
+
 	it('names glab and GitLab for a GitLab project', () => {
 		const text = formatStatus({
 			tracker: 'GitLab',

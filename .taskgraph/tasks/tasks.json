@@ -1755,7 +1755,7 @@
       {
         "title": "Jira integration (#1309)",
         "description": "Sync tasks with Jira Cloud issues as issues sync does with GitHub and GitLab. Phases #1310-#1313.",
-        "status": "pending",
+        "status": "done",
         "priority": "medium",
         "dependencies": [
           "139"
@@ -1763,6 +1763,7 @@
         "details": "",
         "testStrategy": "",
         "subtasks": [],
+        "updatedAt": "2026-12-31T23:18:11.467Z",
         "createdAt": "2026-12-31T21:14:11.417Z",
         "id": "135"
       },
@@ -1812,7 +1813,7 @@
       {
         "title": "Jira phase 4: command, docs and a live run (#1313)",
         "description": "Command text, docs, and a live run on a Jira Cloud site.",
-        "status": "pending",
+        "status": "done",
         "priority": "medium",
         "dependencies": [
           "138"
@@ -1820,6 +1821,7 @@
         "details": "",
         "testStrategy": "",
         "subtasks": [],
+        "updatedAt": "2026-12-31T23:18:11.306Z",
         "createdAt": "2026-12-31T21:14:11.963Z",
         "id": "139"
       }

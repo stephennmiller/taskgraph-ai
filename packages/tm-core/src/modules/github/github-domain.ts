@@ -120,6 +120,10 @@ export class GitHubDomain {
 		if (!repo && ghAvailable) {
 			repo = await this.tracker.detectRepo();
 		}
+		const repoProblem =
+			repo && ghAvailable && !this.tracker.cli
+				? await this.repoProblem(repo)
+				: undefined;
 		const tasks = await this.loadTasks();
 		const linkedTasks = tasks.filter((t) => t.task.metadata?.github).length;
 		return {
@@ -128,10 +132,25 @@ export class GitHubDomain {
 			signInHint: this.tracker.signInHint,
 			ghAvailable,
 			repo,
+			...(repoProblem && { repoProblem }),
 			linkedTasks,
 			unlinkedTasks: tasks.length - linkedTasks,
 			...(await this.progress.summary())
 		};
+	}
+
+	/** Why a project named in config.json, not read from a checkout, won't open */
+	private repoProblem(repo: string): Promise<GitHubStatus['repoProblem']> {
+		return this.tracker
+			.client(repo)
+			.getRepo()
+			.then(
+				() => undefined,
+				({ message, hint }: Error & { hint?: string }) => ({
+					message,
+					...(hint && { fix: hint })
+				})
+			);
 	}
 
 	/**

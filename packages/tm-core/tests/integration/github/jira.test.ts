@@ -408,6 +408,32 @@ describe('Jira Cloud', () => {
 
 		expect(error.message).toContain('No project could be found');
 		expect(error.hint).toContain('jira.project');
+		expect(await domainWith({ project: 'NOPE' }).status()).toMatchObject({
+			ghAvailable: true,
+			repoProblem: { fix: expect.stringContaining('jira.project') }
+		});
+		expect(await domainWith().status()).not.toHaveProperty('repoProblem');
+	});
+
+	it('pushes the rest past an issue deleted in Jira, and says how to replace it', async () => {
+		await push();
+		jira.issues.shift();
+		await tmCore.tasks.modifyTask(
+			'1',
+			() => ({ title: 'One, again' }),
+			'master'
+		);
+		await tmCore.tasks.modifyTask(
+			'2',
+			() => ({ title: 'Two, again' }),
+			'master'
+		);
+
+		const error = await failure(push());
+
+		expect(error.message).toContain('Task 1: PROJ-1 was deleted in Jira');
+		expect(error.hint).toContain('taskgraph issues unlink 1 --tag master');
+		expect(jira.issues[0].fields.summary).toContain('Two, again');
 	});
 
 	it('waits out a rate limit', async () => {
