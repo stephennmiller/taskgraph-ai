@@ -12,6 +12,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { flagValue } from '../fakes/flag-value.mjs';
 import { installFakeClaude, readTrace } from '../fakes/install-fake-claude.mjs';
 import { getCliBinPath, RM_OPTS } from '../helpers/test-utils.js';
 
@@ -182,8 +183,7 @@ describe.skipIf(!built)('built CLI against the fake claude', () => {
 
 		expect(res.status, res.stderr).toBe(0);
 		const [call] = readTrace(fakeDir);
-		const turns = call.args.indexOf('--max-turns');
-		expect(call.args[turns + 1]).toBe('6');
+		expect(flagValue(call.args, '--max-turns')).toBe('6');
 		expect(call.prompt).toContain('## Project summary');
 		expect(call.prompt).toContain('server.js');
 	});

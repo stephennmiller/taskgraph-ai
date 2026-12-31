@@ -143,8 +143,7 @@ export interface ResearchResult {
 
 /** Where saveResearch saved a conversation */
 export type ResearchSaved =
-	| { kind: 'task'; id: string; title: string }
-	| { kind: 'file'; path: string };
+	{ kind: 'task'; id: string; title: string } | { kind: 'file'; path: string };
 
 /** Whether `id` looks like a task ("15") or subtask ("15.2") ID */
 export const isTaskOrSubtaskId = (id: string): boolean =>

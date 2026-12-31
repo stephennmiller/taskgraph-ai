@@ -18,10 +18,7 @@ import { isStoredTaskId } from '../../../common/schemas/task-id.schema.js';
 import { fullSubtaskId, isAssignableTaskId, isSubtaskId } from './task-id.js';
 
 export type StoredTaskProblemKind =
-	| 'unknown-status'
-	| 'unknown-priority'
-	| 'bad-id'
-	| 'duplicate-id';
+	'unknown-status' | 'unknown-priority' | 'bad-id' | 'duplicate-id';
 
 /** One value in a tag's tasks that the readers reject */
 export interface StoredTaskProblem {

@@ -21,10 +21,7 @@ import {
 } from './providers/claude-code.js';
 
 export type AiServiceType =
-	| 'generateText'
-	| 'streamText'
-	| 'generateObject'
-	| 'streamObject';
+	'generateText' | 'streamText' | 'generateObject' | 'streamObject';
 
 /** A model entry from supported-models.json, as far as cost goes */
 export interface AiModelCostEntry {

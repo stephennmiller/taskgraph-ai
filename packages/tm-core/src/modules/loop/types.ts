@@ -10,12 +10,7 @@ import type { LoopBand, LoopEffort, ModelChoice } from './model-bands.js';
  * Available preset loop prompts
  */
 export type LoopPreset =
-	| 'default'
-	| 'test-coverage'
-	| 'linting'
-	| 'duplication'
-	| 'entropy'
-	| 'tdd';
+	'default' | 'test-coverage' | 'linting' | 'duplication' | 'entropy' | 'tdd';
 
 /**
  * Output callbacks for loop execution.
