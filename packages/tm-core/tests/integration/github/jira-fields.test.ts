@@ -171,17 +171,35 @@ describe('Jira fields', () => {
 			const names = { critical: 'p0', medium: 'P1' };
 			const { warnings } = await push(domainWith({ priorities: names }));
 
-			expect(priorities()).toEqual(['P0', undefined, 'P1']);
+			expect(priorities()).toEqual(['P0', 'P1', 'P1']);
 			expect(warnings).toEqual([
 				expect.stringMatching(/Priority low is not set.*P0, P1, P2/)
 			]);
 
-			// Following the hint is enough; the others are not sent again
+			// Following the hint is enough; one changed in Jira stays
 			jira.issues[0].fields.priority = { id: 'P2' };
 			const all = domainWith({ priorities: { ...names, low: 'P2' } });
 			expect(await push(all)).toMatchObject({ updated: 1, warnings: [] });
 			expect(priorities()).toEqual(['P2', 'P2', 'P1']);
 			expect(await push(all)).toMatchObject({ updated: 0 });
+		});
+
+		it('leaves one chosen in Jira while the task had none to send', async () => {
+			jira.priorities = ['P0', 'P1', 'P2'];
+			await push();
+			jira.issues[1].fields.priority = { id: 'P0' };
+			const names = { critical: 'P0', medium: 'P1', low: 'P2' };
+			const named = () => push(domainWith({ priorities: names }));
+
+			expect(await named()).toMatchObject({ updated: 2, warnings: [] });
+			expect(priorities()).toEqual(['P0', 'P0', 'P1']);
+			// Only a change made here replaces it
+			await edit('2', { title: 'Renamed' });
+			await named();
+			expect(priorities()[1]).toBe('P0');
+			await edit('2', { priority: 'medium' });
+			await named();
+			expect(priorities()[1]).toBe('P1');
 		});
 
 		it('pushes the rest when the screen has no priority', async () => {

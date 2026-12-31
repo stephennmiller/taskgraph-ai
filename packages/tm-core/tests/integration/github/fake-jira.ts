@@ -83,6 +83,10 @@ export class FakeJira {
 	unassignable: string[] = [];
 	defaultAssignee?: FakeUser;
 	priorities = ['Highest', 'High', 'Medium', 'Low', 'Lowest'];
+	/** What Jira gives a new issue that names no priority */
+	private get defaultPriority() {
+		return { id: this.priorities[Math.floor(this.priorities.length / 2)] };
+	}
 	/** Fields no screen has, so a write that names one is refused */
 	offScreen: string[] = [];
 	/** Link type names; undefined: issue linking is off */
@@ -337,7 +341,8 @@ export class FakeJira {
 		const { project: _, ...fields } = body.fields;
 		const issue = this.add('', {
 			creator: { accountId: 'jane-id' },
-			assignee: this.defaultAssignee
+			assignee: this.defaultAssignee,
+			priority: this.defaultPriority
 		});
 		this.write(issue, { fields, properties: body.properties });
 		return json(201, { id: issue.id, key: issue.key });
