@@ -11,7 +11,6 @@ import {
 	ERROR_CODES,
 	errorWithHint
 } from '../../../common/errors/taskgraph-error.js';
-import { TaskIdSchema } from '../../../common/schemas/task-id.schema.js';
 
 /**
  * Pattern for validating a single task ID
@@ -39,20 +38,24 @@ export function isValidTaskIdFormat(id: string): boolean {
 	return TASK_ID_PATTERN.test(id);
 }
 
+/** What people put before the number: `#3`, `T3`, `TASK-3`, `task 3` */
+const ID_PREFIX = /^(#|t(ask)?[-_# ]?)(?=\d)/i;
+
 /**
  * The form tasks.json stores a task or subtask ID in, so every command reads
- * `03` as task 3 and `1.03` as subtask 1.3. Undefined for anything else
- * (`1.1x`, `2.`, `1.2.3`), which names no task.
+ * `03`, `#3` and `TASK-3` as task 3 and `1.03` as subtask 1.3. Undefined for
+ * anything else (`1.1x`, `2.`, `1.2.3`, `PROJ-3`), which names no task.
  *
  * @example
  * ```typescript
  * canonicalTaskId(" 03 ");  // "3"
  * canonicalTaskId("01.03"); // "1.3"
+ * canonicalTaskId("#3");    // "3"
  * canonicalTaskId("1.1x");  // undefined
  * ```
  */
 export function canonicalTaskId(id: string | number): string | undefined {
-	const text = String(id).trim();
+	const text = String(id).trim().replace(ID_PREFIX, '');
 	if (!/^\d+(\.\d+)?$/.test(text)) return undefined;
 	return (
 		text
@@ -85,14 +88,14 @@ const TASK_ID_HINT = 'Use a number like `3`, or `3.1` for a subtask';
  * used, so a typo in one changes nothing
  *
  * @param input - Comma-separated task ID string
- * @returns Array of validated task IDs
+ * @returns The IDs as tasks.json stores them
  * @throws TaskGraphError (VALIDATION_ERROR, with a `hint`) naming every
  *   invalid ID, or when no ID is given
  *
  * @example
  * ```typescript
  * parseTaskIds("1, 2, 3");     // ["1", "2", "3"]
- * parseTaskIds("1.2,3.4");     // ["1.2", "3.4"]
+ * parseTaskIds("1.2,TASK-3");  // ["1.2", "3"]
  * parseTaskIds("abc");         // throws: "abc" isn't a task ID
  * parseTaskIds("1.2.3");       // throws: subtasks are one level deep
  * ```
@@ -111,7 +114,7 @@ export function parseTaskIds(input: string): string[] {
 		);
 	}
 
-	const invalidIds = ids.filter((id) => !TaskIdSchema.safeParse(id).success);
+	const invalidIds = ids.filter((id) => canonicalTaskId(id) === undefined);
 	if (invalidIds.length > 0) {
 		const quoted = invalidIds.map((id) => `"${id}"`).join(', ');
 		throw errorWithHint(
@@ -123,7 +126,7 @@ export function parseTaskIds(input: string): string[] {
 		);
 	}
 
-	return ids;
+	return ids.map(normalizeTaskId);
 }
 
 /**

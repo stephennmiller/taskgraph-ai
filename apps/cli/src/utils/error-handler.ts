@@ -14,7 +14,11 @@ import {
 } from '@tm/core';
 import chalk from 'chalk';
 import { theme } from '../ui/theme.js';
-import { guessCommand, likelyTypos } from './command-guesses.js';
+import {
+	DAILY_COMMANDS_HINT,
+	guessCommand,
+	likelyTypos
+} from './command-guesses.js';
 import { rememberError } from './json-output.js';
 import {
 	oldShortFlagHint,
@@ -148,7 +152,8 @@ export function formatErrorMessage({ message, hint }: ErrorMessage): string {
 		const styled = stripTerminalControls(hint)
 			.split(/`([^`]+)`/)
 			.map((part, i) => (i % 2 === 1 ? theme.brand(part) : theme.muted(part)))
-			.join('');
+			.join('')
+			.replaceAll('\n', '\n  ');
 		output += `\n  ${styled}`;
 	}
 	return output;
@@ -257,7 +262,9 @@ export function describeCommanderError(
 				? `Try \`taskgraph ${guess}\``
 				: typos.length > 0
 					? `Did you mean ${typos.map((typo) => `\`taskgraph ${typo}\``).join(' or ')}?`
-					: 'Run `taskgraph --help` to see all commands');
+					: commandPath
+						? `Run \`taskgraph ${commandPath} --help\` to see its commands`
+						: DAILY_COMMANDS_HINT);
 	} else if (
 		commandPath === 'list' &&
 		/^unknown option '--done'$/i.test(reason)

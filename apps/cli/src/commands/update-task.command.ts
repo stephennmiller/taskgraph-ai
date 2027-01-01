@@ -10,6 +10,7 @@
 import {
 	createTmCore,
 	exitOnStopSignals,
+	normalizeTaskId,
 	type Task,
 	type UpdateHooks
 } from '@tm/core';
@@ -162,7 +163,7 @@ function idAndPrompt(
 		process.exit(1);
 	}
 	return {
-		id,
+		id: id && normalizeTaskId(id),
 		prompt: words.length > 0 ? words.join(' ') : options.prompt
 	};
 }

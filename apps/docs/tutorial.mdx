@@ -425,7 +425,7 @@ The agent will execute:
 
 ```bash
 # Create a tag based on your current git branch
-taskgraph tags add <name> --from-branch
+taskgraph tags add --from-branch
 ```
 
 Or you can create a tag with a specific name:
@@ -495,7 +495,7 @@ taskgraph tags --show-metadata
 A typical git workflow with TaskGraph tags:
 
 1. **Create feature branch**: `git checkout -b feature/user-auth`
-2. **Create matching tag**: Ask the agent to run `taskgraph tags add <name> --from-branch`
+2. **Create matching tag**: Ask the agent to run `taskgraph tags add --from-branch`
 3. **Work in isolated context**: All task operations work within the new tag
 4. **Switch contexts as needed**: Use `taskgraph tags use <name>` to switch between different work streams
 5. **Merge and cleanup**: After merging the branch, optionally delete the tag with `taskgraph tags remove <name>`

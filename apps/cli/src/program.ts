@@ -33,12 +33,14 @@ import {
 	autoUpdateSkipReason,
 	isAutoInstallEnabled
 } from './utils/auto-update/policy.js';
+import { DAILY_COMMANDS_HINT } from './utils/command-guesses.js';
 import {
 	describeCommanderError,
 	displayError,
 	printError,
 	writeError
 } from './utils/error-handler.js';
+import { refuseIssueMixup } from './utils/issue-mixup.js';
 import {
 	printErrorAsJsonOnExit,
 	wantsJsonOutput
@@ -200,7 +202,7 @@ export function setupCLI(): Command {
 						`Unknown command '${safe(names.slice(0, i + 1).join(' '))}'`,
 						parent
 							? `Run \`taskgraph ${parent} --help\` to see its commands`
-							: 'Run `taskgraph --help` to see all commands'
+							: DAILY_COMMANDS_HINT
 					);
 					process.exit(1);
 				}
@@ -237,6 +239,7 @@ export function setupCLI(): Command {
 	// Runs before every subcommand's action, nested ones included
 	program.hook('preAction', requireProject);
 	program.hook('preAction', refuseOldShortTag);
+	program.hook('preAction', refuseIssueMixup);
 
 	return program;
 }

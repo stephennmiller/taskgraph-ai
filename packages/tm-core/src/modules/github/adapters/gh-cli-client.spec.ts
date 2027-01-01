@@ -487,6 +487,45 @@ describe('GhCliClient', () => {
 		);
 	});
 
+	it.each([404, 410])('names an issue that is gone (%i)', (status) => {
+		respond(status, { message: 'This issue was deleted' });
+
+		return expect(client.getIssue(7)).rejects.toMatchObject({
+			code: 'NOT_FOUND',
+			message: `Issue #7 was deleted in GitHub, or your account can't see it (${status})`
+		});
+	});
+
+	it("doesn't call an issue gone when only the write was refused", () => {
+		respond(404, { message: 'Not Found' });
+
+		return expect(client.updateIssue(7, { title: 't' })).rejects.toMatchObject({
+			code: 'API_ERROR',
+			hint: expect.stringMatching(/can read and write issues in acme\/app$/)
+		});
+	});
+
+	it.each([
+		[404, 'Not Found', /^Check the name acme\/app, and that .* can open it$/],
+		[
+			403,
+			'Resource not accessible by personal access token',
+			/^Check that .* can read and write issues in acme\/app$/
+		],
+		[403, 'API rate limit exceeded', /^GitHub is limiting requests\. Wait/],
+		[422, 'Validation Failed', undefined]
+	])('says what to do about a %i %s', (status, message, hint) => {
+		respond(status, { message });
+
+		return client.listIssues('taskgraph').then(
+			() => expect.unreachable(),
+			(error) =>
+				hint
+					? expect(error.hint).toMatch(hint)
+					: expect(error.hint).toBeUndefined()
+		);
+	});
+
 	it('lists open issues with any label when no label is given', () => {
 		respond(200, [rawIssue(1)]);
 

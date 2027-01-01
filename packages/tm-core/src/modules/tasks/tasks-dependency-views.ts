@@ -38,7 +38,9 @@ export class TaskDependencyViews {
 		options: { tag?: string; rootId?: string } = {}
 	): Promise<DependencyTree> {
 		const tasks = await this.taskService.getDependencyView(options.tag);
-		return buildDependencyTree(tasks, { rootId: options.rootId });
+		return buildDependencyTree(tasks, {
+			rootId: options.rootId && normalizeTaskId(options.rootId)
+		});
 	}
 
 	/**

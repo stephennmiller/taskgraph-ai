@@ -108,9 +108,6 @@ const REWRITTEN: Record<string, string> = {
 	'taskgraph tags add <tag-name>': 'taskgraph tags add fresh',
 	'taskgraph tags add <tag-name> --description="Feature development tasks"':
 		'taskgraph tags add fresh --description="Feature development tasks"',
-	// Named after the fixture's branch
-	'taskgraph tags add <tag-name> --from-branch':
-		'taskgraph tags add --from-branch',
 	// To a free ID
 	'taskgraph move <id> <id>': 'taskgraph move 4 9'
 };

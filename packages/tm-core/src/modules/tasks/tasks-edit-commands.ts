@@ -97,7 +97,7 @@ export class TaskEditCommands {
 		taskId: string,
 		options: { tag?: string } = {}
 	): Promise<{ task: Task; tag: string }> {
-		const id = String(taskId).trim();
+		const id = normalizeTaskId(taskId);
 		if (id.includes('.')) {
 			throw Object.assign(
 				new TaskGraphError(

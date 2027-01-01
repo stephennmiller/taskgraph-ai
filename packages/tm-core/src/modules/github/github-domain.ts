@@ -9,6 +9,7 @@ import {
 } from '../../common/errors/taskgraph-error.js';
 import { findOnPath } from '../git/merge-driver/merge-driver-files.js';
 import type { TasksDomain } from '../tasks/tasks-domain.js';
+import { normalizeTaskId } from '../tasks/validation/task-id.js';
 import { cliError, cliSignInHint } from './adapters/cli-api.js';
 import { detectTracker } from './adapters/gitlab-tracker.js';
 import type {
@@ -24,6 +25,7 @@ import {
 } from './services/blocked-by.js';
 import { applyImport } from './services/import-executor.js';
 import { planImport } from './services/import-planner.js';
+import { findIssueMixup, type IssueMixup } from './services/issue-mixup.js';
 import { DEFAULT_LABEL_PREFIX } from './services/issue-renderer.js';
 import {
 	type BoardPlan,
@@ -371,7 +373,7 @@ export class GitHubDomain {
 		taskId: string,
 		options: { tag?: string } = {}
 	): Promise<UnlinkResult> {
-		const id = String(taskId);
+		const id = normalizeTaskId(taskId);
 		const candidates = (await this.storedTasks(options.tag)).filter(
 			(t) => String(t.task.id) === id
 		);
@@ -410,6 +412,11 @@ export class GitHubDomain {
 			issueNumber: link.issueNumber,
 			url: link.url
 		};
+	}
+
+	/** A typed `#12` or `TASK-12` that is the issue of a task with another ID */
+	async issueMixup(words: readonly string[]): Promise<IssueMixup | undefined> {
+		return findIssueMixup(words, await this.storedTasks());
 	}
 
 	/** Repo, client, the tasks in scope and the issues on GitHub, for push and pull */

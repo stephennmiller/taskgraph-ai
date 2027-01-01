@@ -10,6 +10,7 @@ import { getHeadCommit } from '../../common/utils/git-utils.js';
 import type { ConfigManager } from '../config/managers/config-manager.js';
 import type { TasksDomain } from '../tasks/tasks-domain.js';
 import { smokeCommandFor } from '../tasks/utils/smoke-gate.js';
+import { normalizeTaskId } from '../tasks/validation/task-id.js';
 import {
 	assertTaskPreset,
 	defaultIterations,
@@ -240,7 +241,7 @@ export class LoopDomain {
 		options: { prompt?: string; tag?: string } = {}
 	): Promise<LoopTask> {
 		assertTaskPreset(options.prompt ?? 'default');
-		const id = taskId.trim();
+		const id = normalizeTaskId(taskId);
 		// One task ID, or one dot for a subtask: the ID goes into Claude's
 		// prompt, so `3.2.9` or `3 and also 4` must not reach it
 		const found =

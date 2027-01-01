@@ -169,6 +169,7 @@ export {
 	GitLabTracker,
 	GhCliClient,
 	GlabCliClient,
+	issueLikeWords,
 	issueRef,
 	renderIssue,
 	planSync

@@ -28,11 +28,11 @@ import {
 } from '../../git/merge-driver/merge-json-utils.js';
 import { mergeTagChanges } from '../../storage/adapters/file-storage/merge-tag-changes.js';
 import { keepStoredFields } from '../utils/stored-fields.js';
-import { fullSubtaskId } from '../validation/task-id.js';
+import { fullSubtaskId, normalizeTaskId } from '../validation/task-id.js';
 
 /** A positive whole number, as a string; `hint` says what to use instead */
 export function taskIdOf(id: unknown, hint: string, allowZero = false): string {
-	const text = String(id ?? '').trim();
+	const text = normalizeTaskId(String(id ?? ''));
 	if (!/^\d+$/.test(text) || (Number(text) === 0 && !allowZero)) {
 		throw errorWithHint(
 			ERROR_CODES.VALIDATION_ERROR,

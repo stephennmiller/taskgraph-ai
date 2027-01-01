@@ -45,6 +45,7 @@ import {
 } from '../../storage/adapters/file-storage/file-operations.js';
 import { normalizeTaskStatus } from '../utils/legacy-status.js';
 import { TAG_NAME_PATTERN } from '../utils/tag-names.js';
+import { normalizeTaskId } from '../validation/task-id.js';
 
 /** How many related tasks go into the prompt's project context */
 const MAX_RELATED_TASKS = 10;
@@ -195,7 +196,7 @@ function parseThreshold(value: number | string | undefined): number {
 /** A task ID as parseInt reads it, or undefined when left out */
 function parseRangeId(value: number | string | undefined, name: string) {
 	if (value === undefined || value === null || value === '') return undefined;
-	const id = parseInt(String(value), 10);
+	const id = parseInt(normalizeTaskId(value), 10);
 	if (Number.isNaN(id)) {
 		throw Object.assign(
 			new TaskGraphError(
@@ -211,10 +212,7 @@ function parseRangeId(value: number | string | undefined, name: string) {
 /** The IDs of `--id` ("1,3,5") as numbers; refuses one that isn't an ID */
 function parseIds(value: string | undefined): number[] | null {
 	if (!value) return null;
-	const tokens = value
-		.split(',')
-		.map((id) => id.trim())
-		.filter(Boolean);
+	const tokens = value.split(',').map(normalizeTaskId).filter(Boolean);
 	const bad = tokens.filter((id) => Number.isNaN(parseInt(id, 10)));
 	if (bad.length > 0 || tokens.length === 0) {
 		throw Object.assign(
