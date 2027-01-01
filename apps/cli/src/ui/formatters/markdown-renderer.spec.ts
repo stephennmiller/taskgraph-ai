@@ -67,6 +67,15 @@ describe('renderMarkdown', () => {
 		]);
 	});
 
+	it('keeps text after a nested list below it', () => {
+		expect(lines('- a\n  - b\n\n  after\n- - c')).toEqual([
+			'  • a',
+			'    • b',
+			'    after',
+			'  • • c'
+		]);
+	});
+
 	it('draws a table, narrowed to fit', () => {
 		const table = '| a | b |\n|---|---|\n| one | two `three` four five |';
 		expect(lines(table)).toEqual([

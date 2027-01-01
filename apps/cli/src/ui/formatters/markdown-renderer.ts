@@ -149,22 +149,26 @@ function renderList(list: Tokens.List, width: number): string[] {
 			: '• ';
 		const hang = ' '.repeat(marker.length);
 		const checkbox = item.task ? `[${item.checked ? 'X' : ' '}] ` : '';
-		const own = item.tokens.filter((token) => token.type !== 'list');
-		const nested = item.tokens.filter((token) => token.type === 'list');
-		const lines = own.flatMap((token, j) =>
-			renderBlock(token, width - marker.length, j === 0 ? checkbox : '')
-		);
-		if (lines.length === 0) lines.push(checkbox.trimEnd());
-		return [
-			...lines.map((line, j) =>
-				(j === 0 ? marker : hang).concat(line).trimEnd()
-			),
-			...nested.flatMap((token) =>
-				renderList(token as Tokens.List, width - INDENT.length).map(
-					(line) => INDENT + line
+		const lines: string[] = [];
+		for (const token of item.tokens) {
+			if (token.type === 'list' && lines.length > 0) {
+				const nested = renderList(token as Tokens.List, width - INDENT.length);
+				lines.push(...nested.map((line) => INDENT + line));
+				continue;
+			}
+			const start = lines.length === 0;
+			const block = renderBlock(
+				token,
+				width - marker.length,
+				start ? checkbox : ''
+			);
+			lines.push(
+				...block.map((line, j) =>
+					((start && j === 0 ? marker : hang) + line).trimEnd()
 				)
-			)
-		];
+			);
+		}
+		return lines.length > 0 ? lines : [(marker + checkbox).trimEnd()];
 	});
 }
 
