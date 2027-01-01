@@ -109,7 +109,7 @@ export interface TaskDetailOptions {
 	 * Print the description, details, test strategy and approach as written
 	 * (prose wrapped, not rendered as markdown). Set when stdout isn't a terminal:
 	 * the reader is an agent or a script, and rendering loads marked,
-	 * marked-terminal and turndown (#836).
+	 * marked and turndown (#836).
 	 */
 	rawText?: boolean;
 	/** Fence the task text in `<task-data>` for an agent; default true (#876) */

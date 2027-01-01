@@ -40,8 +40,6 @@ export const HEAVY_PACKAGES = [
 	'ai-sdk-provider-claude-code',
 	'jsonrepair',
 	'marked',
-	'marked-terminal',
-	'highlight.js',
 	'turndown',
 	'inquirer',
 	'@inquirer/',

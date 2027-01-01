@@ -40,11 +40,6 @@ updates:
       - dependency-name: "typescript"
         update-types:
           [ "version-update:semver-major", "version-update:semver-minor" ]
-      # marked-terminal 7.3.0 (the latest release) declares a peer of
-      # `marked >=1 <16`, so `npm ci` fails on marked 16+. Revisit once
-      # marked-terminal publishes a release that supports newer marked.
-      - dependency-name: "marked"
-        update-types: [ "version-update:semver-major" ]
     groups:
       # Vitest and its @vitest/* packages pin exact peers on each other, so a
       # bump of one without the others installs two Vitest majors side by side.
