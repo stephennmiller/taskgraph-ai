@@ -4,8 +4,18 @@
  */
 
 import * as fs from 'node:fs';
+import * as os from 'node:os';
+import * as path from 'node:path';
 import { APICallError, streamObject as sdkStreamObject } from 'ai';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+	afterEach,
+	beforeEach,
+	describe,
+	expect,
+	it,
+	onTestFinished,
+	vi
+} from 'vitest';
 import { AiService } from '../../../src/modules/ai/ai-service.js';
 import {
 	createPrdProject,
@@ -128,6 +138,12 @@ describe('tasks.parsePrd streaming', () => {
 
 	it('does not ask again when the refusal comes wrapped by AiService and the provider (#588)', async () => {
 		p.streamObject.mockRestore();
+		// The provider needs a `claude` to start, which a CI machine may not have
+		const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'tm-claude-'));
+		onTestFinished(() => fs.rmSync(bin, { recursive: true, force: true }));
+		const claude = process.platform === 'win32' ? 'claude.exe' : 'claude';
+		fs.writeFileSync(path.join(bin, claude), '', { mode: 0o755 });
+		vi.stubEnv('PATH', bin);
 		vi.mocked(sdkStreamObject).mockImplementationOnce(() => {
 			throw refused();
 		});
