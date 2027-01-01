@@ -28,7 +28,7 @@ import {
 } from '../../dependencies/dependency-provenance.js';
 import { dropReferences } from '../../dependencies/removed-references.js';
 import { untrustLoopIfResearch } from '../../loop/untrust-after-research.js';
-import { fullSubtaskId } from '../validation/task-id.js';
+import { fullSubtaskId, normalizeTaskId } from '../validation/task-id.js';
 import { readComplexityReport } from './analyze-complexity.service.js';
 import {
 	RegeneratedSubtasksSchema,
@@ -108,7 +108,7 @@ function parseInput(input: ScopeTaskInput): {
 		...new Set(
 			String(input.ids ?? '')
 				.split(',')
-				.map((id) => id.trim())
+				.map(normalizeTaskId)
 				.filter(Boolean)
 		)
 	];

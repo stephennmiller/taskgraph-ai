@@ -9,6 +9,7 @@ import {
 	createTmCore,
 	formatTaskData,
 	neutralizeTaskData,
+	normalizeTaskId,
 	TaskIdSchema,
 	type TmCore
 } from '@tm/core';
@@ -69,7 +70,7 @@ export class WhyCommand extends Command {
 				printError('Missing task ID', 'Try `taskgraph why 3`');
 				process.exit(1);
 			}
-			const parsed = TaskIdSchema.safeParse(idArg.trim());
+			const parsed = TaskIdSchema.safeParse(normalizeTaskId(idArg));
 			if (!parsed.success) {
 				printError(
 					`"${idArg}" isn't a task ID`,

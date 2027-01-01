@@ -333,6 +333,42 @@ describe('FileOperations', () => {
 			);
 		}, 15000);
 
+		it('says what it waits for, once, while another process holds the lock', async () => {
+			await fs.writeFile(testFilePath, '{}');
+			const release = lockfile.lockSync(testFilePath, { realpath: false });
+			setTimeout(release, 1500);
+			const write = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+
+			try {
+				await fileOps.modifyJson(testFilePath, () => ({ a: 1 }));
+				expect(write.mock.calls).toEqual([
+					[
+						expect.stringMatching(
+							/^Waiting for another TaskGraph command to finish with test\.json\./
+						)
+					]
+				]);
+			} finally {
+				write.mockRestore();
+			}
+		}, 15000);
+
+		it('never holds a lock that Ctrl-C would leave behind', async () => {
+			// proper-lockfile removes the locks it has registered when a signal
+			// ends the process. Its async lock() registers one a few event loop
+			// turns after making the folder, and a signal in between left it.
+			// unlockSync throws for a lock that isn't registered
+			const write = fileOps.modifyJson(testFilePath, () => ({ a: 1 }));
+			while (!fsSync.existsSync(`${testFilePath}.lock`)) {
+				await new Promise((resolve) => setImmediate(resolve));
+			}
+
+			expect(() =>
+				lockfile.unlockSync(testFilePath, { realpath: false })
+			).not.toThrow();
+			await write;
+		});
+
 		it('keeps writing after one writer in the queue throws', async () => {
 			await fs.writeFile(testFilePath, JSON.stringify({ count: 0 }));
 			const failed = fileOps.modifyJson(testFilePath, () => {
@@ -355,21 +391,10 @@ describe('FileOperations', () => {
 		it('takes the file lock once per file, even from several instances', async () => {
 			// One process can hold several FileOperations that write at the same
 			// time (#697). They must share one
-			// in-process queue: two overlapping lock() calls means they are
+			// in-process queue: more tries than writers means they are
 			// competing for the file lock and can give up.
 			await fs.writeFile(testFilePath, JSON.stringify({ count: 0 }));
-			let inFlight = 0;
-			let maxInFlight = 0;
-			const acquire = lockfile.lock.bind(lockfile);
-			const spy = vi
-				.spyOn(lockfile, 'lock')
-				.mockImplementation((file, options) => {
-					inFlight += 1;
-					maxInFlight = Math.max(maxInFlight, inFlight);
-					return acquire(file, options).finally(() => {
-						inFlight -= 1;
-					});
-				});
+			const spy = vi.spyOn(lockfile, 'lockSync');
 
 			try {
 				const writers = 8;
@@ -381,7 +406,7 @@ describe('FileOperations', () => {
 							}))
 					)
 				);
-				expect(maxInFlight).toBe(1);
+				expect(spy).toHaveBeenCalledTimes(writers);
 				expect(JSON.parse(await fs.readFile(testFilePath, 'utf-8')).count).toBe(
 					writers
 				);
@@ -489,11 +514,9 @@ describe('FileOperations', () => {
 		});
 
 		it('retries a rename Windows refuses while the file is open', async () => {
-			const rename = fs.rename;
-			vi.spyOn(fs, 'rename').mockImplementationOnce(() =>
-				Promise.reject(Object.assign(new Error('busy'), { code: 'EPERM' }))
-			);
-			vi.mocked(fs.rename).mockImplementation(rename);
+			vi.spyOn(fsSync, 'renameSync').mockImplementationOnce(() => {
+				throw Object.assign(new Error('busy'), { code: 'EPERM' });
+			});
 
 			await fileOps.modifyJson(testFilePath, () => ({ a: 1 }));
 
@@ -504,9 +527,9 @@ describe('FileOperations', () => {
 		});
 
 		it('removes the temp file when the rename fails', async () => {
-			vi.spyOn(fs, 'rename').mockRejectedValue(
-				Object.assign(new Error('nope'), { code: 'EXDEV' })
-			);
+			vi.spyOn(fsSync, 'renameSync').mockImplementation(() => {
+				throw Object.assign(new Error('nope'), { code: 'EXDEV' });
+			});
 
 			await expect(
 				fileOps.modifyJson(testFilePath, () => ({ a: 1 }))

@@ -106,6 +106,10 @@ describe('Task ID Validation', () => {
 			expect(() => parseTaskIds('1.2.3')).toThrow('"1.2.3" isn\'t a task ID');
 		});
 
+		it('gives every ID in the form tasks.json stores', () => {
+			expect(parseTaskIds('#1,TASK-2.1,03')).toEqual(['1', '2.1', '3']);
+		});
+
 		it('throws on empty input', () => {
 			expect(() => parseTaskIds('')).toThrow('No task ID given');
 			expect(() => parseTaskIds(' , ')).toThrow('No task ID given');
@@ -158,6 +162,16 @@ describe('Task ID Validation', () => {
 				'12345678901234567891'
 			);
 			for (const id of ['1.1x', '2.', '1.2.3', '', 'x', '-1']) {
+				expect(canonicalTaskId(id), id).toBeUndefined();
+			}
+		});
+
+		it('reads the ways people write a task number, and no issue key', () => {
+			for (const id of ['#3', 'T3', 't-3', 'TASK-3', 'task_3', 'Task 3']) {
+				expect(canonicalTaskId(id), id).toBe('3');
+			}
+			expect(canonicalTaskId('#3.2')).toBe('3.2');
+			for (const id of ['PROJ-3', '##3', 'TASK', '#', 'x#3', '#3x']) {
 				expect(canonicalTaskId(id), id).toBeUndefined();
 			}
 		});

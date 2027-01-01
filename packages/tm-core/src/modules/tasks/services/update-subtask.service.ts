@@ -28,6 +28,7 @@ import {
 import type { ConfigManager } from '../../config/managers/config-manager.js';
 import { resolveSubtaskDependency } from '../../dependencies/subtask-dependency.js';
 import { untrustLoopIfResearch } from '../../loop/untrust-after-research.js';
+import { normalizeTaskId } from '../validation/task-id.js';
 import type { TaskService } from './task-service.js';
 
 /** How many tasks related to the prompt go into the context */
@@ -88,7 +89,7 @@ function parseSubtaskId(value: string): {
 	parentId: string;
 	subId: string;
 } {
-	const id = String(value ?? '').trim();
+	const id = normalizeTaskId(value ?? '');
 	if (!id) throw invalidId('Subtask ID cannot be empty.');
 	if (!id.includes('.')) {
 		throw invalidId(

@@ -87,4 +87,4 @@ For Tab completion of commands, flags, task IDs, tags and statuses in bash, zsh 
 - **Tags** keep separate task lists per branch, feature or experiment. Ask Claude `Make a tag for the auth rewrite`. The CLI commands are `taskgraph tags`, `taskgraph tags add` and `taskgraph tags use`.
 - **Dependencies** decide what counts as "next". If the graph looks wrong, ask Claude `Check the task dependencies and fix any problems`.
 - **Statuses:** `pending`, `in-progress`, `review`, `done`, `blocked`, `deferred`, `cancelled`.
-- **Task IDs** look like `3` for a task and `3.2` for a subtask.
+- **Task IDs** look like `3` for a task and `3.2` for a subtask. `#3`, `T3` and `TASK-3` also mean task 3, unless that is the name of another task's issue; then the command stops and says which ID to use. Quote `'#3'` in a shell, which reads `#` as a comment.

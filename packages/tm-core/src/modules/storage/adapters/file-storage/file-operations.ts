@@ -17,32 +17,24 @@ import {
 } from '../../../../common/errors/file-errors.js';
 import {
 	ERROR_CODES,
+	errorWithHint,
 	TaskGraphError
 } from '../../../../common/errors/taskgraph-error.js';
 import { isWithin } from '../../../../common/utils/project-root-finder.js';
 import { writeAtomically } from '../../../../common/utils/write-atomically.js';
 import { resolvesWithin } from '../../../migration/import-paths.js';
 
+/** A lock whose holder hasn't refreshed it for this long is dead, so it is taken over */
+const LOCK_STALE_MS = 10_000;
 /**
- * File locking configuration for cross-process safety.
- *
- * Writers in this process do not compete for these retries: `enqueueWrite`
- * runs one of them at a time, and the next takes the lock only after the
- * previous one has released it. The budget is what another process waits.
+ * How long to wait for another process: past LOCK_STALE_MS, so a killed
+ * one's lock is taken over, and long enough for the CLI next to a busy loop
+ * (#697). Writers in this process don't compete for it: `enqueueWrite` runs
+ * one at a time
  */
-const LOCK_OPTIONS = {
-	stale: 10000, // Consider lock stale after 10 seconds
-	// About 10 s: another process (the CLI next to a busy loop) can wait
-	// behind several writes in a row (#697). Randomized so waiters don't retry in step
-	retries: {
-		retries: 14,
-		factor: 2,
-		minTimeout: 100,
-		maxTimeout: 1000,
-		randomize: true
-	},
-	realpath: false // Don't resolve symlinks (faster)
-};
+const LOCK_WAIT_MS = 15_000;
+/** A wait longer than this is said, or the command looks stuck */
+const LOCK_QUIET_MS = 1000;
 
 /**
  * Tail of the in-process write queue for one resolved path. One process
@@ -206,28 +198,17 @@ export function renameProjectFile(
 	);
 }
 
-/**
- * On Windows, renaming over a file another process has open (an antivirus
- * scan, an editor) fails briefly with EPERM/EACCES/EBUSY. Retry as steno did:
- * up to 10 tries, 100 ms apart.
- */
-async function renameWithRetry(from: string, to: string): Promise<void> {
-	for (let attempt = 1; ; attempt++) {
-		try {
-			return await fs.rename(from, to);
-		} catch (err: any) {
-			if (attempt >= 10 || !RENAME_RETRY_CODES.has(err?.code)) throw err;
-			await new Promise((resolve) => setTimeout(resolve, 100));
-		}
-	}
-}
-
-const RENAME_RETRY_CODES = new Set(['EPERM', 'EACCES', 'EBUSY']);
+const WINDOWS_BUSY_CODES = new Set(['EPERM', 'EACCES', 'EBUSY']);
 
 /**
  * Replace a file atomically. The temp file gets a random name and is created
  * with O_CREAT|O_EXCL, so a symlink planted next to the file can't redirect
- * the write (#616).
+ * the write (#616). Written and renamed in one step, so Ctrl-C can't land in
+ * between and leave the temp file behind.
+ *
+ * On Windows, renaming over a file another process has open (an antivirus
+ * scan, an editor) fails briefly. Retry as steno did: up to 10 tries, 100 ms
+ * apart.
  */
 async function writeFileAtomic(
 	filePath: string,
@@ -238,8 +219,15 @@ async function writeFileAtomic(
 		`.${path.basename(filePath)}.${randomBytes(8).toString('hex')}.tmp`
 	);
 	try {
-		await fs.writeFile(tempPath, content, { flag: 'wx' });
-		await renameWithRetry(tempPath, filePath);
+		fsSync.writeFileSync(tempPath, content, { flag: 'wx' });
+		for (let attempt = 1; ; attempt++) {
+			try {
+				return fsSync.renameSync(tempPath, filePath);
+			} catch (err: any) {
+				if (attempt >= 10 || !WINDOWS_BUSY_CODES.has(err?.code)) throw err;
+				await new Promise((resolve) => setTimeout(resolve, 100));
+			}
+		}
 	} catch (err) {
 		await fs.rm(tempPath, { force: true }).catch(() => undefined);
 		throw err;
@@ -280,16 +268,17 @@ export class FileOperations {
 	 * ENOTDIR when it tries to expire a crashed writer's file. Move a stale
 	 * lock file aside first; a fresh one is left, so its owner still blocks us.
 	 * Every write takes this lock, so a symlinked file is refused here.
+	 *
+	 * lockSync makes the lock and registers it for removal in one step. The
+	 * async call leaves a gap between the two, and Ctrl-C in it left a lock
+	 * that held up the next command until it went stale.
 	 */
-	private async acquireLock(filePath: string): Promise<() => Promise<void>> {
+	private async acquireLock(filePath: string): Promise<() => void> {
 		await refuseSymlink(filePath);
 		const lockPath = `${filePath}.lock`;
 		try {
 			const info = await fs.lstat(lockPath);
-			if (
-				!info.isDirectory() &&
-				Date.now() - info.mtimeMs > LOCK_OPTIONS.stale
-			) {
+			if (!info.isDirectory() && Date.now() - info.mtimeMs > LOCK_STALE_MS) {
 				const aside = `${lockPath}.stale.${process.pid}.${Date.now()}`;
 				// A concurrent writer may already have moved it; that is fine.
 				// Anything else (EACCES) surfaces here instead of as proper-lockfile's ENOTDIR
@@ -301,7 +290,41 @@ export class FileOperations {
 		} catch (err: any) {
 			if (err.code !== 'ENOENT') throw err;
 		}
-		return lockfile.lock(filePath, LOCK_OPTIONS);
+		const started = Date.now();
+		for (let said = false; ; ) {
+			try {
+				return lockfile.lockSync(filePath, {
+					stale: LOCK_STALE_MS,
+					realpath: false // Don't resolve symlinks (faster)
+				});
+			} catch (err: any) {
+				// Windows refuses a folder another process is just removing
+				const busy =
+					process.platform === 'win32' &&
+					WINDOWS_BUSY_CODES.has(err.code) &&
+					Date.now() - started < LOCK_QUIET_MS;
+				if (err.code !== 'ELOCKED' && !busy) throw err;
+			}
+			const waited = Date.now() - started;
+			const name = path.basename(filePath);
+			if (waited > LOCK_WAIT_MS) {
+				throw errorWithHint(
+					ERROR_CODES.FILE_WRITE_ERROR,
+					`Another TaskGraph command is still writing ${name}`,
+					'Nothing was saved. Try again once it finishes'
+				);
+			}
+			if (!said && waited > LOCK_QUIET_MS) {
+				said = true;
+				process.stderr.write(
+					`Waiting for another TaskGraph command to finish with ${name}. If one was just killed, this takes about 10 seconds\n`
+				);
+			}
+			// Random, so waiters don't retry in step
+			await new Promise((resolve) =>
+				setTimeout(resolve, 50 + Math.random() * 150)
+			);
+		}
 	}
 
 	/**
@@ -339,7 +362,7 @@ export class FileOperations {
 		const created = await this.ensureFileExists(filePath);
 
 		// Acquire cross-process lock
-		let release: (() => Promise<void>) | null = null;
+		let release: (() => void) | null = null;
 		let written = false;
 		try {
 			release = await this.acquireLock(filePath);
@@ -394,7 +417,7 @@ export class FileOperations {
 		} finally {
 			if (release) {
 				try {
-					await release();
+					release();
 				} catch (err: any) {
 					// Log but don't throw - lock may have been released already
 					// Other errors should be visible for debugging

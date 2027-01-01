@@ -210,8 +210,15 @@ process.exit(found ? 0 : 1);
 
 	it('says GitLab and the status on a failed call', async () => {
 		fakeGlab({});
+		await expect(client().listMilestones()).rejects.toThrow(
+			`GitLab request GET ${project}/milestones?state=all&per_page=100&page=1 failed (404): 404 Not found`
+		);
+	});
+
+	it('names an issue that is gone', async () => {
+		fakeGlab({});
 		await expect(client().getIssue(9)).rejects.toThrow(
-			`GitLab request GET ${project}/issues/9 failed (404): 404 Not found`
+			"Issue #9 was deleted in GitLab, or your account can't see it (404)"
 		);
 	});
 });

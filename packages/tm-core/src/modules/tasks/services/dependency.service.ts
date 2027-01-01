@@ -33,7 +33,7 @@ import type { TaskService } from './task-service.js';
 
 /** `1, 2,1` as `["1", "2"]`; throws for a list with no IDs in it */
 function dependencyIds(dependsOn: string): string[] {
-	const ids = [...new Set(splitIds(dependsOn).map(normalizeTaskId))];
+	const ids = [...new Set(splitIds(dependsOn))];
 	if (ids.length === 0) {
 		throw errorWithHint(
 			ERROR_CODES.VALIDATION_ERROR,

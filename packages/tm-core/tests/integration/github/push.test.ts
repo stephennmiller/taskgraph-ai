@@ -258,6 +258,25 @@ describe('GitHub push - integration', () => {
 	});
 
 	// #1182
+	it('pushes the other tasks when the issue of a changed one was deleted', async () => {
+		await setup([makeTask('1'), makeTask('2')]);
+		await push();
+		github.issues = github.issues.filter((i) => i.number !== 1);
+		await tmCore.tasks.updateStatus('1', 'in-progress');
+		await tmCore.tasks.updateStatus('2', 'done');
+
+		const failure = await push().catch((error) => error);
+
+		expect(failure.message).toContain('Task 1: Issue #1 was deleted in GitHub');
+		expect(failure.message).toContain('The rest of the push is done');
+		expect(failure.hint).toContain(
+			'`taskgraph issues unlink 1 --tag master`; the next push creates a new one'
+		);
+		expect(github.issues.map((i) => [i.number, i.state])).toEqual([
+			[2, 'closed']
+		]);
+	});
+
 	it('keeps labels added on GitHub when it updates an issue', async () => {
 		await setup([makeTask('1')]);
 		await push();

@@ -31,12 +31,9 @@ import { promotedSubtaskDescription } from './promoted-subtask.js';
 
 type StoredSubtask = Subtask & Record<string, unknown>;
 
-/** Comma-separated IDs, trimmed, without empty entries */
+/** Comma-separated IDs as tasks.json stores them, without empty entries */
 export function splitIds(ids: string): string[] {
-	return ids
-		.split(',')
-		.map((id) => id.trim())
-		.filter(Boolean);
+	return ids.split(',').map(normalizeTaskId).filter(Boolean);
 }
 
 /** A task or subtask an ID names; `3` and `03` are task 3 */
@@ -353,7 +350,7 @@ export function clearSubtasksIn(
 
 /** Check each ID and find its task: in the order given, without repeats */
 function resolveTasks(tasks: Task[], ids: string): Task[] {
-	const unique = [...new Set(splitIds(ids).map(normalizeTaskId))];
+	const unique = [...new Set(splitIds(ids))];
 	if (unique.length === 0) {
 		throw errorWithHint(ERROR_CODES.INVALID_INPUT, 'No task IDs given');
 	}

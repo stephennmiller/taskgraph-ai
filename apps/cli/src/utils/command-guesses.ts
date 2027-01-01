@@ -10,7 +10,7 @@
  * guess doesn't run anything.
  */
 
-import { stripTerminalControls } from '@tm/core';
+import { canonicalTaskId, stripTerminalControls } from '@tm/core';
 
 /**
  * Words and the command they mean. `$1` and `$2` are the arguments typed
@@ -30,6 +30,7 @@ const GUESSES: readonly [string, string][] = [
 	['current wip active doing', 'list in-progress'],
 	['todo todos pending', 'list pending'],
 	['today', 'next'],
+	['mine me my', 'list --mine'],
 	['add new create', 'add-task $*'],
 	['delete rm remove del', 'remove-task $1'],
 	['edit edit-task change modify', "update $1 --prompt='<change>'"],
@@ -48,6 +49,7 @@ const GUESSES: readonly [string, string][] = [
 	['config settings', 'models'],
 	['login signin auth', 'doctor'],
 	['install setup', 'init'],
+	['lint validate verify', 'fix-dependencies --check'],
 	['restore', 'archive restore $1'],
 	['version', '--version'],
 	['commands man', '--help']
@@ -86,9 +88,10 @@ export function guessCommand(args: readonly string[]): string | undefined {
 		const [next] = values;
 		return next === undefined
 			? 'list'
-			: (guessCommand(after) ?? (isId(next) ? `show ${next}` : undefined));
+			: (guessCommand(after) ??
+					(isId(next) ? `show ${canonicalTaskId(next)}` : undefined));
 	}
-	if (isId(word)) return `show ${word}`;
+	if (isId(word)) return `show ${canonicalTaskId(word)}`;
 	const [next = ''] = values;
 	// `dep add 2 1`, `comment add 3 text`
 	if (/^(dep|deps|dependency|subtask|comment)$/.test(word) && next === 'add') {
@@ -126,16 +129,51 @@ export function guessCommand(args: readonly string[]): string | undefined {
 	return command.replace(/\$[*+12]/g, (slot) => filled[slot]);
 }
 
-const isId = (word: string) => /^\d+(\.\d+)?$/.test(word);
+const isId = (word: string) => canonicalTaskId(word) !== undefined;
+
+/** Shown for a word nothing matches: most people want one of these */
+export const DAILY_COMMANDS_HINT = [
+	"Every day: `next`, `list`, `show 3`, `set-status 3 done`, `add-task '<title>'`",
+	'Run `taskgraph --help` to see all commands'
+].join('\n');
+
+/** Kept working for scripts, but `tags <…>` replaced them */
+const RETIRED = /^(add|use|rename|copy|delete)-tag$/;
+
+/** Single-letter edits between two words; two swapped letters are one */
+function editDistance(a: string, b: string): number {
+	const rows = [Array.from({ length: b.length + 1 }, (_, j) => j)];
+	for (let i = 1; i <= a.length; i++) {
+		rows[i] = [i];
+		for (let j = 1; j <= b.length; j++) {
+			rows[i][j] = Math.min(
+				rows[i - 1][j] + 1,
+				rows[i][j - 1] + 1,
+				rows[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)
+			);
+			if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) {
+				rows[i][j] = Math.min(rows[i][j], rows[i - 2][j - 2] + 1);
+			}
+		}
+	}
+	return rows[a.length][b.length];
+}
 
 /**
- * Commander's spelling suggestions worth showing: ones that start as the
- * typed word does. It offers `init` for `finish`, three edits away.
+ * Commander's spelling suggestions worth showing: ones a slip of the finger
+ * away. It allows three edits, so it offered `init` for `finish`, `show` for
+ * `ship` and `move` for `me`, which are other words, not typos.
  * @param suggestion - `show`, or `one of move, note`
  */
 export function likelyTypos(typed: string, suggestion: string): string[] {
+	const word = typed.toLowerCase();
 	return suggestion
 		.replace(/^one of /, '')
 		.split(', ')
-		.filter((name) => name[0] === typed[0]?.toLowerCase());
+		.filter(
+			(name) =>
+				name[0] === word[0] &&
+				!RETIRED.test(name) &&
+				editDistance(word, name) <= (word.length > 5 ? 2 : 1)
+		);
 }

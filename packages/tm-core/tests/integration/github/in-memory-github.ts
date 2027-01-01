@@ -3,6 +3,10 @@
  * counts writes and can fail them on cue
  */
 
+import {
+	ERROR_CODES,
+	TaskGraphError
+} from '../../../src/common/errors/taskgraph-error.js';
 import type {
 	CreateIssueInput,
 	IssueClient,
@@ -15,6 +19,13 @@ import type {
 
 export const REPO = 'acme/app';
 const VIEWER = 'octocat';
+
+/** What the `gh` client answers for a deleted issue */
+const goneIssue = (number: number) =>
+	new TaskGraphError(
+		`Issue #${number} was deleted in GitHub, or your account can't see it (410)`,
+		ERROR_CODES.NOT_FOUND
+	);
 
 export class InMemoryGitHub implements IssueClient {
 	issues: RemoteIssue[] = [];
@@ -44,7 +55,7 @@ export class InMemoryGitHub implements IssueClient {
 	}
 	async getIssue(number: number) {
 		const issue = this.issues.find((i) => i.number === number);
-		if (!issue) throw new Error(`GitHub API error (404): no issue ${number}`);
+		if (!issue) throw goneIssue(number);
 		return { ...issue };
 	}
 	async createIssue(input: CreateIssueInput): Promise<RemoteIssue> {
@@ -71,7 +82,7 @@ export class InMemoryGitHub implements IssueClient {
 		if (this.failUpdates) throw new Error('secondary rate limit');
 		this.writes++;
 		const issue = this.issues.find((i) => i.number === number);
-		if (!issue) throw new Error(`no issue ${number}`);
+		if (!issue) throw goneIssue(number);
 		Object.assign(issue, input);
 		return { ...issue };
 	}

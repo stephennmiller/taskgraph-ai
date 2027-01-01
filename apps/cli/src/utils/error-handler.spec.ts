@@ -1,5 +1,6 @@
 import { TaskGraphError } from '@tm/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { DAILY_COMMANDS_HINT } from './command-guesses.js';
 import {
 	describeCommanderError,
 	describeError,
@@ -200,6 +201,9 @@ describe('formatCommanderError', () => {
 		['task add Fix', 'add-task Fix'],
 		['task 3', 'show 3'],
 		['3.2', 'show 3.2'],
+		['#3', 'show 3'],
+		['mine', 'list --mine'],
+		['lint', 'fix-dependencies --check'],
 		['priority 1 high', 'update 1 --priority=high'],
 		['link 2', 'depend 2 <needs-id>'],
 		['search login page', "list --search 'login page'"],
@@ -267,7 +271,14 @@ describe('formatCommanderError', () => {
 
 	it.each([
 		['movee', 'one of move, note', 'Did you mean `taskgraph move`?'],
-		['xit', 'init', 'Run `taskgraph --help` to see all commands']
+		['xit', 'init', DAILY_COMMANDS_HINT],
+		['satus', 'status', 'Did you mean `taskgraph status`?'],
+		['grab', 'graph', DAILY_COMMANDS_HINT],
+		['ship', 'show', DAILY_COMMANDS_HINT],
+		['logout', 'loop', DAILY_COMMANDS_HINT],
+		['upload', 'upgrade', DAILY_COMMANDS_HINT],
+		['delete-task', 'delete-tag', DAILY_COMMANDS_HINT],
+		['add-tags', 'add-tag', DAILY_COMMANDS_HINT]
 	])('keeps only likely spelling suggestions for %s', (word, offered, hint) => {
 		expect(
 			describeCommanderError(
@@ -351,7 +362,7 @@ describe('formatCommanderError', () => {
 
 	it('points to the command list when there is no suggestion', () => {
 		expect(plain(formatCommanderError("error: unknown command 'zzz'"))).toBe(
-			"✗ Unknown command 'zzz'\n  Run taskgraph --help to see all commands"
+			"✗ Unknown command 'zzz'\n  Every day: next, list, show 3, set-status 3 done, add-task '<title>'\n  Run taskgraph --help to see all commands"
 		);
 	});
 
