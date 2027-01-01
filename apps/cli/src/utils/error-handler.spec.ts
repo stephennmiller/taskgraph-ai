@@ -204,7 +204,26 @@ describe('formatCommanderError', () => {
 		['link 2', 'depend 2 <needs-id>'],
 		['search login page', "list --search 'login page'"],
 		['plan prd.md', 'parse-prd prd.md'],
-		['close', 'set-status <id> done']
+		['close', 'set-status <id> done'],
+		['cancel 1', 'set-status 1 cancelled'],
+		['hold 2', 'set-status 2 deferred'],
+		['log 1 hello there', "note 1 'hello there'"],
+		['comment 1', "note 1 '<text>'"],
+		['split 3', 'expand 3'],
+		['subtask add 1 Write docs', "add-subtask 1 --title='Write docs'"],
+		['active', 'list in-progress'],
+		['dep add 2 1', 'depend 2 1'],
+		['push', 'issues push'],
+		['gitlab push', 'issues push'],
+		['jira', 'issues status'],
+		['import', 'issues import'],
+		['import prd.md', 'parse-prd prd.md'],
+		['export', 'list --json'],
+		['setup', 'init'],
+		['login', 'doctor'],
+		['version', '--version'],
+		['assign octocat 1', 'update 1 --assignee=octocat'],
+		['assign 1 octocat', 'update 1 --assignee=octocat']
 	])('names the command for the guess `%s`', (typed, command) => {
 		const args = typed.split(' ');
 		expect(
@@ -214,6 +233,35 @@ describe('formatCommanderError', () => {
 				args
 			).hint
 		).toBe(`Try \`taskgraph ${command}\``);
+	});
+
+	it.each([
+		[
+			'undo',
+			undefined,
+			"unknown command 'undo'",
+			'There is no undo; `git diff .taskgraph` shows what you changed'
+		],
+		[
+			'mcp',
+			undefined,
+			"unknown command 'mcp'",
+			'The MCP server was removed in 0.65.0; `taskgraph doctor` finds an old entry'
+		],
+		[
+			'--done',
+			'list',
+			"unknown option '--done'",
+			'Did you mean `taskgraph list done`?'
+		]
+	])('says what to do instead of `%s`', (word, commandPath, reason, hint) => {
+		expect(
+			describeCommanderError(
+				`error: ${reason}\n(Did you mean --mine?)`,
+				commandPath,
+				[word]
+			).hint
+		).toBe(hint);
 	});
 
 	it.each([

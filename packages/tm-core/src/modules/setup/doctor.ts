@@ -32,6 +32,7 @@ import {
 	repairTasks
 } from './doctor-data.js';
 import { checkJira } from './doctor-jira.js';
+import { checkOldMcpServer } from './old-mcp-server.js';
 import { readPluginManifest } from './plugin-manifest.js';
 import { satisfiesMinimum } from './version-range.js';
 
@@ -46,6 +47,8 @@ export type DoctorCheckName =
 	| 'tasks'
 	/** `.gitattributes` routes tasks.json to the merge driver this clone's git config defines */
 	| 'merge-driver'
+	/** An entry in .mcp.json for the MCP server TaskGraph had before 0.65.0; left out when there is none */
+	| 'mcp-server'
 	/** The Jira project config.json names can be opened; left out when it names none */
 	| 'jira'
 	| 'plugin';
@@ -63,6 +66,8 @@ export type DoctorProblem =
 	| 'disabled'
 	/** This clone has no merge driver for the `.gitattributes` line */
 	| 'not-set-up'
+	/** What the entry starts is gone from TaskGraph */
+	| 'removed'
 	/** Jira couldn't be reached, or the account can't open the project */
 	| 'unreachable'
 	/** A data file doesn't parse, or the tasks break a rule: see `findings` */
@@ -84,9 +89,9 @@ export interface DoctorCheck {
 	reason?: { message: string; fix?: string };
 	/** `tasks` with `fix`: what was changed in tasks.json */
 	repaired?: DoctorRepair[];
-	/** `tasks` or `merge-driver` with `fix`: why nothing was repaired */
+	/** `tasks`, `merge-driver` or `mcp-server` with `fix`: why nothing was repaired */
 	repairError?: string;
-	/** `merge-driver` with `fix`: doctor just set it up */
+	/** `merge-driver` with `fix`: doctor just set it up; `mcp-server`: took the entry out */
 	fixed?: boolean;
 }
 
@@ -115,7 +120,7 @@ export interface DoctorOptions {
 	bundledClaude?: string | null;
 	/** Injectable for tests */
 	checkJira?: typeof checkJira;
-	/** Repair what has one safe answer: tasks.json, the merge driver (`doctor --fix`) */
+	/** Repair what has one safe answer: tasks.json, the merge driver, an old MCP entry (`doctor --fix`) */
 	fix?: boolean;
 }
 
@@ -424,6 +429,7 @@ export async function runDoctor(
 		inProject
 			? checkMergeDriver(root, options.fix === true)
 			: { name: 'merge-driver', status: 'skip' },
+		...(inProject ? checkOldMcpServer(root, options.fix === true) : []),
 		...(inProject ? await (options.checkJira ?? checkJira)(root) : []),
 		claudeFound
 			? checkPlugin(pluginList, cliVersion, root)

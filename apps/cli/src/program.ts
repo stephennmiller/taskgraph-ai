@@ -1,6 +1,6 @@
 /**
  * @fileoverview The `taskgraph` Commander program and the run around it:
- * update check, parse, and the one-time tag migration notice.
+ * update check, parse, and the one-time notices after it.
  *
  * `--version`, bare `taskgraph` and the top-level help screen never get here;
  * scripts/dev.js answers them before this module loads (#248).
@@ -16,12 +16,13 @@ import {
 	stripTerminalControls,
 	TASK_PRIORITIES,
 	TASKGRAPH_VERSION,
+	takeMergeDriverOffer,
 	takeMigrationNotice
 } from '@tm/core';
 import { Command } from 'commander';
 import { registerAllCommands } from './command-registry.js';
 import { formatHelp } from './ui/formatters/help-formatters.js';
-import { theme } from './ui/theme.js';
+import { theme, withCode } from './ui/theme.js';
 import {
 	checkForUpdate,
 	displayUpgradeNotification,
@@ -246,6 +247,7 @@ export function setupCLI(): Command {
  * @param argv - The full process.argv
  */
 export async function runCLI(argv: string[] = process.argv): Promise<void> {
+	const startedAt = Date.now();
 	try {
 		// `completion` output is usually redirected into a file, so nothing else
 		// may be printed to stdout before or after it
@@ -285,10 +287,20 @@ export async function runCLI(argv: string[] = process.argv): Promise<void> {
 		// --no-banner is read by scripts/dev.js, not a Commander option
 		await setupCLI().parseAsync(argv.filter((arg) => arg !== '--no-banner'));
 
-		if (!printsOnlyItsOwnOutput && takeMigrationNotice()) {
+		if (printsOnlyItsOwnOutput) return;
+		if (takeMigrationNotice()) {
 			console.log(
 				theme.muted(
 					'TaskGraph now keeps a separate task list per tag; use --tag to work in one'
+				)
+			);
+		}
+		if (await takeMergeDriverOffer(startedAt)) {
+			console.log(
+				theme.muted(
+					withCode(
+						'Run `taskgraph init --merge-driver` once, or merges can conflict in tasks.json'
+					)
 				)
 			);
 		}

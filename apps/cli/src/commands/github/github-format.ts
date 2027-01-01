@@ -3,7 +3,7 @@
  * `github status` prints one line per check, as `doctor` does, with the fix
  * under one that failed:
  *
- *   ✗ gh CLI  not available
+ *   ✗ gh CLI  not installed
  *     Install the GitHub CLI, then run gh auth login
  *   – Linked  0 of 3 tasks
  *
@@ -337,7 +337,7 @@ export function formatStatus(status: GitHubStatus): string {
 			: [
 					fail,
 					access,
-					status.cli ? 'not available' : 'not signed in',
+					status.cliInstalled === false ? 'not installed' : 'not signed in',
 					status.signInHint
 				]
 	];

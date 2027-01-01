@@ -71,6 +71,7 @@ const LABELS: Record<DoctorCheckName, string> = {
 	'data-files': 'Data files',
 	tasks: 'Tasks',
 	'merge-driver': 'Merge driver',
+	'mcp-server': 'MCP server',
 	jira: 'Jira',
 	plugin: 'Plugin'
 };
@@ -170,9 +171,11 @@ function row(
 									? `set up now, ${detail}`
 									: 'set up now'
 								: 'set up'
-							: check.bundled
-								? `${detail || 'installed'}, bundled with taskgraph`
-								: detail || 'installed';
+							: check.name === 'mcp-server'
+								? `removed ${detail} from .mcp.json`
+								: check.bundled
+									? `${detail || 'installed'}, bundled with taskgraph`
+									: detail || 'installed';
 		return { mark: pass, value };
 	}
 
@@ -271,6 +274,21 @@ function row(
 					check.repairError === undefined
 						? undefined
 						: wrapped(`Couldn't set it up: ${check.repairError}`, '  ')
+			};
+		case 'mcp-server':
+			return {
+				mark: fail,
+				value: 'TaskGraph has none since 0.65.0',
+				lines: [
+					...wrapped(`.mcp.json still starts it: ${detail}`, '  '),
+					...(check.repairError === undefined
+						? [
+								theme.muted(
+									withCode('  Run `taskgraph doctor --fix` to take that out')
+								)
+							]
+						: wrapped(`Couldn't take it out: ${check.repairError}`, '  '))
+				]
 			};
 		case 'jira': {
 			const { message, fix } = check.reason ?? { message: '' };

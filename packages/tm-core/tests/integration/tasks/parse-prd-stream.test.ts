@@ -168,6 +168,23 @@ describe('tasks.parsePrd streaming', () => {
 		expect(p.generateObject).not.toHaveBeenCalled();
 	});
 
+	it('words a sign-in error that arrives in the stream as the other AI commands do', async () => {
+		p.streamObject.mockResolvedValue({
+			...reply(),
+			mainResult: {
+				// biome-ignore lint/correctness/useYield: fails before the first part
+				partialObjectStream: (async function* () {
+					throw Object.assign(new Error('Not logged in · Please run /login'), {
+						name: 'AI_LoadAPIKeyError'
+					});
+				})()
+			}
+		} as any);
+
+		await expect(parse()).rejects.toThrow("Claude Code isn't signed in");
+		expect(p.generateObject).not.toHaveBeenCalled();
+	});
+
 	it('gives up when the stream goes quiet, without asking again (#587)', async () => {
 		vi.stubEnv('TASKGRAPH_AI_TIMEOUT_MS', '50');
 		p.streamObject.mockResolvedValue({
