@@ -10,6 +10,7 @@ import {
 } from '../../../common/errors/taskgraph-error.js';
 import { runCli } from '../../../common/utils/git-utils.js';
 import type { IssueRef } from '../types.js';
+import { envTokenVar } from './glab-env.js';
 
 const MAX_RETRIES = 3;
 const MAX_WAIT_MS = 120_000;
@@ -89,8 +90,19 @@ export function cliSignInHint(
 	missing: boolean,
 	hostname?: string
 ): string {
+	// `origin` names the host, and people paste this: nothing a shell would run
 	const host =
-		hostname && hostname !== 'gitlab.com' ? ` --hostname ${hostname}` : '';
+		hostname && hostname !== 'gitlab.com' && /^\w[\w.-]*$/.test(hostname)
+			? ` --hostname ${hostname}`
+			: '';
+	// A token in the environment wins over `auth login`, so signing in can't help
+	const token =
+		command === 'gh'
+			? ['GH_TOKEN', 'GITHUB_TOKEN'].find((name) => process.env[name])
+			: envTokenVar(hostname ?? 'gitlab.com');
+	if (!missing && token) {
+		return `Replace the token in ${token}, or unset it and run \`${command} auth login${host}\``;
+	}
 	const signIn = `run \`${command} auth login${host}\``;
 	return missing
 		? `Install the ${command === 'gh' ? 'GitHub' : 'GitLab'} CLI, then ${signIn}`

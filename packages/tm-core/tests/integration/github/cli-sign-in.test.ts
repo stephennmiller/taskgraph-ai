@@ -39,7 +39,15 @@ describe.skipIf(process.platform === 'win32')('without a signed-in CLI', () => {
 			);
 		}
 		vi.stubEnv('PATH', bin);
-		vi.stubEnv('GITLAB_TOKEN', '');
+		for (const name of [
+			'GH_TOKEN',
+			'GITHUB_TOKEN',
+			'GITLAB_TOKEN',
+			'GITLAB_ACCESS_TOKEN',
+			'OAUTH_TOKEN'
+		]) {
+			vi.stubEnv(name, '');
+		}
 		const github = new GitHubDomain(projectDir);
 		const core = await createTmCore({ projectPath: projectDir });
 		github.setTasksDomain(core.tasks);
@@ -112,6 +120,30 @@ describe.skipIf(process.platform === 'win32')('without a signed-in CLI', () => {
 		await expect(github.import({ dryRun: true })).rejects.toMatchObject({
 			message,
 			hint
+		});
+	});
+
+	it.each([
+		[GITHUB, 'gh', 'GH_TOKEN'],
+		[GITLAB, 'glab', 'GITLAB_TOKEN']
+	])(
+		'points at a refused token in the environment (%s)',
+		async (origin, cli, name) => {
+			const github = await domain(origin);
+			stub(cli, UNAUTHORIZED);
+			vi.stubEnv(name, 'expired');
+
+			await expect(github.planPush()).rejects.toMatchObject({
+				hint: `Replace the token in ${name}, or unset it and run \`${cli} auth login\``
+			});
+		}
+	);
+
+	it('keeps a host a shell would run out of the command', async () => {
+		const github = await domain('https://gitlab.$(id).dev/acme/app.git');
+
+		await expect(github.planPush()).rejects.toMatchObject({
+			hint: 'Install the GitLab CLI, then run `glab auth login`'
 		});
 	});
 

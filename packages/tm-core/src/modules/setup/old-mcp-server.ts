@@ -12,6 +12,7 @@ import type { DoctorCheck } from './doctor.js';
 import { satisfiesMinimum } from './version-range.js';
 
 const MCP_FILE = '.mcp.json';
+const FIRST_WITHOUT = '>=0.65.0';
 const RUNNER =
 	/^(?:.*[\\/])?(?:npx|bunx|pnpx|pnpm|yarn|npm|bun)(?:\.(?:cmd|exe))?$/i;
 /** The package, with the version after the `@` */
@@ -28,6 +29,19 @@ function runnerPackage(words: string[]): string | undefined {
 	return args.find((arg) => !/^(?:-.*|dlx|exec|x)$/.test(arg));
 }
 
+/** The version `npx taskgraph-ai` runs from `root`: the nearest node_modules' copy, if any */
+function installedVersion(root: string): string | undefined {
+	for (let dir = root; ; dir = path.dirname(dir)) {
+		const manifest = path.join(dir, 'node_modules/taskgraph-ai/package.json');
+		try {
+			return String(JSON.parse(fs.readFileSync(manifest, 'utf8')).version);
+		} catch {
+			// not in this folder
+		}
+		if (path.dirname(dir) === dir) return undefined;
+	}
+}
+
 /**
  * Whether an entry can only start a TaskGraph without the server. One pinned
  * to a version that still had it, or to a range, a path or a local install
@@ -42,15 +56,20 @@ function startsNothing(root: string, server: unknown): boolean {
 	if (spec) {
 		const version = spec[1];
 		if (version === undefined) {
-			return !fs.existsSync(path.join(root, 'node_modules', 'taskgraph-ai'));
+			const installed = installedVersion(root);
+			return !installed || satisfiesMinimum(installed, FIRST_WITHOUT);
 		}
 		return /^\d+\.\d+\.\d+/.test(version)
-			? satisfiesMinimum(version, '>=0.65.0')
+			? satisfiesMinimum(version, FIRST_WITHOUT)
 			: version === 'latest' || version === 'next';
 	}
 	const bin = words[0];
 	if (bin === undefined || !BIN.test(bin)) return false;
-	return /[\\/]/.test(bin) ? !fs.existsSync(bin) : findOnPath(bin) === null;
+	// Claude Code fills in `${HOME}`; what it gives isn't known here
+	if (bin.includes('${')) return false;
+	return /[\\/]/.test(bin)
+		? !fs.existsSync(path.resolve(root, bin))
+		: findOnPath(bin) === null;
 }
 
 /**

@@ -56,6 +56,10 @@ describe('checkOldMcpServer', () => {
 		['another tool, given our name', npx('some-tool', 'taskgraph-ai')],
 		['a container', { command: 'docker', args: ['run', 'taskgraph-ai'] }],
 		['another package', npx('some-taskgraph-ai-thing')],
+		[
+			'a path with a variable',
+			{ command: '$'.concat('{HOME}/bin/taskgraph-mcp') }
+		],
 		['a remote server', { type: 'http', url: 'https://example.com/mcp' }],
 		['nothing', null]
 	])('leaves an entry that starts %s', (_name, server) => {
@@ -71,11 +75,27 @@ describe('checkOldMcpServer', () => {
 		expect(checkOldMcpServer(root, false)).toEqual([]);
 	});
 
-	it('leaves an entry that runs the copy installed in the project', () => {
-		fs.mkdirSync(path.join(root, 'node_modules', 'taskgraph-ai'), {
-			recursive: true
-		});
+	it.each([
+		['0.64.20', 0],
+		['0.65.0', 1]
+	])('goes by the copy npx finds in a folder above: %s', (version, found) => {
+		const installed = path.join(root, 'node_modules', 'taskgraph-ai');
+		fs.mkdirSync(installed, { recursive: true });
+		fs.writeFileSync(
+			path.join(installed, 'package.json'),
+			JSON.stringify({ version })
+		);
+		const project = path.join(root, 'packages', 'api');
+		fs.mkdirSync(project, { recursive: true });
 		write({ tg: npx('taskgraph-ai') });
+		fs.renameSync(file, path.join(project, '.mcp.json'));
+
+		expect(checkOldMcpServer(project, false)).toHaveLength(found);
+	});
+
+	it('reads a relative path from the project, not the current folder', () => {
+		fs.writeFileSync(path.join(root, 'taskgraph-mcp'), '');
+		write({ tg: { command: './taskgraph-mcp' } });
 
 		expect(checkOldMcpServer(root, false)).toEqual([]);
 	});

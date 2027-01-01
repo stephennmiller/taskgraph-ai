@@ -14,12 +14,14 @@ export function envTokenHost(env: NodeJS.ProcessEnv = process.env): string {
 		.toLowerCase();
 }
 
-/** Whether the environment holds a token for `hostname` */
-export function hasEnvToken(
+/** The variable that holds a token for `hostname`, if one does */
+export function envTokenVar(
 	hostname: string,
 	env: NodeJS.ProcessEnv = process.env
-): boolean {
-	return envTokenHost(env) === hostname && TOKEN_VARS.some((name) => env[name]);
+): string | undefined {
+	return envTokenHost(env) === hostname
+		? TOKEN_VARS.find((name) => env[name])
+		: undefined;
 }
 
 /**
