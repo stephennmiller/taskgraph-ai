@@ -299,6 +299,7 @@ export class GlabCliClient implements IssueClient {
 			{
 				command: 'glab',
 				tracker: 'GitLab',
+				hostname: this.options.hostname,
 				extraArgs: [`--hostname=${this.options.hostname}`],
 				bodyArgs: ['--header=Content-Type: application/json'],
 				env: glabEnv(this.options.hostname),

@@ -203,6 +203,7 @@ Examples:
 			.option('--label <name>', 'Only import issues with this label')
 			.addOption(tagOption())
 			.option('--dry-run', 'Show what would be imported without adding tasks')
+			.option('-y, --yes', "Accepted for scripts; import doesn't ask")
 			.option(
 				'--repo <name>',
 				'Repository, or Jira project key (default: from the git remote or config.json)'

@@ -26,7 +26,7 @@ export class DoctorCommand extends Command {
 			.option('--json', 'Print JSON')
 			.option(
 				'--fix',
-				'Repair what has one safe answer: tasks, the merge driver'
+				'Repair what has one safe answer, such as broken dependencies'
 			)
 			.addOption(projectOption())
 			.action(async (options: DoctorCommandOptions) => {

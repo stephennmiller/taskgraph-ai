@@ -142,7 +142,14 @@ const STATUS_SYNONYMS = new Map<string, TaskStatus>([
 	['completed', 'done'],
 	['finished', 'done'],
 	['closed', 'done'],
-	['canceled', 'cancelled']
+	['canceled', 'cancelled'],
+	['wontfix', 'cancelled'],
+	["won't-fix", 'cancelled'],
+	['dropped', 'cancelled'],
+	['paused', 'deferred'],
+	['on-hold', 'deferred'],
+	['hold', 'deferred'],
+	['postponed', 'deferred']
 ]);
 
 /**

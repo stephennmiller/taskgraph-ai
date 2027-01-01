@@ -93,6 +93,7 @@ describe('formatStatus', () => {
 		const text = formatStatus({
 			tracker: 'GitLab',
 			cli: 'glab',
+			cliInstalled: false,
 			signInHint: 'Install the GitLab CLI, then run `glab auth login`',
 			ghAvailable: false,
 			repo: null,
@@ -104,7 +105,7 @@ describe('formatStatus', () => {
 
 		expect(plain(text)).toBe(
 			[
-				'✗ glab CLI  not available',
+				'✗ glab CLI  not installed',
 				'  Install the GitLab CLI, then run glab auth login',
 				'– Linked    0 of 1 task'
 			].join('\n')
@@ -115,7 +116,8 @@ describe('formatStatus', () => {
 		const text = formatStatus({
 			tracker: 'GitHub',
 			cli: 'gh',
-			signInHint: 'Install the GitHub CLI, then run `gh auth login`',
+			cliInstalled: true,
+			signInHint: 'Run `gh auth login`, then try again',
 			ghAvailable: false,
 			repo: null,
 			linkedTasks: 0,
@@ -127,8 +129,8 @@ describe('formatStatus', () => {
 		// No Repo row: without gh it was never looked for
 		expect(plain(text)).toBe(
 			[
-				'✗ gh CLI  not available',
-				'  Install the GitHub CLI, then run gh auth login',
+				'✗ gh CLI  not signed in',
+				'  Run gh auth login, then try again',
 				'– Linked  0 of 1 task'
 			].join('\n')
 		);

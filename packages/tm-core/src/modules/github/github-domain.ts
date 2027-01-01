@@ -7,7 +7,9 @@ import {
 	errorWithHint,
 	TaskGraphError
 } from '../../common/errors/taskgraph-error.js';
+import { findOnPath } from '../git/merge-driver/merge-driver-files.js';
 import type { TasksDomain } from '../tasks/tasks-domain.js';
+import { cliError, cliSignInHint } from './adapters/cli-api.js';
 import { detectTracker } from './adapters/gitlab-tracker.js';
 import type {
 	IssueClient,
@@ -116,6 +118,8 @@ export class GitHubDomain {
 	/** Is `gh` usable, which repo would be used, and how many tasks are linked */
 	async status(options: { repo?: string } = {}): Promise<GitHubStatus> {
 		const ghAvailable = await this.tracker.cliAvailable();
+		const { cli } = this.tracker;
+		const cliInstalled = cli !== undefined && findOnPath(cli) !== null;
 		let repo: string | null = options.repo ?? null;
 		if (!repo && ghAvailable) {
 			repo = await this.tracker.detectRepo();
@@ -128,8 +132,10 @@ export class GitHubDomain {
 		const linkedTasks = tasks.filter((t) => t.task.metadata?.github).length;
 		return {
 			tracker: this.tracker.name,
-			...(this.tracker.cli && { cli: this.tracker.cli }),
-			signInHint: this.tracker.signInHint,
+			...(cli && { cli, cliInstalled }),
+			signInHint: cli
+				? cliSignInHint(cli, !cliInstalled, this.tracker.linkHost)
+				: this.tracker.signInHint,
 			ghAvailable,
 			repo,
 			...(repoProblem && { repoProblem }),
@@ -561,10 +567,15 @@ export class GitHubDomain {
 	async resolveRepo(repo?: string): Promise<string> {
 		const resolved = repo ?? (await this.tracker.detectRepo());
 		if (!resolved) {
+			// `gh` names the repository, so without it a GitHub checkout has none
+			const { cli } = this.tracker;
+			if (cli && !(await this.tracker.cliAvailable())) {
+				throw cliError(cli, findOnPath(cli) === null, this.tracker.linkHost);
+			}
 			throw errorWithHint(
 				ERROR_CODES.MISSING_CONFIGURATION,
 				`No ${this.tracker.name} repository found for this project`,
-				`Pass \`--repo owner/name\`, or run \`${this.tracker.cli} auth login\` in a ${this.tracker.name} checkout`
+				`Pass \`--repo owner/name\`, or run this in a ${this.tracker.name} checkout`
 			);
 		}
 		return resolved;

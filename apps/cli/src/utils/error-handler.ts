@@ -160,6 +160,18 @@ const REMOVED_COMMANDS: Record<string, string> = {
 	autopilot: ' --prompt tdd'
 };
 
+/** Words that no command answers, and what to do instead */
+const NO_SUCH_COMMAND: readonly [RegExp, string][] = [
+	[
+		/^(undo|revert|rollback)$/i,
+		'There is no undo; `git diff .taskgraph` shows what you changed'
+	],
+	[
+		/^(mcp|serve|server)$/i,
+		'The MCP server was removed in 0.65.0; `taskgraph doctor` finds an old entry'
+	]
+];
+
 /**
  * Restyle an error Commander raised while parsing arguments ("error: unknown
  * command 'shwo'\n(Did you mean show?)") into the same two lines as every
@@ -236,11 +248,21 @@ export function describeCommanderError(
 		const typos = suggestion
 			? likelyTypos(args[0] ?? suggestion, suggestion)
 			: [];
-		hint = guess
-			? `Try \`taskgraph ${guess}\``
-			: typos.length > 0
-				? `Did you mean ${typos.map((typo) => `\`taskgraph ${typo}\``).join(' or ')}?`
-				: 'Run `taskgraph --help` to see all commands';
+		const instead = commandPath
+			? undefined
+			: NO_SUCH_COMMAND.find(([word]) => word.test(name))?.[1];
+		hint =
+			instead ??
+			(guess
+				? `Try \`taskgraph ${guess}\``
+				: typos.length > 0
+					? `Did you mean ${typos.map((typo) => `\`taskgraph ${typo}\``).join(' or ')}?`
+					: 'Run `taskgraph --help` to see all commands');
+	} else if (
+		commandPath === 'list' &&
+		/^unknown option '--done'$/i.test(reason)
+	) {
+		hint = 'Did you mean `taskgraph list done`?';
 	} else if (!commandPath && /^unknown option '-v'$/i.test(reason)) {
 		hint = 'Did you mean `taskgraph --version`?';
 	} else if (suggestion) {

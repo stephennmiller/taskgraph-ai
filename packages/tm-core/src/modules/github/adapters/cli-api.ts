@@ -5,10 +5,12 @@
 
 import {
 	ERROR_CODES,
+	errorWithHint,
 	TaskGraphError
 } from '../../../common/errors/taskgraph-error.js';
 import { runCli } from '../../../common/utils/git-utils.js';
 import type { IssueRef } from '../types.js';
+import { envTokenVar } from './glab-env.js';
 
 const MAX_RETRIES = 3;
 const MAX_WAIT_MS = 120_000;
@@ -26,6 +28,8 @@ export interface ApiOptions {
 	command: 'gh' | 'glab';
 	/** Name in error messages */
 	tracker: string;
+	/** GitLab's host, for the sign-in hint */
+	hostname?: string;
 	/** Put before the method and path, such as `--hostname gitlab.com` */
 	extraArgs?: string[];
 	/** Sent with a body; older `glab` versions name no content type */
@@ -80,6 +84,54 @@ function parseResponse(stdout: string): CliResponse {
 	return { status, headers, data };
 }
 
+/** `gh` reads a token from these; the last two are for GitHub Enterprise Server */
+const GH_TOKEN_VARS = [
+	'GH_TOKEN',
+	'GITHUB_TOKEN',
+	'GH_ENTERPRISE_TOKEN',
+	'GITHUB_ENTERPRISE_TOKEN'
+];
+
+/** What to do about a CLI that isn't installed (`missing`) or can't sign in */
+export function cliSignInHint(
+	command: string,
+	missing: boolean,
+	hostname?: string
+): string {
+	// `origin` names the host, and people paste this: nothing a shell would run
+	const host =
+		hostname && hostname !== 'gitlab.com' && /^\w[\w.-]*$/.test(hostname)
+			? ` --hostname ${hostname}`
+			: '';
+	// A token in the environment wins over `auth login`, so signing in can't help
+	const token =
+		command === 'gh'
+			? GH_TOKEN_VARS.filter((name) => process.env[name]).join(' or ')
+			: envTokenVar(hostname ?? 'gitlab.com');
+	if (!missing && token) {
+		return `Check that the token in ${token} still works, or unset it and run \`${command} auth login${host}\``;
+	}
+	const signIn = `run \`${command} auth login${host}\``;
+	return missing
+		? `Install the ${command === 'gh' ? 'GitHub' : 'GitLab'} CLI, then ${signIn}`
+		: `R${signIn.slice(1)}, then try again`;
+}
+
+/** The error for a sync whose CLI is missing or can't sign in */
+export function cliError(
+	command: string,
+	missing: boolean,
+	hostname?: string
+): TaskGraphError {
+	return errorWithHint(
+		ERROR_CODES.MISSING_CONFIGURATION,
+		missing
+			? `${command} isn't installed`
+			: `${command} couldn't sign in to ${hostname ?? 'GitHub'}`,
+		cliSignInHint(command, missing, hostname)
+	);
+}
+
 export async function apiRequest(
 	options: ApiOptions,
 	method: string,
@@ -93,7 +145,7 @@ export async function apiRequest(
 	const input = body === undefined ? undefined : JSON.stringify(body);
 
 	for (let attempt = 0; ; attempt++) {
-		const { stdout, stderr } = await runCli(options.command, args, {
+		const { stdout, stderr, error } = await runCli(options.command, args, {
 			cwd: options.cwd,
 			env: options.env,
 			input,
@@ -107,6 +159,15 @@ export async function apiRequest(
 		if (rateLimited && retryAfter > 0 && attempt < MAX_RETRIES) {
 			await options.sleep(Math.min(retryAfter * 1000, MAX_WAIT_MS));
 			continue;
+		}
+
+		const missing = (error as NodeJS.ErrnoException | null)?.code === 'ENOENT';
+		// Signed out, `gh` and `glab` ask for `auth login` without a request
+		const signedOut =
+			response.status === 401 ||
+			(response.status === 0 && /\bauth login\b/.test(stderr));
+		if (missing || signedOut) {
+			throw cliError(options.command, missing, options.hostname);
 		}
 
 		const message =

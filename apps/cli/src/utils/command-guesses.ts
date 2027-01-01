@@ -15,12 +15,21 @@ import { stripTerminalControls } from '@tm/core';
 /**
  * Words and the command they mean. `$1` and `$2` are the arguments typed
  * after the word, with a placeholder for one that's missing; `$*` is all of
- * them as one quoted value.
+ * them as one quoted value, and `$+` all but the first.
  */
 const GUESSES: readonly [string, string][] = [
 	['begin claim work take', 'set-status $1 in-progress'],
 	['done complete completed finish close mark check', 'set-status $1 done'],
 	['reopen unclaim release', 'set-status $1 pending'],
+	['cancel drop wontfix abandon', 'set-status $1 cancelled'],
+	['skip pause hold defer postpone snooze', 'set-status $1 deferred'],
+	['comment log', 'note $1 $+'],
+	['split breakdown decompose', 'expand $1'],
+	['subtask', 'add-subtask $1 --title=$+'],
+	['subtasks', 'show $1'],
+	['current wip active doing', 'list in-progress'],
+	['todo todos pending', 'list pending'],
+	['today', 'next'],
 	['add new create', 'add-task $*'],
 	['delete rm remove del', 'remove-task $1'],
 	['edit edit-task change modify', "update $1 --prompt='<change>'"],
@@ -29,9 +38,18 @@ const GUESSES: readonly [string, string][] = [
 	['assign', 'update $1 --assignee=$2'],
 	['view get info details describe open', 'show $1'],
 	['search find grep', 'list --search $*'],
-	['depends link block', 'depend $1 $2'],
+	['depends dep deps dependency link block', 'depend $1 $2'],
 	['tasks ls-tasks progress stats board report summary burndown', 'list'],
 	['plan import prd parse', 'parse-prd $1'],
+	['sync push', 'issues push'],
+	['pull', 'issues pull'],
+	['jira gitlab', 'issues status'],
+	['export', 'list --json'],
+	['config settings', 'models'],
+	['login signin auth', 'doctor'],
+	['install setup', 'init'],
+	['restore', 'archive restore $1'],
+	['version', '--version'],
 	['commands man', '--help']
 ];
 
@@ -39,7 +57,9 @@ const PLACEHOLDERS: Record<string, [string, string]> = {
 	'update $1 --priority=$2': ['<id>', '<high|medium|low>'],
 	'update $1 --assignee=$2': ['<id>', '<login>'],
 	'depend $1 $2': ['<id>', '<needs-id>'],
-	'parse-prd $1': ['<file>', '']
+	'parse-prd $1': ['<file>', ''],
+	'note $1 $+': ['<id>', "'<text>'"],
+	'add-subtask $1 --title=$+': ['<id>', "'<title>'"]
 };
 
 /** One typed word as it can be pasted back: quoted unless it is plain */
@@ -69,6 +89,28 @@ export function guessCommand(args: readonly string[]): string | undefined {
 			: (guessCommand(after) ?? (isId(next) ? `show ${next}` : undefined));
 	}
 	if (isId(word)) return `show ${word}`;
+	const [next = ''] = values;
+	// `dep add 2 1`, `comment add 3 text`
+	if (/^(dep|deps|dependency|subtask|comment)$/.test(word) && next === 'add') {
+		values.shift();
+	}
+	// `jira push`, `gitlab import`
+	if (
+		/^(jira|gitlab|sync)$/.test(word) &&
+		/^(push|pull|import|status)$/.test(next)
+	) {
+		return `issues ${next}`;
+	}
+	// Alone it may mean issues; with a file it means a PRD
+	if (word === 'import' && (!next || next === 'issues')) return 'issues import';
+	// `assign octocat 1`, `priority high 1`
+	if (
+		/^(assign|priority|set-priority|prioritize)$/.test(word) &&
+		!isId(next) &&
+		isId(values[1] ?? '')
+	) {
+		values.unshift(...values.splice(1, 1));
+	}
 	const command = GUESSES.find(([words]) =>
 		words.split(' ').includes(word)
 	)?.[1];
@@ -76,11 +118,12 @@ export function guessCommand(args: readonly string[]): string | undefined {
 	const [first, second] = PLACEHOLDERS[command] ?? ['<id>', ''];
 	const filled: Record<string, string> = {
 		'$*': values.length ? shellWord(values.join(' ')) : "'<text>'",
+		'$+': values.length > 1 ? shellWord(values.slice(1).join(' ')) : second,
 		$1: values[0] ? shellWord(values[0]) : first,
 		$2: values[1] ? shellWord(values[1]) : second
 	};
 	// One pass: a `$1` in the typed text must stay text, or it breaks the quotes
-	return command.replace(/\$[*12]/g, (slot) => filled[slot]);
+	return command.replace(/\$[*+12]/g, (slot) => filled[slot]);
 }
 
 const isId = (word: string) => /^\d+(\.\d+)?$/.test(word);

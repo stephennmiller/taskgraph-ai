@@ -6,7 +6,7 @@
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Task } from '../../../src/common/types/index.js';
 import { GitHubTracker } from '../../../src/modules/github/adapters/github-tracker.js';
 import { GitHubDomain } from '../../../src/modules/github/github-domain.js';
@@ -72,7 +72,8 @@ describe('GitHub push - integration', () => {
 	it('says how to name the repo, as a hint, when none is given or detected', async () => {
 		await setup([makeTask('1')]);
 		const originalPath = process.env.PATH;
-		// No gh to ask
+		// Signed in, but this folder is no GitHub checkout
+		vi.spyOn(GitHubTracker.prototype, 'cliAvailable').mockResolvedValue(true);
 		process.env.PATH = projectDir;
 
 		try {
@@ -81,11 +82,12 @@ describe('GitHub push - integration', () => {
 			).rejects.toThrow(
 				expect.objectContaining({
 					message: 'No GitHub repository found for this project',
-					hint: 'Pass `--repo owner/name`, or run `gh auth login` in a GitHub checkout'
+					hint: 'Pass `--repo owner/name`, or run this in a GitHub checkout'
 				})
 			);
 		} finally {
 			process.env.PATH = originalPath;
+			vi.restoreAllMocks();
 		}
 	});
 
