@@ -30,6 +30,10 @@ import { selectNextTask } from '../utils/next-task.js';
 import { promotedSubtaskDescription } from '../utils/promoted-subtask.js';
 import { filterBySearch } from '../utils/task-filters.js';
 import { normalizeTaskIds } from '../utils/task-ids.js';
+import {
+	assertDependencyLists,
+	assertTaskFields
+} from '../validation/stored-tasks.js';
 
 /**
  * Result returned by getTaskList
@@ -252,6 +256,9 @@ export class TaskReader {
 			if (!task) {
 				return null;
 			}
+			if (!String(taskId).includes('.')) {
+				assertTaskFields(task, String(task.id));
+			}
 			// IDs as strings, as getTaskList gives them, so show agrees with list
 			const normalized = normalizeTaskIds(task);
 			// A task with no description takes its title, as in getTaskList. A
@@ -348,6 +355,7 @@ export class TaskReader {
 		claimant: string = resolveClaimant()
 	): Promise<Task | null> {
 		const { tasks } = await this.getTaskList({ tag });
+		assertDependencyLists(tasks);
 		const picked = selectNextTask(
 			satisfyArchivedDependencies(tasks, await this.getArchivedTaskIds(tag)),
 			{ claimant }
@@ -363,6 +371,7 @@ export class TaskReader {
 	 */
 	async getDependencyView(tag?: string): Promise<Task[]> {
 		const result = await this.getTaskList({ tag });
+		assertDependencyLists(result.tasks);
 		return satisfyArchivedDependencies(
 			result.tasks,
 			await this.getArchivedTaskIds(tag)

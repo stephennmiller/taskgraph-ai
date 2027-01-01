@@ -4,7 +4,9 @@
 
 import type { Subtask, Task } from '../../../common/types/index.js';
 import { resolveSubtaskDependency } from '../../dependencies/subtask-dependency.js';
+import { assertDependencyLists } from '../validation/stored-tasks.js';
 import { fullSubtaskId } from '../validation/task-id.js';
+import { storedSubtaskTitle } from './stored-title.js';
 
 /**
  * A subtask with its full dotted ID (`3.2`), its dependencies as full IDs, its parent's ID, the parent's priority when it has none of
@@ -16,13 +18,14 @@ export function subtaskInContext(
 	parent: Task,
 	subtask: Subtask
 ): Subtask & { dependencies: string[] } {
+	assertDependencyLists([{ id: parent.id, subtasks: [subtask] }]);
 	return {
 		...subtask,
 		id: fullSubtaskId(parent.id, subtask.id),
 		dependencies: (subtask.dependencies ?? []).map((dep) =>
 			resolveSubtaskDependency(parent.id, dep)
 		),
-		title: subtask.title || `Subtask ${subtask.id}`,
+		title: storedSubtaskTitle(subtask),
 		status: subtask.status || 'pending',
 		parentId: String(parent.id),
 		priority: subtask.priority || parent.priority || 'medium'

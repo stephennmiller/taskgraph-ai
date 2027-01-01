@@ -50,13 +50,15 @@ import {
 import { subtaskInContext } from '../../../tasks/utils/subtask-context.js';
 import {
 	assertNoNewTaskProblems,
-	knownTaskProblems
+	knownTaskProblems,
+	namingBadDependencies
 } from '../../../tasks/validation/stored-tasks.js';
 import { FileOperations } from './file-operations.js';
 import { FormatHandler } from './format-handler.js';
 import { PathResolver } from './path-resolver.js';
 import { type ProgressMode, ProgressStore } from './progress-cache.js';
 import { warnIfUnsupportedSchema } from './schema-version.js';
+import { readStorageStats } from './storage-stats.js';
 import { TagOperations } from './tag-operations.js';
 import {
 	applyTagUpdate,
@@ -139,45 +141,11 @@ export class FileStorage implements IStorage {
 	 * Get statistics about the storage
 	 */
 	async getStats(): Promise<StorageStats> {
-		const filePath = this.pathResolver.getTasksPath();
-
-		try {
-			const stats = await this.fileOps.getStats(filePath);
-			const data = await this.fileOps.readJson(filePath);
-			const tags = this.formatHandler.extractTags(data);
-
-			let totalTasks = 0;
-			const tagStats = tags.map((tag) => {
-				const tasks = this.formatHandler.extractTasks(data, tag);
-				const taskCount = tasks.length;
-				totalTasks += taskCount;
-
-				return {
-					tag,
-					taskCount,
-					lastModified: stats.mtime.toISOString()
-				};
-			});
-
-			return {
-				totalTasks,
-				totalTags: tags.length,
-				lastModified: stats.mtime.toISOString(),
-				storageSize: 0, // Could calculate actual file sizes if needed
-				tagStats
-			};
-		} catch (error: any) {
-			if (error.code === 'ENOENT') {
-				return {
-					totalTasks: 0,
-					totalTags: 0,
-					lastModified: new Date().toISOString(),
-					storageSize: 0,
-					tagStats: []
-				};
-			}
-			throw new Error(`Failed to get storage stats: ${error.message}`);
-		}
+		return readStorageStats(
+			this.pathResolver.getTasksPath(),
+			this.fileOps,
+			this.formatHandler
+		);
 	}
 
 	/**
@@ -315,9 +283,12 @@ export class FileStorage implements IStorage {
 					async (current) => {
 						const before = settle ? subtaskShapes(current) : null;
 						const known = knownTaskProblems(current);
-						const outcome = await mutate(
-							current,
-							this.formatHandler.extractMetadata(existingData, resolvedTag)
+						const metadata = this.formatHandler.extractMetadata(
+							existingData,
+							resolvedTag
+						);
+						const outcome = await namingBadDependencies([current], () =>
+							mutate(current, metadata)
 						);
 						result = outcome.result;
 						afterWrite = outcome.afterWrite;

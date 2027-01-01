@@ -17,8 +17,10 @@ import {
 	subtaskShapes
 } from '../../../tasks/utils/parent-status.js';
 import {
+	assertDependencyLists,
 	assertNoNewTaskProblems,
-	knownTaskProblems
+	knownTaskProblems,
+	namingBadDependencies
 } from '../../../tasks/validation/stored-tasks.js';
 import type { FormatHandler } from './format-handler.js';
 import { withSchemaVersion } from './schema-version.js';
@@ -187,8 +189,10 @@ function inKeyOrder<T extends object>(task: T): T {
  * Note: Uses spread operator to preserve all task properties including user-defined metadata
  */
 function normalizeTaskIds(tasks: Task[]): Task[] {
-	return tasks.map((task) =>
-		inKeyOrder({
+	return tasks.map((task) => {
+		// Only the task's own: a subtask's are saved as they are
+		assertDependencyLists([{ ...task, subtasks: [] }]);
+		return inKeyOrder({
 			...task,
 			id: String(task.id), // Task IDs are strings
 			dependencies: task.dependencies?.map((dep) => String(dep)) || [],
@@ -200,8 +204,8 @@ function normalizeTaskIds(tasks: Task[]): Task[] {
 						parentId: String(subtask.parentId ?? task.id) // Parent ID is string (Task ID); older files omit it
 					})
 				) || []
-		})
-	);
+		});
+	});
 }
 
 /**
@@ -239,23 +243,25 @@ export async function mutateTagsIn<R>(
 	const known = new Map(
 		names.map((tag) => [tag, knownTaskProblems(tags.get(tag))])
 	);
-	const { changed, result } = await mutate(tags, metadata);
-	for (const tag of new Set(changed)) {
-		const shapes = before.get(tag);
-		if (shapes) settleChangedParents(shapes, tags.get(tag) ?? [], guardDone);
-		assertNoNewTaskProblems(known.get(tag) ?? new Set(), tags.get(tag), tag);
-		// A missing or empty file starts tagged, as the legacy writers create it
-		if (!data || Object.keys(data).length === 0) {
-			data = {};
-			setOwnKey(data, tag, { tasks: [], metadata: {} });
+	return namingBadDependencies([...tags.values()], async () => {
+		const { changed, result } = await mutate(tags, metadata);
+		for (const tag of new Set(changed)) {
+			const shapes = before.get(tag);
+			if (shapes) settleChangedParents(shapes, tags.get(tag) ?? [], guardDone);
+			assertNoNewTaskProblems(known.get(tag) ?? new Set(), tags.get(tag), tag);
+			// A missing or empty file starts tagged, as the legacy writers create it
+			if (!data || Object.keys(data).length === 0) {
+				data = {};
+				setOwnKey(data, tag, { tasks: [], metadata: {} });
+			}
+			const tasks = progress
+				? progress.split(tag, tags.get(tag) ?? [])
+				: (tags.get(tag) ?? []);
+			data = applyTagUpdate(formatHandler, data, tag, tasks, {
+				...metadata.get(tag),
+				...buildTagMetadata(tag)
+			} as TaskMetadata);
 		}
-		const tasks = progress
-			? progress.split(tag, tags.get(tag) ?? [])
-			: (tags.get(tag) ?? []);
-		data = applyTagUpdate(formatHandler, data, tag, tasks, {
-			...metadata.get(tag),
-			...buildTagMetadata(tag)
-		} as TaskMetadata);
-	}
-	return { data, result };
+		return { data, result };
+	});
 }

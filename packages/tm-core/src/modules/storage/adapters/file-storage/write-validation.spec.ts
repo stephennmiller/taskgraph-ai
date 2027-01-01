@@ -241,7 +241,8 @@ describe('findStoredTaskProblems', () => {
 			"Task #1 has an ID that isn't a number",
 			"Task #2 has an ID that isn't a number",
 			"Subtask #2.#1 has an ID that isn't a number",
-			"Subtask #2.#2 has an ID that isn't a number"
+			"Subtask #2.#2 has an ID that isn't a number",
+			"Task 5 has subtasks that aren't a list"
 		]);
 		expect(findStoredTaskProblems('nope')).toEqual([]);
 	});

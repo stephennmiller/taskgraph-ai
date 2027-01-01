@@ -27,6 +27,7 @@ import {
 } from '../../dependencies/dependency-edit.js';
 import { checkPrdCoverage } from '../../prd/prd-coverage.js';
 import { splitIds } from '../utils/task-removal.js';
+import { assertDependencyLists } from '../validation/stored-tasks.js';
 import { normalizeTaskId } from '../validation/task-id.js';
 import type { TaskService } from './task-service.js';
 
@@ -116,6 +117,7 @@ export class DependencyService {
 		const { tasks, archivedIds } = await this.taskService.loadStoredTasks(
 			options.tag
 		);
+		assertDependencyLists(tasks);
 		return {
 			...validateTaskDependencies(tasks, archivedIds),
 			...countTasksAndDependencies(tasks),

@@ -231,7 +231,8 @@ export class TaskEditCommands {
 		);
 		return {
 			id,
-			title: saved.title,
+			// A hand edit can leave a title that isn't text, or a subtask without one
+			title: String(saved.title ?? ''),
 			isSubtask: id.includes('.'),
 			addedAt,
 			text: note

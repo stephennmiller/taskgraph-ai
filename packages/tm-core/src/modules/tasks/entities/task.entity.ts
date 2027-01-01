@@ -16,6 +16,7 @@ import type {
 } from '../../../common/types/index.js';
 import { promotedSubtaskDescription } from '../utils/promoted-subtask.js';
 import { normalizeTaskIds } from '../utils/task-ids.js';
+import { assertTaskFields } from '../validation/stored-tasks.js';
 
 /**
  * Task entity representing a task with business logic
@@ -100,6 +101,8 @@ export class TaskEntity implements Task {
 				ERROR_CODES.VALIDATION_ERROR
 			);
 		}
+
+		assertTaskFields(data, String(data.id));
 
 		if (!data.title || data.title.trim().length === 0) {
 			throw new TaskGraphError(

@@ -104,8 +104,11 @@ export function previewTaskRemoval(
 		preview.found.push({ id, title: item.task.title });
 		preview.subtaskCount += item.task.subtasks?.length ?? 0;
 		const dependentIds = tasks
-			.filter((t) =>
-				t.dependencies?.some((d) => String(d) === String(item.task.id))
+			.filter(
+				(t) =>
+					// A hand edit can leave something else; removing still works then
+					Array.isArray(t.dependencies) &&
+					t.dependencies.some((d) => String(d) === String(item.task.id))
 			)
 			.map((t) => String(t.id));
 		if (dependentIds.length > 0) preview.dependents.push({ id, dependentIds });
