@@ -82,4 +82,83 @@ describe('a task field of the wrong type', () => {
 			"Task 1 has dependencies that aren't a list"
 		);
 	});
+
+	const file = () =>
+		fs.readFileSync(path.join(root, '.taskgraph/tasks/tasks.json'), 'utf8');
+	const badSubtask = {
+		subtasks: [{ id: 2, title: 's', status: 'pending', dependencies: 5 }]
+	};
+	const badSubtaskMessage = "Subtask 1.2 has dependencies that aren't a list";
+
+	it('is named by a write that trips on it, which saves nothing', async () => {
+		write({ dependencies: 5 });
+		const before = file();
+		const core = await createTmCore({ projectPath: root });
+		const message = "Task 1 has dependencies that aren't a list";
+
+		await expect(core.tasks.addNote('1', 'hi')).rejects.toThrow(message);
+		await expect(core.tasks.validateDependencies()).rejects.toThrow(message);
+		await expect(
+			new FileStorage(root).mutateTags(() => ({
+				changed: ['master'],
+				result: null
+			}))
+		).rejects.toThrow(message);
+		expect(file()).toBe(before);
+	});
+
+	it("names a subtask's bad dependencies, before a done is saved", async () => {
+		write(badSubtask);
+		const before = file();
+		const core = await createTmCore({ projectPath: root });
+
+		for (const read of [
+			core.tasks.getNext(),
+			core.tasks.get('1.2'),
+			core.tasks.explainBlockers('1'),
+			core.tasks.updateStatuses(['1'], 'done')
+		]) {
+			await expect(read).rejects.toThrow(badSubtaskMessage);
+		}
+		expect(checkDataFiles(root).tasks?.findings).toEqual([
+			expect.objectContaining({ kind: 'bad-field', message: badSubtaskMessage })
+		]);
+		expect(file()).toBe(before);
+	});
+
+	it('lets the task that holds it be removed', async () => {
+		write({ dependencies: 5 });
+		const core = await createTmCore({ projectPath: root });
+
+		expect((await core.tasks.previewTaskRemoval('1')).found).toHaveLength(1);
+		await core.tasks.removeTasks('1');
+
+		expect(checkDataFiles(root).tasks?.findings).toEqual([]);
+	});
+
+	it('leaves the commands that never read it working', async () => {
+		write(badSubtask);
+		const core = await createTmCore({ projectPath: root });
+
+		expect((await core.tasks.list()).tasks).toHaveLength(1);
+		await core.tasks.removeTasks('1.2');
+
+		expect(checkDataFiles(root).tasks?.findings).toEqual([]);
+	});
+
+	it.each([
+		[5, '5'],
+		[undefined, 'Subtask 2']
+	])('reads a subtask whose title is %j as %j', async (title, shown) => {
+		write({ subtasks: [{ id: 2, title, status: 'pending' }] });
+		const core = await createTmCore({ projectPath: root });
+
+		expect((await core.tasks.get('1')).task).toMatchObject({
+			subtasks: [{ title: shown }]
+		});
+		expect((await core.tasks.get('1.2')).task?.title).toBe(shown);
+		expect((await core.tasks.addNote('1.2', 'hi')).title).toBe(
+			String(title ?? '')
+		);
+	});
 });

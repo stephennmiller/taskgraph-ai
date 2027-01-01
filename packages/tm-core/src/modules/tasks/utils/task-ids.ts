@@ -20,10 +20,12 @@
 import type { Task } from '../../../common/types/index.js';
 import { resolveSubtaskDependency } from '../../dependencies/subtask-dependency.js';
 import { fullSubtaskId } from '../validation/task-id.js';
+import { storedSubtaskTitle } from './stored-title.js';
 
 /**
  * A task with string IDs throughout: its own `id`, its `dependencies`, and
- * each subtask's `id` and `parentId`. Every other field is kept as it is.
+ * each subtask's `id` and `parentId`. A subtask's title is text too, whatever
+ * the file holds. Every other field is kept as it is.
  */
 export function normalizeTaskIds(task: Task): Task {
 	return {
@@ -33,6 +35,7 @@ export function normalizeTaskIds(task: Task): Task {
 		subtasks: (task.subtasks ?? []).map((subtask) => ({
 			...subtask,
 			id: String(subtask.id),
+			title: storedSubtaskTitle(subtask),
 			// Older files leave parentId out
 			parentId: String(subtask.parentId ?? task.id)
 		}))

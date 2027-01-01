@@ -30,7 +30,10 @@ import { selectNextTask } from '../utils/next-task.js';
 import { promotedSubtaskDescription } from '../utils/promoted-subtask.js';
 import { filterBySearch } from '../utils/task-filters.js';
 import { normalizeTaskIds } from '../utils/task-ids.js';
-import { assertTaskFields } from '../validation/stored-tasks.js';
+import {
+	assertDependencyLists,
+	assertTaskFields
+} from '../validation/stored-tasks.js';
 
 /**
  * Result returned by getTaskList
@@ -352,6 +355,7 @@ export class TaskReader {
 		claimant: string = resolveClaimant()
 	): Promise<Task | null> {
 		const { tasks } = await this.getTaskList({ tag });
+		assertDependencyLists(tasks);
 		const picked = selectNextTask(
 			satisfyArchivedDependencies(tasks, await this.getArchivedTaskIds(tag)),
 			{ claimant }
@@ -367,6 +371,7 @@ export class TaskReader {
 	 */
 	async getDependencyView(tag?: string): Promise<Task[]> {
 		const result = await this.getTaskList({ tag });
+		assertDependencyLists(result.tasks);
 		return satisfyArchivedDependencies(
 			result.tasks,
 			await this.getArchivedTaskIds(tag)

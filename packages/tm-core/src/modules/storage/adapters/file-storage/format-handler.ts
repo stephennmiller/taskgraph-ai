@@ -36,10 +36,9 @@ function listableTags(data: any): string[] {
 
 /**
  * Refuse a file whose subtasks aren't a list, or whose task or subtask IDs
- * aren't numbers: commands put them in
- * command text outside any data fence. Dropping the task instead would lose
- * it on the next save. The message says where, not what, because the
- * session-start hook hands error text to the agent.
+ * aren't numbers: commands put them in command text outside any data fence.
+ * Dropping the task instead would lose it on the next save. The message says
+ * where, not what, because the session-start hook hands error text to the agent.
  * @throws {TaskGraphError} VALIDATION_ERROR
  */
 function assertStoredIds(tasks: Task[]): void {

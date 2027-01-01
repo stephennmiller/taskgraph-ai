@@ -1,9 +1,10 @@
 /**
  * @fileoverview The one check of what a tag's tasks may hold in status,
- * priority and ID (#1119), and of the fields whose type readers depend on. The storage write funnel refuses a write that
- * adds a problem (assertNoNewTaskProblems), and `doctor` reports every one a
- * file already holds (findStoredTaskProblems). Reads stay lenient, so a file
- * that is already wrong still loads and can be repaired.
+ * priority and ID (#1119), and of the type of its title, dependencies and
+ * subtasks. The storage write funnel refuses a write that adds a problem
+ * (assertNoNewTaskProblems), and `doctor` reports every one a file already
+ * holds (findStoredTaskProblems). Reads stay lenient, so a file that is already
+ * wrong still loads and can be repaired.
  */
 
 import {
@@ -12,7 +13,8 @@ import {
 } from '../../../common/constants/index.js';
 import {
 	ERROR_CODES,
-	errorWithHint
+	errorWithHint,
+	TaskGraphError
 } from '../../../common/errors/taskgraph-error.js';
 import { isStoredTaskId } from '../../../common/schemas/task-id.schema.js';
 import { fullSubtaskId, isAssignableTaskId, isSubtaskId } from './task-id.js';
@@ -45,11 +47,12 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
 const shown = (value: unknown) => JSON.stringify(value) ?? String(value);
 
 /**
- * The fields of one task no reader can work with: a title that isn't text, and
- * dependencies or subtasks that aren't a list. Never throws.
+ * The fields of one task or subtask that readers can't work with: a title that
+ * isn't text, and dependencies or subtasks that aren't a list. Never throws.
  */
-function findTaskFieldProblems(
-	task: Record<string, unknown>,
+function findFieldTypeProblems(
+	item: Record<string, unknown>,
+	noun: Noun,
 	taskId: string
 ): StoredTaskProblem[] {
 	const problems: StoredTaskProblem[] = [];
@@ -58,43 +61,76 @@ function findTaskFieldProblems(
 			kind: 'bad-field',
 			taskId,
 			field,
-			value: task[field],
-			message: `Task ${taskId} ${wrong}`
+			value: item[field],
+			message: `${noun} ${taskId} ${wrong}`
 		});
 
-	const { title, dependencies, subtasks } = task;
+	const { title, dependencies, subtasks } = item;
 	if (title != null && typeof title !== 'string') {
 		add('title', "has a title that isn't text");
 	}
 	if (dependencies != null && !Array.isArray(dependencies)) {
 		add('dependencies', "has dependencies that aren't a list");
 	}
-	if (subtasks != null && !Array.isArray(subtasks)) {
+	if (noun === 'Task' && subtasks != null && !Array.isArray(subtasks)) {
 		add('subtasks', "has subtasks that aren't a list");
 	}
 	return problems;
 }
 
-/**
- * Refuse a task findTaskFieldProblems can't pass, before a reader trips on it
- * @throws {TaskGraphError} VALIDATION_ERROR naming the task and the field
- */
-export function assertTaskFields(task: object, taskId: string): void {
-	const [problem] = findTaskFieldProblems(
-		task as Record<string, unknown>,
-		taskId
-	);
-	if (!problem) return;
-	throw errorWithHint(
+const refuse = (problem: StoredTaskProblem) =>
+	errorWithHint(
 		ERROR_CODES.VALIDATION_ERROR,
 		problem.message,
 		'Run `taskgraph doctor` to see how to fix it'
 	);
+
+/**
+ * Refuse a task findFieldTypeProblems can't pass, before a reader trips on it
+ * @throws {TaskGraphError} VALIDATION_ERROR naming the task and the field
+ */
+export function assertTaskFields(task: object, taskId: string): void {
+	const [problem] = findFieldTypeProblems(
+		task as Record<string, unknown>,
+		'Task',
+		taskId
+	);
+	if (problem) throw refuse(problem);
 }
 
 /**
- * Every status, priority, ID and field type problem in one tag's tasks, as stored (IDs
- * may be numbers in older files). A missing status or priority is fine:
+ * Refuse tasks where one's dependencies, or a subtask's, aren't a list. For
+ * readers that walk them all; the rest of the tag still loads for the others.
+ * @throws {TaskGraphError} VALIDATION_ERROR naming the task or subtask
+ */
+export function assertDependencyLists(tasks: unknown): void {
+	const problem = findStoredTaskProblems(tasks).find(
+		({ kind, field }) => kind === 'bad-field' && field === 'dependencies'
+	);
+	if (problem) throw refuse(problem);
+}
+
+/**
+ * Run a change that may or may not touch every task's dependencies. When it
+ * trips on ones that aren't a list, the error names them (assertDependencyLists)
+ * instead of passing on the TypeError; a change that avoids them goes through,
+ * so the task holding them can still be removed.
+ */
+export async function namingBadDependencies<R>(
+	tags: readonly unknown[],
+	change: () => R | Promise<R>
+): Promise<R> {
+	try {
+		return await change();
+	} catch (error) {
+		if (!(error instanceof TaskGraphError)) tags.forEach(assertDependencyLists);
+		throw error;
+	}
+}
+
+/**
+ * Every status, priority, ID and field type problem in one tag's tasks, as
+ * stored (IDs may be numbers in older files). A missing status or priority is fine:
  * readers take it as the default. Never throws, whatever a hand edit left.
  */
 export function findStoredTaskProblems(tasks: unknown): StoredTaskProblem[] {
@@ -189,7 +225,7 @@ export function findStoredTaskProblems(tasks: unknown): StoredTaskProblem[] {
 		if (!isObject(task)) return;
 		const parent = id ?? place;
 		checkFields(task, 'Task', parent);
-		problems.push(...findTaskFieldProblems(task, parent));
+		problems.push(...findFieldTypeProblems(task, 'Task', parent));
 		if (!Array.isArray(task.subtasks)) return;
 		const subtaskIds = new Map<string, number>();
 		task.subtasks.forEach((subtask: unknown, subIndex: number) => {
@@ -202,7 +238,10 @@ export function findStoredTaskProblems(tasks: unknown): StoredTaskProblem[] {
 				isAssignableTaskId,
 				(text) => fullSubtaskId(parent, text)
 			);
-			if (isObject(subtask)) checkFields(subtask, 'Subtask', subId ?? subPlace);
+			if (!isObject(subtask)) return;
+			const shownId = subId ?? subPlace;
+			checkFields(subtask, 'Subtask', shownId);
+			problems.push(...findFieldTypeProblems(subtask, 'Subtask', shownId));
 		});
 	});
 	return problems;
@@ -219,7 +258,7 @@ export const STORED_TASK_FIXES: Record<StoredTaskProblemKind, string> = {
 };
 
 const key = (problem: StoredTaskProblem) =>
-	`${problem.kind}|${problem.taskId}|${shown(problem.value)}`;
+	`${problem.kind}|${problem.taskId}|${problem.field}|${shown(problem.value)}`;
 
 /** The problems a tag's tasks hold before a write, for assertNoNewTaskProblems */
 export function knownTaskProblems(tasks: unknown): Set<string> {
@@ -228,7 +267,7 @@ export function knownTaskProblems(tasks: unknown): Set<string> {
 
 /**
  * The write funnel's check: refuse to save `tasks` when the write added a
- * status, priority or ID problem the tag didn't hold before (`known`, from
+ * status, priority, ID or field type problem the tag didn't hold before (`known`, from
  * knownTaskProblems). One that was there already may stay, so the rest of
  * the project can still be edited and the value repaired.
  * @throws {TaskGraphError} VALIDATION_ERROR naming the task and the field
