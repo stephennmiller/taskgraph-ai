@@ -113,12 +113,12 @@ describe('a task field of the wrong type', () => {
 		const core = await createTmCore({ projectPath: root });
 
 		for (const read of [
-			core.tasks.getNext(),
-			core.tasks.get('1.2'),
-			core.tasks.explainBlockers('1'),
-			core.tasks.updateStatuses(['1'], 'done')
+			() => core.tasks.getNext(),
+			() => core.tasks.get('1.2'),
+			() => core.tasks.explainBlockers('1'),
+			() => core.tasks.updateStatuses(['1'], 'done')
 		]) {
-			await expect(read).rejects.toThrow(badSubtaskMessage);
+			await expect(read()).rejects.toThrow(badSubtaskMessage);
 		}
 		expect(checkDataFiles(root).tasks?.findings).toEqual([
 			expect.objectContaining({ kind: 'bad-field', message: badSubtaskMessage })
