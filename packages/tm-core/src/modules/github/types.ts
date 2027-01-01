@@ -326,6 +326,8 @@ export interface GitHubStatus {
 	tracker: string;
 	/** That tracker's CLI; Jira needs none */
 	cli?: string;
+	/** Whether `cli` is on PATH, signed in or not */
+	cliInstalled?: boolean;
 	/** What to do when `ghAvailable` is false */
 	signInHint: string;
 	/** Its CLI is installed and signed in; for Jira, its account works */

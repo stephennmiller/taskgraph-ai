@@ -788,6 +788,7 @@ describe('--json contract', () => {
 		).toMatchInlineSnapshot(`
 			{
 			  "cli": "string",
+			  "cliInstalled": "boolean",
 			  "ghAvailable": "boolean",
 			  "linkedTasks": "number",
 			  "progress": "string",

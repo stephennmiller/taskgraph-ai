@@ -108,4 +108,28 @@ describe('common mistakes', () => {
 		expect(stderr).toContain('has a git merge conflict (line 2)');
 		expect(stderr).toContain('taskgraph init --merge-driver');
 	});
+
+	it('offers the merge driver once in a fresh clone, also with --project', () => {
+		spawnSync('git', ['init', '-q'], { cwd: dir });
+		fs.writeFileSync(
+			path.join(dir, '.gitattributes'),
+			'.taskgraph/tasks/tasks.json merge=taskgraph\n'
+		);
+		const offer = 'Run taskgraph init --merge-driver once';
+		const note = () =>
+			spawnSync('node', [getCliBinPath(), 'note', '1', 'hi', '-p', dir], {
+				cwd: os.tmpdir(),
+				encoding: 'utf8',
+				input: '',
+				timeout: 30000,
+				env: { ...process.env, HOME: dir, FORCE_COLOR: '0' }
+			}).stdout;
+
+		expect(run('set-status', '1', 'done', '--json').stdout).not.toContain(
+			offer
+		);
+		expect(run('list').stdout).not.toContain(offer);
+		expect(note()).toContain(offer);
+		expect(note()).not.toContain(offer);
+	});
 });

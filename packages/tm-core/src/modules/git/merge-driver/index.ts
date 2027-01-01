@@ -8,6 +8,7 @@ export {
 	type TasksMergeResult,
 	mergeTasksJson
 } from './merge-tasks-json.js';
+export { takeMergeDriverOffer } from './merge-driver-offer.js';
 export { mergeArchiveJson } from './merge-archive-json.js';
 export {
 	MERGE_DRIVER_ATTRIBUTES,

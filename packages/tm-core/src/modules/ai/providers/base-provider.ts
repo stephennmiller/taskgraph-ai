@@ -9,6 +9,7 @@ import {
 	formatTimeout,
 	timeoutFromEnv
 } from '../../../common/utils/timeout-from-env.js';
+import { isSignedOut } from '../ai-errors.js';
 
 export type ProviderLogLevel = 'debug' | 'info' | 'warn' | 'error';
 /** The host's logger; the legacy CLI passes its `log`, which honours silent mode */
@@ -301,12 +302,8 @@ export abstract class BaseAIProvider {
 		this.log('debug', `${this.name} ${operation} failed: ${errorMessage}`, {
 			error
 		});
-		// Claude Code's own advice is `/login`, which only works inside it
-		const signedOut = /\bNot logged in\b|Please run \/login/i.test(
-			errorMessage
-		);
 		const wrapped = new ProviderError(
-			signedOut
+			isSignedOut(error)
 				? `${this.name} isn't signed in`
 				: `${this.name} API error during ${operation}: ${errorMessage}`,
 			{ cause: error }

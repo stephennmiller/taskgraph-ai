@@ -5,7 +5,7 @@
  * generateObject call.
  */
 
-import { isAbort, isAccountError } from '../../ai/ai-errors.js';
+import { isAbort, isAccountError, isSignedOut } from '../../ai/ai-errors.js';
 import type {
 	AiService,
 	AiServiceParams,
@@ -73,7 +73,10 @@ export async function generatePrdTasks(
 			// A sign-in or billing error fails the same way on every model (#560)
 			if (isAbort(error) || isAccountError(error)) {
 				hooks.onStreamFailed?.(failure, false);
-				throw error;
+				// A stream fails as it is read, past the provider's own wording
+				throw isSignedOut(error)
+					? new Error("Claude Code isn't signed in", { cause: error })
+					: error;
 			}
 			// AiService and the provider wrap a start error, so look through
 			// `cause`; the depth limit also stops a cycle (#588)

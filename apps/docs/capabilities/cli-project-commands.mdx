@@ -95,8 +95,8 @@ A first run, with every task still pending, prints no such line.
 # tasks and merge driver, and the plugin
 taskgraph doctor
 
-# Also repair the task problems that have one safe answer, and set up a
-# missing merge driver
+# Also repair the task problems that have one safe answer, set up a missing
+# merge driver and take out a dead MCP server entry
 taskgraph doctor --fix
 
 # The same checks as JSON
@@ -131,6 +131,14 @@ In a Git repository whose `.gitattributes` routes `tasks.json` or `archive.json`
 `doctor --fix` sets it up the way `taskgraph init --merge-driver` does. Outside a Git repository, or without such a `.gitattributes` line, there's no merge driver line.
 
 In a project that syncs with [Jira](/capabilities/jira-sync), doctor signs in and opens the Jira project, and says why when it can't. Other projects have no Jira line, and doctor makes no request for them.
+
+TaskGraph has had no MCP server since 0.65.0. When the project's `.mcp.json` still starts one, doctor names the entry, and `doctor --fix` takes it out and leaves your other servers. An entry pinned to an older version still works, so doctor leaves it alone:
+
+```
+✗ MCP server      TaskGraph has none since 0.65.0
+  .mcp.json still starts it: taskgraph-ai
+  Run taskgraph doctor --fix to take that out
+```
 
 The CLI works without the plugin, so a missing one doesn't fail. The plugin check fails when the plugin is installed but disabled, or when this CLI is older than the installed plugin needs.
 
@@ -174,7 +182,7 @@ Commands can no longer save such a value: a write that would add an unknown stat
 
 ### JSON
 
-The JSON has `ok`, `cliVersion` and `checks`, each with `name` (`node`, `claude`, `signed-in`, `project`, `data-files`, `tasks`, `merge-driver`, `plugin`, and `jira` in a project that uses Jira), `status` (`pass`, `fail`, `skip`) and, when they apply, `detail`, `problem` and `required`. A failed `data-files` or `tasks` check has `findings`: each with `kind` (`unreadable-file`, `not-writable`, `unknown-status`, `unknown-priority`, `bad-id`, `duplicate-id`, `bad-field`, `dependency`, `unchecked`), `file`, `message`, `fixable` (whether `--fix` repairs it) and, when they apply, `line`, `tag`, `taskId` and `fix`. With `--fix`, the `tasks` check has `repaired` (each with `tag`, `taskId` and `message`) when it changed something, or `repairError` when it couldn't. A failed `jira` check has `reason`: its `message` and, when there is one, `fix`. The `merge-driver` check has `fixed` when `--fix` set the driver up, or `repairError` when it couldn't.
+The JSON has `ok`, `cliVersion` and `checks`, each with `name` (`node`, `claude`, `signed-in`, `project`, `data-files`, `tasks`, `merge-driver`, `plugin`, `jira` in a project that uses Jira, and `mcp-server` when `.mcp.json` has a dead entry), `status` (`pass`, `fail`, `skip`) and, when they apply, `detail`, `problem` and `required`. A failed `data-files` or `tasks` check has `findings`: each with `kind` (`unreadable-file`, `not-writable`, `unknown-status`, `unknown-priority`, `bad-id`, `duplicate-id`, `bad-field`, `dependency`, `unchecked`), `file`, `message`, `fixable` (whether `--fix` repairs it) and, when they apply, `line`, `tag`, `taskId` and `fix`. With `--fix`, the `tasks` check has `repaired` (each with `tag`, `taskId` and `message`) when it changed something, or `repairError` when it couldn't. A failed `jira` check has `reason`: its `message` and, when there is one, `fix`. The `merge-driver` check has `fixed` when `--fix` set the driver up, or `repairError` when it couldn't; `mcp-server` has them for taking the entry out.
 
 ## Rewrite tasks.json in the current layout
 

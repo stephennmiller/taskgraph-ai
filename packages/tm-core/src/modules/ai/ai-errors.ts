@@ -90,3 +90,10 @@ export function isAccountError(error: any): boolean {
 	}
 	return false;
 }
+
+/** Claude Code's signed-out reply, whose own advice (`/login`) works only inside it */
+export function isSignedOut(error: unknown): boolean {
+	return /\bNot logged in\b|Please run \/login/i.test(
+		(error as { message?: string } | null)?.message ?? ''
+	);
+}

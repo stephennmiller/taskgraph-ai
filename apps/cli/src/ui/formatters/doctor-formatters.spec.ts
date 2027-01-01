@@ -322,6 +322,35 @@ describe('formatDoctorReport', () => {
 			expect(format([{ name: 'merge-driver', status: 'skip' }])).toBe('');
 		});
 
+		it('names a dead MCP server entry, and says when --fix took it out', () => {
+			expect(
+				format([
+					{
+						name: 'mcp-server',
+						status: 'fail',
+						problem: 'removed',
+						detail: 'taskgraph-ai'
+					}
+				])
+			).toBe(
+				[
+					'✗ MCP server  TaskGraph has none since 0.65.0',
+					'  .mcp.json still starts it: taskgraph-ai',
+					'  Run taskgraph doctor --fix to take that out'
+				].join('\n')
+			);
+			expect(
+				format([
+					{
+						name: 'mcp-server',
+						status: 'pass',
+						fixed: true,
+						detail: 'taskgraph-ai'
+					}
+				])
+			).toBe('✓ MCP server  removed taskgraph-ai from .mcp.json');
+		});
+
 		it('says why --fix repaired nothing', () => {
 			const output = format([
 				{

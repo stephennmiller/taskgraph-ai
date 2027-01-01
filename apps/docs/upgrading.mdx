@@ -215,12 +215,12 @@ These ask for confirmation, and stop with exit code 1 where there is no terminal
 
 TaskGraph no longer ships an MCP server. The CLI covers its tools, apart from setting a task's `metadata` (below), and Claude Code runs the CLI itself or through the plugin's slash commands. Your tasks and settings don't change.
 
-- **Unregister it.** Remove the `taskgraph-ai` entry from the project's `.mcp.json`, and run `claude mcp remove taskgraph-ai` if you added it with `claude mcp add`. An entry left behind shows as a failed server in `/mcp`. An entry pinned to an older version (`taskgraph-ai@0.64.20`) keeps running that version.
+- **Unregister it.** Remove the `taskgraph-ai` entry from the project's `.mcp.json`, and run `claude mcp remove taskgraph-ai` if you added it with `claude mcp add`. `taskgraph doctor` finds a dead entry in `.mcp.json`, and `doctor --fix` takes it out. An entry left behind shows as a failed server in `/mcp`. An entry pinned to an older version (`taskgraph-ai@0.64.20`) keeps running that version.
 - **`taskgraph-mcp`** is gone, and `npx taskgraph-ai` now runs the CLI: `npx -y taskgraph-ai list` is `taskgraph list`.
 - **The `--mcp` flag of `taskgraph init`** is gone and fails as an unknown option.
 - **`TASKGRAPH_TOOLS`** and **`TASKGRAPH_ALLOW_METADATA_UPDATES`** are ignored, so delete them. No command sets a task's `metadata` now; add or change it in `tasks.json`. Updates keep what is there.
 - **`global.logLevel`** in `config.json` set only the server's log level and does nothing now. For the CLI, set `TASKGRAPH_LOG_LEVEL`.
-- **`taskgraph doctor`** has no MCP server line, and `doctor --json` has no `mcp` check.
+- **`taskgraph doctor`** has an MCP server line only while `.mcp.json` holds a dead entry, and `doctor --json` has no `mcp` check; the dead entry is `mcp-server`.
 - **Scripts that called the tools** can run the CLI with `--json` (see [JSON output](/capabilities/json-output)).
 
 ## Credit
