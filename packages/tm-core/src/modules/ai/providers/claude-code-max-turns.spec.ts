@@ -1,7 +1,18 @@
-import { createClaudeCode as mockedCreateClaudeCode } from 'ai-sdk-provider-claude-code';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import {
+	afterAll,
+	afterEach,
+	beforeEach,
+	describe,
+	expect,
+	it,
+	vi
+} from 'vitest';
 import { z } from 'zod';
 import { ClaudeCodeProvider } from './claude-code.js';
+import { createClaudeCodeModels } from './claude-code-model.js';
 
 // #936: a main or fallback call that spends its turns reading files is retried
 // once without file tools instead of failing
@@ -25,13 +36,23 @@ vi.mock('ai', () => ({
 	}
 }));
 
-vi.mock('ai-sdk-provider-claude-code', () => ({
-	createClaudeCode: vi.fn(() => (modelId: string) => ({ modelId }))
+vi.mock('./claude-code-model.js', () => ({
+	createClaudeCodeModels: vi.fn(() => (modelId: string) => ({ modelId }))
 }));
 
-const createClaudeCode = mockedCreateClaudeCode as any;
+// A `claude` on PATH for getClient to find; the mocked model never runs it
+const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'cc-bin-'));
+fs.writeFileSync(
+	path.join(bin, process.platform === 'win32' ? 'claude.exe' : 'claude'),
+	'',
+	{ mode: 0o755 }
+);
+beforeEach(() => vi.stubEnv('PATH', bin));
+afterEach(() => vi.unstubAllEnvs());
+afterAll(() => fs.rmSync(bin, { recursive: true, force: true }));
+
 const toolsOfCall = (n: number) =>
-	createClaudeCode.mock.calls[n][0].defaultSettings.tools;
+	vi.mocked(createClaudeCodeModels).mock.calls[n][0].tools;
 const maxTurns = new Error('Reached maximum number of turns (6)');
 const call = {
 	modelId: 'sonnet',

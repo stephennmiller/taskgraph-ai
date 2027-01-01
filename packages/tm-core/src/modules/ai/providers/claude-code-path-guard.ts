@@ -230,7 +230,7 @@ function targetsSecret(root: string, candidate: string): boolean {
 /**
  * True when a `..` in the path follows a symlink, so that the OS (which applies
  * `..` to the link's target) and path.resolve (which drops `link/..` as text)
- * reach different files. The Claude Code the Agent SDK ships (0.3.283)
+ * reach different files. Claude Code (2.1.283)
  * normalizes file_path and path as text before opening them, so it opens what
  * the guard judged, but the guard shouldn't depend on that (#479).
  */

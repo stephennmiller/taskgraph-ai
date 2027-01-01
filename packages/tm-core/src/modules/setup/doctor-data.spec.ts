@@ -42,7 +42,7 @@ const kinds = () =>
 
 const noClaude: CommandRunner = async () => null;
 const doctor = (fix = false) =>
-	runDoctor({ projectPath: root, run: noClaude, bundledClaude: null, fix });
+	runDoctor({ projectPath: root, run: noClaude, fix });
 const tasksCheck = async (fix = false) =>
 	(await doctor(fix)).checks.find((check) => check.name === 'tasks');
 

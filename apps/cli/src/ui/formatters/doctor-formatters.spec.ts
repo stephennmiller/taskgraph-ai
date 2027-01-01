@@ -75,19 +75,19 @@ describe('formatDoctorReport', () => {
 		]);
 	});
 
-	it('names the bundled Claude Code, and says to install Claude Code to sign in (#709)', () => {
+	it('says how to update a Claude Code that is too old', () => {
 		const output = format([
-			{ name: 'claude', status: 'pass', detail: '2.1.309', bundled: true },
-			{ name: 'signed-in', status: 'fail', problem: 'signed-out' }
+			{
+				name: 'claude',
+				status: 'fail',
+				detail: '2.1.120',
+				problem: 'too-old',
+				required: '>=2.1.121'
+			}
 		]);
 
 		expect(output).toBe(
-			[
-				'✓ Claude Code     2.1.309, bundled with taskgraph',
-				'✗ Claude sign-in  signed out',
-				'  Install Claude Code: npm install -g @anthropic-ai/claude-code',
-				'  then run claude auth login'
-			].join('\n')
+			'✗ Claude Code  2.1.120, needs >=2.1.121\n  Run claude update'
 		);
 	});
 

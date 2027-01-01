@@ -284,6 +284,12 @@ export function aiErrorHint(error: unknown): string | undefined {
 	if (/isn't signed in$/i.test(message)) {
 		return 'Run `claude auth login`, then try again';
 	}
+	if (/^Claude Code not found\b/.test(message)) {
+		return 'Install it with `npm install -g @anthropic-ai/claude-code`, then run `claude auth login`';
+	}
+	if (/^Claude Code\b.* is too old;/.test(message)) {
+		return 'Run `claude update`, then try again';
+	}
 	if (/overloaded|rate limit|\b(429|529)\b/i.test(message)) {
 		return 'Claude is busy. Wait a minute and try again';
 	}

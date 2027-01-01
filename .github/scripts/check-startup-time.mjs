@@ -37,7 +37,6 @@ export const HEAVY_PACKAGES = [
 	'ai',
 	'@ai-sdk/',
 	'@anthropic-ai/',
-	'ai-sdk-provider-claude-code',
 	'jsonrepair',
 	'marked',
 	'turndown',

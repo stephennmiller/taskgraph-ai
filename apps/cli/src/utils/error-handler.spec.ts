@@ -1,6 +1,7 @@
 import { TaskGraphError } from '@tm/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+	aiErrorHint,
 	describeCommanderError,
 	describeError,
 	displayError,
@@ -454,5 +455,18 @@ describe('printError and displayError', () => {
 		displayError(new Error('fatal'));
 
 		expect(exit).toHaveBeenCalledWith(1);
+	});
+});
+
+describe('aiErrorHint', () => {
+	it.each([
+		['Claude Code not found; TaskGraph runs its AI commands', /npm install -g/],
+		['Claude Code 2.1.0 is too old; TaskGraph needs', /claude update/],
+		["Claude Code isn't signed in", /claude auth login/],
+		['Something else', undefined]
+	])('%s', (message, hint) => {
+		const found = aiErrorHint(new Error(message));
+		if (hint) expect(found).toMatch(hint);
+		else expect(found).toBeUndefined();
 	});
 });

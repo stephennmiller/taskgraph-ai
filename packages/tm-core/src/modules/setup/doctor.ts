@@ -6,9 +6,7 @@
  *
  * Returns data only; the CLI words it. Claude Code is asked through its own
  * CLI (`claude --version`, `claude auth status`, `claude plugin list`), so
- * the checks follow wherever it keeps its settings. Without a `claude` on
- * PATH, the copy bundled with the Agent SDK is asked instead, since AI
- * commands run with that one too.
+ * the checks follow wherever it keeps its settings.
  */
 
 import { execFile } from 'node:child_process';
@@ -22,7 +20,7 @@ import {
 	isTaskGraphProject,
 	resolveProjectRoot
 } from '../../common/utils/project-root-finder.js';
-import { bundledClaudeBinary } from '../ai/providers/claude-code.js';
+import { MIN_CLAUDE_CODE_VERSION } from '../ai/providers/claude-code-session.js';
 import { missingMergeDrivers } from '../git/merge-driver/merge-driver-files.js';
 import { setUpMergeDriver } from '../init/init.service.js';
 import {
@@ -81,8 +79,6 @@ export interface DoctorCheck {
 	problem?: DoctorProblem;
 	/** The range a `too-old` check needed */
 	required?: string;
-	/** Claude Code: only the copy bundled with the Agent SDK was found, not one on PATH */
-	bundled?: boolean;
 	/** `data-files` and `tasks`: each thing wrong, left after any repair */
 	findings?: DoctorFinding[];
 	/** `jira`: why it failed, and how to fix it */
@@ -116,8 +112,6 @@ export interface DoctorOptions {
 	nodeVersion?: string;
 	cliVersion?: string;
 	run?: CommandRunner;
-	/** The Claude Code bundled with the Agent SDK, null for none; defaults to the installed one */
-	bundledClaude?: string | null;
 	/** Injectable for tests */
 	checkJira?: typeof checkJira;
 	/** Repair what has one safe answer: tasks.json, the merge driver, an old MCP entry (`doctor --fix`) */
@@ -142,7 +136,7 @@ export function createCommandRunner(
 			// npm installs `claude` as a .cmd shim, which Windows runs only
 			// through a shell. The arguments are fixed strings, so the shell
 			// sees nothing from the user; one string avoids Node's DEP0190.
-			// A full path (the bundled claude.exe) runs directly, so cmd.exe
+			// A full path runs directly, so cmd.exe
 			// never parses its spaces, `&` or `%`
 			const windows = process.platform === 'win32' && !path.isAbsolute(command);
 			execFile(
@@ -196,19 +190,25 @@ function checkProject(root: string): DoctorCheck {
 }
 
 /** `2.1.309 (Claude Code)` → `2.1.309` */
-function checkClaude(
-	versionOutput: string | null,
-	bundled: boolean
-): DoctorCheck {
+function checkClaude(versionOutput: string | null): DoctorCheck {
 	if (versionOutput === null) {
 		return { name: 'claude', status: 'fail', problem: 'not-found' };
 	}
 	const version = versionOutput.trim().split(/\s+/)[0];
+	const required = `>=${MIN_CLAUDE_CODE_VERSION}`;
+	if (version && !satisfiesMinimum(version, required)) {
+		return {
+			name: 'claude',
+			status: 'fail',
+			detail: version,
+			problem: 'too-old',
+			required
+		};
+	}
 	return {
 		name: 'claude',
 		status: 'pass',
-		detail: version || undefined,
-		...(bundled && { bundled })
+		detail: version || undefined
 	};
 }
 
@@ -391,26 +391,12 @@ export async function runDoctor(
 	// Project settings can enable or disable the plugin, so ask from the project
 	const cwd = inProject ? root : process.cwd();
 
-	const ask = (command: string) =>
-		Promise.all([
-			run(command, ['--version'], cwd),
-			run(command, ['auth', 'status', '--json'], cwd),
-			run(command, ['plugin', 'list', '--json'], cwd)
-		]);
-	let answers = await ask('claude');
-	let bundled = false;
-	if (answers[0] === null) {
-		const binary =
-			options.bundledClaude === undefined
-				? bundledClaudeBinary()
-				: options.bundledClaude;
-		if (binary) {
-			answers = await ask(binary);
-			bundled = true;
-		}
-	}
-	const [claudeVersion, authStatus, pluginList] = answers;
-	const claude = checkClaude(claudeVersion, bundled);
+	const [claudeVersion, authStatus, pluginList] = await Promise.all([
+		run('claude', ['--version'], cwd),
+		run('claude', ['auth', 'status', '--json'], cwd),
+		run('claude', ['plugin', 'list', '--json'], cwd)
+	]);
+	const claude = checkClaude(claudeVersion);
 	const claudeFound = claude.status === 'pass';
 
 	const checks: DoctorCheck[] = [
