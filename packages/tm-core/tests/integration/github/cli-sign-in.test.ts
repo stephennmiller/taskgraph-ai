@@ -42,6 +42,8 @@ describe.skipIf(process.platform === 'win32')('without a signed-in CLI', () => {
 		for (const name of [
 			'GH_TOKEN',
 			'GITHUB_TOKEN',
+			'GH_ENTERPRISE_TOKEN',
+			'GITHUB_ENTERPRISE_TOKEN',
 			'GITLAB_TOKEN',
 			'GITLAB_ACCESS_TOKEN',
 			'OAUTH_TOKEN'
@@ -125,6 +127,7 @@ describe.skipIf(process.platform === 'win32')('without a signed-in CLI', () => {
 
 	it.each([
 		[GITHUB, 'gh', 'GH_TOKEN'],
+		[GITHUB, 'gh', 'GH_ENTERPRISE_TOKEN'],
 		[GITLAB, 'glab', 'GITLAB_TOKEN']
 	])(
 		'points at a refused token in the environment (%s)',
@@ -134,7 +137,7 @@ describe.skipIf(process.platform === 'win32')('without a signed-in CLI', () => {
 			vi.stubEnv(name, 'expired');
 
 			await expect(github.planPush()).rejects.toMatchObject({
-				hint: `Replace the token in ${name}, or unset it and run \`${cli} auth login\``
+				hint: `Check that the token in ${name} still works, or unset it and run \`${cli} auth login\``
 			});
 		}
 	);

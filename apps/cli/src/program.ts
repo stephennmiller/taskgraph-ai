@@ -289,7 +289,8 @@ export async function runCLI(argv: string[] = process.argv): Promise<void> {
 		let project: string | undefined;
 		program.hook('preAction', (_program, command) => {
 			const given = command.optsWithGlobals().project;
-			if (typeof given === 'string') project = given;
+			// Now, not at the end: `go` changes the working directory
+			if (typeof given === 'string') project = path.resolve(given);
 		});
 		await program.parseAsync(argv.filter((arg) => arg !== '--no-banner'));
 

@@ -84,6 +84,14 @@ function parseResponse(stdout: string): CliResponse {
 	return { status, headers, data };
 }
 
+/** `gh` reads a token from these; the last two are for GitHub Enterprise Server */
+const GH_TOKEN_VARS = [
+	'GH_TOKEN',
+	'GITHUB_TOKEN',
+	'GH_ENTERPRISE_TOKEN',
+	'GITHUB_ENTERPRISE_TOKEN'
+];
+
 /** What to do about a CLI that isn't installed (`missing`) or can't sign in */
 export function cliSignInHint(
 	command: string,
@@ -98,10 +106,10 @@ export function cliSignInHint(
 	// A token in the environment wins over `auth login`, so signing in can't help
 	const token =
 		command === 'gh'
-			? ['GH_TOKEN', 'GITHUB_TOKEN'].find((name) => process.env[name])
+			? GH_TOKEN_VARS.filter((name) => process.env[name]).join(' or ')
 			: envTokenVar(hostname ?? 'gitlab.com');
 	if (!missing && token) {
-		return `Replace the token in ${token}, or unset it and run \`${command} auth login${host}\``;
+		return `Check that the token in ${token} still works, or unset it and run \`${command} auth login${host}\``;
 	}
 	const signIn = `run \`${command} auth login${host}\``;
 	return missing
