@@ -3,9 +3,9 @@ import { describe, expect, it } from 'vitest';
 import {
 	formatMarkdown,
 	formatRawText,
-	renderMarkdown,
 	toMarkdown
 } from './markdown-formatters.js';
+import { renderMarkdown } from './markdown-renderer.js';
 
 // #909, #1279: `\n`, `\t`, `\\` and `\"` in task text were printed as line
 // breaks, tabs and bare quotes. Both the terminal and the piped path print
@@ -45,8 +45,8 @@ describe('toMarkdown', () => {
 });
 
 describe('formatMarkdown', () => {
-	// Plain prose skips marked-terminal (#248), so it must come out exactly
-	// as marked-terminal would print it
+	// Plain prose skips marked (#248), so it must come out exactly as
+	// renderMarkdown would print it
 	const prose = [
 		'Fixture task 2 for the startup time check',
 		'Set up the HTTP server and routing for the API. It listens on port 3000 and answers every error with a JSON body, so clients never parse HTML.',
@@ -130,9 +130,9 @@ describe('formatMarkdown', () => {
 		expect(mismatches).toEqual([]);
 	});
 
-	// GFM autolinks URLs and marked-terminal styles them, so text with one
+	// GFM autolinks URLs and renderMarkdown styles them, so text with one
 	// must not take the plain-prose path
-	it('spells out a www. link as marked-terminal does', () => {
+	it('spells out a www. link', () => {
 		const output = formatMarkdown('See www.example.com for details', 80);
 		expect(stripVTControlCharacters(output)).toBe(
 			'See www.example.com (http://www.example.com) for details'

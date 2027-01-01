@@ -44,14 +44,14 @@ describe('check-startup-time', () => {
 			`${nm}/ai/dist/index.mjs`,
 			`${nm}/ai/dist/internal.mjs`,
 			`${nm}/@ai-sdk/provider/dist/index.mjs`,
-			`${nm}/marked-terminal/index.js`,
+			`${nm}/marked/index.js`,
 			`${nm}/ai-sdk-provider-claude-code/node_modules/zod/index.js`
 		];
 
 		expect(findHeavyImports(urls)).toEqual([
 			'@ai-sdk/provider',
 			'ai',
-			'marked-terminal'
+			'marked'
 		]);
 	});
 
