@@ -141,7 +141,7 @@ function wrapText(text: string, width: number): string[] {
 }
 
 function renderList(list: Tokens.List, width: number): string[] {
-	const first = Number(list.start) || 1;
+	const first = list.start === '' ? 1 : list.start;
 	const last = `${first + list.items.length - 1}.`;
 	return list.items.flatMap((item, i) => {
 		const marker = list.ordered
@@ -151,11 +151,6 @@ function renderList(list: Tokens.List, width: number): string[] {
 		const checkbox = item.task ? `[${item.checked ? 'X' : ' '}] ` : '';
 		const lines: string[] = [];
 		for (const token of item.tokens) {
-			if (token.type === 'list' && lines.length > 0) {
-				const nested = renderList(token as Tokens.List, width - INDENT.length);
-				lines.push(...nested.map((line) => INDENT + line));
-				continue;
-			}
 			const start = lines.length === 0;
 			const block = renderBlock(
 				token,

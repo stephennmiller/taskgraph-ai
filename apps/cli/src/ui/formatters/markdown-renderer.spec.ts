@@ -76,6 +76,14 @@ describe('renderMarkdown', () => {
 		]);
 	});
 
+	it('starts at the number given, and nests under the item text', () => {
+		expect(lines('0. a\n   - b\n1. c')).toEqual([
+			'  0. a',
+			'     • b',
+			'  1. c'
+		]);
+	});
+
 	it('draws a table, narrowed to fit', () => {
 		const table = '| a | b |\n|---|---|\n| one | two `three` four five |';
 		expect(lines(table)).toEqual([
