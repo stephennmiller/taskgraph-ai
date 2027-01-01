@@ -80,14 +80,14 @@ describe('formatDoctorReport', () => {
 			{
 				name: 'claude',
 				status: 'fail',
-				detail: '2.1.120',
+				detail: '2.1.247',
 				problem: 'too-old',
-				required: '>=2.1.121'
+				required: '>=2.1.248'
 			}
 		]);
 
 		expect(output).toBe(
-			'✗ Claude Code  2.1.120, needs >=2.1.121\n  Run claude update'
+			'✗ Claude Code  2.1.247, needs >=2.1.248\n  Run claude update'
 		);
 	});
 

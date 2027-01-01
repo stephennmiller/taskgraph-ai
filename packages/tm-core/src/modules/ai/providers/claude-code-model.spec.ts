@@ -198,15 +198,15 @@ describe('createClaudeCodeModels', () => {
 			subtype: 'init',
 			claude_code_version
 		});
-		reply(init('2.1.120'), success({ result: 'ok' }));
+		reply(init('2.1.247'), success({ result: 'ok' }));
 		await expect(generate()).rejects.toThrow(
-			'Claude Code 2.1.120 is too old; TaskGraph needs 2.1.121 or later'
+			'Claude Code 2.1.247 is too old; TaskGraph needs 2.1.248 or later'
 		);
 
 		reply(new ClaudeSessionError('x', 1, "error: unknown option '--tools='"));
 		await expect(generate()).rejects.toThrow(/^Claude Code is too old/);
 
-		reply(init('2.1.121'), success({ result: 'ok' }));
+		reply(init('2.1.248'), success({ result: 'ok' }));
 		await generate();
 	});
 

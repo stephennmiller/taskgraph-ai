@@ -153,16 +153,16 @@ describe('runDoctor', () => {
 		const report = await runDoctor({
 			projectPath: project(),
 			nodeVersion: '22.19.0',
-			run: claude({ version: '2.1.120 (Claude Code)' })
+			run: claude({ version: '2.1.247 (Claude Code)' })
 		});
 		const checks = byName(report.checks);
 
 		expect(checks.claude).toEqual({
 			name: 'claude',
 			status: 'fail',
-			detail: '2.1.120',
+			detail: '2.1.247',
 			problem: 'too-old',
-			required: '>=2.1.121'
+			required: '>=2.1.248'
 		});
 		expect(checks['signed-in'].status).toBe('skip');
 	});

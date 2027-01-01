@@ -19,10 +19,10 @@ import { type ChildProcess, spawn } from 'node:child_process';
 import type { Readable } from 'node:stream';
 
 /**
- * The oldest Claude Code that lets a PostToolUse hook change a tool's result
- * (`updatedToolOutput`), which takes secret files out of what Grep found
+ * The oldest Claude Code that takes a prompt as written (`client_composed`).
+ * An older one attaches the file an `@path` in it names.
  */
-export const MIN_CLAUDE_CODE_VERSION = '2.1.121';
+export const MIN_CLAUDE_CODE_VERSION = '2.1.248';
 
 type HookCallback = (input: any) => Promise<Record<string, unknown>>;
 
@@ -210,6 +210,9 @@ export async function* runClaudeSession(
 						role: 'user',
 						content: [{ type: 'text', text: options.prompt }]
 					},
+					// Sent as written: otherwise Claude Code attaches the file an
+					// `@path` in it names, without asking a hook
+					client_composed: true,
 					parent_tool_use_id: null,
 					session_id: ''
 				});

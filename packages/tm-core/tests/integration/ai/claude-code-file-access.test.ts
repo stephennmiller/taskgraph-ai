@@ -101,11 +101,11 @@ describe.skipIf(!claude)('file access with the real Claude Code', () => {
 			supportedModels: ['sonnet']
 		});
 	}
-	const call = (role = 'main') => ({
+	const call = (role = 'main', content = 'Look around') => ({
 		modelId: 'sonnet',
 		messages: [
 			{ role: 'system', content: 'You plan tasks.' },
-			{ role: 'user', content: 'Look around' }
+			{ role: 'user', content }
 		],
 		role,
 		projectRoot: project
@@ -143,6 +143,21 @@ describe.skipIf(!claude)('file access with the real Claude Code', () => {
 		expect(denied).toHaveLength(4);
 		expect(JSON.stringify(api.requests)).not.toContain(SECRET);
 	}, 60_000);
+
+	// Claude Code attaches a file named like this itself, without asking a hook
+	it.each(['main', 'research'])(
+		'sends @paths in the prompt as text, for %s',
+		async (role) => {
+			const prompt = `See @.env @app.txt and @${base}/outside.txt now`;
+			await (await provider([])).generateText(call(role, prompt));
+
+			const sent = JSON.stringify(api.requests);
+			expect(sent).toContain(prompt);
+			expect(sent).not.toContain(SECRET);
+			expect(sent).not.toContain('read from .env');
+		},
+		60_000
+	);
 
 	it('drops Grep matches from secret files', async () => {
 		await run([

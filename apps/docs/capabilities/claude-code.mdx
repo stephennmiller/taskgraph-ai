@@ -10,7 +10,7 @@ TaskGraph runs every AI operation through the Claude Code CLI. There are no prov
 
 TaskGraph uses whatever sign-in Claude Code already has.
 
-1. Install [Claude Code](https://docs.claude.com/en/docs/claude-code) 2.1.121 or later and run `claude` once to sign in.
+1. Install [Claude Code](https://docs.claude.com/en/docs/claude-code) 2.1.248 or later and run `claude` once to sign in.
 2. That is all. `taskgraph` commands now work.
 
 Optional overrides, in the order TaskGraph considers them:
@@ -131,7 +131,7 @@ TaskGraph runs the `claude` on your `PATH`, as long as it sits outside the proje
 
 ### "Claude Code is too old"
 
-Run `claude update`. Versions before 2.1.121 can't leave secret files out of a `Grep`'s results.
+Run `claude update`. Versions before 2.1.248 read an `@path` in a task or PRD as a file to attach, which would skip the file access check.
 
 ### Authentication failures
 
