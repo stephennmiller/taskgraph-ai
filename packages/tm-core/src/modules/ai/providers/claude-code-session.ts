@@ -111,7 +111,12 @@ class HookRunner {
 			// An error result carries no file content, and a call refused before
 			// it ran (bad arguments) never reaches the hooks
 			if (block.type !== 'tool_result' || block.is_error === true) continue;
-			const tool = this.calls.get(block.tool_use_id) ?? '';
+			const tool = this.calls.get(block.tool_use_id);
+			if (!tool) {
+				// Which hooks it needed can't be told, so it counts as unchecked
+				if (this.matchers.length > 0) return 'an unnamed tool';
+				continue;
+			}
 			const skipped = this.matchers.some(
 				([event, tools]) =>
 					tools.includes(tool) &&

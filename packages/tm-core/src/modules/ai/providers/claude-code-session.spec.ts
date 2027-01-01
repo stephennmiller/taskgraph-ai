@@ -131,6 +131,16 @@ describe('runClaudeSession', () => {
 		expect(messages.map(({ type }) => type)).toEqual(['assistant']);
 	});
 
+	it('stops when a result comes back for a call it never saw', async () => {
+		const script = `on('user', () => { result('t1'); done(); });`;
+
+		await expect(
+			collect(start(script, { hooks: guard().hooks }))
+		).rejects.toThrow(/an unnamed tool without/);
+		// With nothing to check, nothing was skipped
+		expect(await collect(start(script))).toHaveLength(2);
+	});
+
 	it('checks each event of a tool, and leaves other tools alone', async () => {
 		const { hooks } = guard();
 		hooks.PostToolUse = [{ matcher: 'Grep', hooks: [async () => ({})] }];
