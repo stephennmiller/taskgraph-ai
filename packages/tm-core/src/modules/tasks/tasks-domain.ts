@@ -63,6 +63,7 @@ import {
 	writeReadmeExport
 } from './utils/readme-export.js';
 import { parseStatusFilter } from './utils/task-filters.js';
+import { normalizeTaskId } from './validation/task-id.js';
 
 const PICKABLE_STATUSES = statusesWhere('pickable');
 
@@ -382,7 +383,8 @@ export class TasksDomain {
 		input: UpdateTaskInput & FieldEditInput,
 		hooks: UpdateHooks & { onEdited?: (item: Task | Subtask) => void } = {}
 	): Promise<{ edited?: Task | Subtask; update?: UpdateTaskResult }> {
-		const { title, priority, assignee, testStrategy, ...rest } = input;
+		const { title, priority, assignee, testStrategy, ...given } = input;
+		const rest = { ...given, id: normalizeTaskId(given.id) };
 		const fields = fieldEdits(
 			{ title, priority, assignee, testStrategy },
 			this.configManager.usesJira()

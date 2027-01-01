@@ -83,7 +83,7 @@ export class GlabCliClient implements IssueClient {
 	private readonly userIds = new Map<string, number>();
 
 	constructor(
-		repo: string,
+		private readonly repo: string,
 		private readonly options: GlabCliClientOptions
 	) {
 		if (!isGitLabPath(repo)) {
@@ -299,6 +299,7 @@ export class GlabCliClient implements IssueClient {
 			{
 				command: 'glab',
 				tracker: 'GitLab',
+				repo: this.repo,
 				hostname: this.options.hostname,
 				extraArgs: [`--hostname=${this.options.hostname}`],
 				bodyArgs: ['--header=Content-Type: application/json'],

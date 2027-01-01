@@ -36,6 +36,7 @@ import { findTaskOrSubtask, gatherTaskContext } from '../../ai/task-context.js';
 import type { ConfigManager } from '../../config/managers/config-manager.js';
 import { untrustLoop } from '../../loop/loop-trust.js';
 import { writeProjectFile } from '../../storage/adapters/file-storage/file-operations.js';
+import { normalizeTaskId } from '../validation/task-id.js';
 import type { TaskService } from './task-service.js';
 
 /** How many tasks matching the question go into the context */
@@ -277,9 +278,11 @@ export class ResearchService {
 		const tasks = tags.length === 0 ? [] : await storage.loadTasks(tag);
 
 		// Every ID, file and path is checked before spending an AI call
-		const taskIds = (input.taskIds ?? []).map((id) => String(id).trim());
+		const taskIds = (input.taskIds ?? []).map(normalizeTaskId);
 		// An empty saveTo means don't save
-		const saveTo = input.saveTo?.trim() || undefined;
+		const saveTo = input.saveTo?.trim()
+			? normalizeTaskId(input.saveTo)
+			: undefined;
 		for (const id of [...taskIds, ...(saveTo !== undefined ? [saveTo] : [])]) {
 			if (!isTaskOrSubtaskId(id)) {
 				throw withHint(
@@ -502,7 +505,7 @@ export class ResearchService {
 			writeProjectFile(this.projectRoot, file, conversationForFile(history));
 			return { kind: 'file', path: path.relative(this.projectRoot, file) };
 		}
-		const id = target.taskId.trim();
+		const id = normalizeTaskId(target.taskId);
 		if (!isTaskOrSubtaskId(id)) {
 			throw new TaskGraphError(
 				`"${id}" isn't a task ID like 15 or 15.2`,

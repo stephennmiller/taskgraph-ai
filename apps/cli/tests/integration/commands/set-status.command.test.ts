@@ -7,7 +7,7 @@
  * @integration
  */
 
-import { execSync } from 'node:child_process';
+import { execSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -464,5 +464,31 @@ describe('set-status command', () => {
 			})
 		);
 		expect(json.ready).toEqual([]);
+	});
+
+	it("refuses #12 when it is another task's issue, and reads it as task 12 otherwise", () => {
+		const tasks = [
+			createTask({ id: 3, title: 'Fix login (#12)', status: 'pending' }),
+			createTask({ id: 12, title: 'Other', status: 'pending' })
+		];
+		fs.writeFileSync(tasksPath, JSON.stringify(createTasksFile({ tasks })));
+		const setDone = (id: string) =>
+			spawnSync('node', [binPath, 'set-status', id, 'done'], {
+				encoding: 'utf8',
+				env: { ...process.env, FORCE_COLOR: '0' }
+			});
+		const statuses = () =>
+			JSON.parse(fs.readFileSync(tasksPath, 'utf8')).master.tasks.map(
+				(task: { status: string }) => task.status
+			);
+
+		const refused = setDone('#12');
+
+		expect(refused.status).toBe(1);
+		expect(refused.stderr).toContain('#12 is the issue of task 3');
+		expect(refused.stderr).toContain('Use 3 for that task, or 12 for task 12');
+		expect(statuses()).toEqual(['pending', 'pending']);
+		expect(setDone('TASK-12').status).toBe(0);
+		expect(statuses()).toEqual(['pending', 'done']);
 	});
 });

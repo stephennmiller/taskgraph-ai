@@ -9,6 +9,7 @@ export {
 	extractParentId,
 	isSubtaskId,
 	fullSubtaskId,
+	canonicalTaskId,
 	normalizeTaskId
 } from './task-id.js';
 export {

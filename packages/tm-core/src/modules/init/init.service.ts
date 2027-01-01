@@ -191,6 +191,13 @@ export function resolveStoreTasksInGit(
 	);
 }
 
+/** Whether an earlier init recorded if tasks.json goes in Git */
+export function choseGitStorage(projectRoot: string): boolean {
+	return (
+		readStoreTasksInGit(path.join(projectRoot, GITIGNORE_FILE)) !== undefined
+	);
+}
+
 /** What {@link initializeProject} would change, without changing it */
 export function planInit(
 	projectRoot: string,

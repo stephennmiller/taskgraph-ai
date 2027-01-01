@@ -10,6 +10,7 @@
 import path from 'node:path';
 import {
 	checkUpstreamImport,
+	choseGitStorage,
 	findInitFolderIssue,
 	findInvalidRulesProfiles,
 	findProjectRoot,
@@ -187,11 +188,17 @@ export class InitCommand extends Command {
 			}
 		}
 
-		const askGitTasks = !skipPrompts && options.gitTasks === undefined;
+		// A dry run writes nothing, and adding the hook to a project whose
+		// .gitignore holds the answer leaves it alone
+		const askGitTasks =
+			!skipPrompts &&
+			!options.dryRun &&
+			options.gitTasks === undefined &&
+			!(options.fileSizeHook && choseGitStorage(projectRoot));
 		if (askGitTasks && !hasTerminal) {
 			printError(
 				'init needs a terminal to ask whether to store tasks in Git',
-				`Run \`taskgraph init${options.separate ? ' --separate' : ''} --yes\`, or add \`--git-tasks\` or \`--no-git-tasks\``
+				`Run \`taskgraph init${options.separate ? ' --separate' : ''}${options.fileSizeHook ? ' --file-size-hook' : ''} --yes\`, or add \`--git-tasks\` or \`--no-git-tasks\``
 			);
 			process.exit(1);
 		}

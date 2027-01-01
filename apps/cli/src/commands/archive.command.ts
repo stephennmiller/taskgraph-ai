@@ -5,7 +5,12 @@
  */
 
 import path from 'node:path';
-import { createTmCore, neutralizeTaskData, type TmCore } from '@tm/core';
+import {
+	canonicalTaskId,
+	createTmCore,
+	neutralizeTaskData,
+	type TmCore
+} from '@tm/core';
 import { Command } from 'commander';
 import {
 	formatArchiveResult,
@@ -151,7 +156,8 @@ Examples:
 		options: RestoreCommandOptions
 	): Promise<void> {
 		checkFormat(options.format);
-		if (!/^\d+(\.\d+)?$/.test(id.trim())) {
+		const taskId = canonicalTaskId(id);
+		if (taskId === undefined) {
 			printError(`"${id}" isn't a task ID`, 'Use a number like `12`');
 			process.exit(1);
 		}
@@ -159,7 +165,7 @@ Examples:
 		let failed = false;
 		try {
 			const tmCore = await this.openCore(options.project);
-			const { task, tag } = await tmCore.tasks.restore(id.trim(), {
+			const { task, tag } = await tmCore.tasks.restore(taskId, {
 				tag: options.tag
 			});
 			if (options.format === 'json') {

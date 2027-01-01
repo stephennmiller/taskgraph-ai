@@ -7,7 +7,7 @@ import { issueRef, parseMarker } from './issue-renderer.js';
 import { getLink } from './sync-planner.js';
 
 /** A task title that names its issue, as in `Fix login (#42)` or `Fix login (PROJ-42)` */
-const ISSUE_REF = /\((#\d+|[A-Z][A-Z0-9_]*-\d+)\)\s*$/;
+export const ISSUE_REF = /\((#\d+|[A-Z][A-Z0-9_]*-\d+)\)\s*$/;
 
 export interface ImportPlanInput {
 	repo: string;

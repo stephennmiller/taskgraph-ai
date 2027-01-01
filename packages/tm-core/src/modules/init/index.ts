@@ -7,6 +7,7 @@ export {
 	type InitProblem,
 	type InitProjectOptions,
 	type InitProjectResult,
+	choseGitStorage,
 	initializeProject,
 	planInit,
 	resolveStoreTasksInGit,

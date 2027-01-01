@@ -28,6 +28,8 @@ export interface ApiOptions {
 	command: 'gh' | 'glab';
 	/** Name in error messages */
 	tracker: string;
+	/** `owner/name` or `group/project`, as the person wrote it, for hints */
+	repo: string;
 	/** GitLab's host, for the sign-in hint */
 	hostname?: string;
 	/** Put before the method and path, such as `--hostname gitlab.com` */
@@ -132,6 +134,33 @@ export function cliError(
 	);
 }
 
+/** A request about one issue, or its assignees */
+const ONE_ISSUE = /\/issues\/(\d+)(\/assignees)?$/;
+
+/** What to do about a request the tracker refused; undefined when unclear */
+function refusedHint(
+	{ tracker, command, repo, hostname }: ApiOptions,
+	status: number,
+	method: string,
+	message: string
+): string | undefined {
+	if (status === 429 || (status === 403 && /rate limit/i.test(message))) {
+		return `${tracker} is limiting requests. Wait a few minutes, then try again`;
+	}
+	if (status !== 403 && status !== 404) return undefined;
+	const token =
+		command === 'gh'
+			? GH_TOKEN_VARS.find((name) => process.env[name])
+			: envTokenVar(hostname ?? 'gitlab.com');
+	const account = token
+		? `the token in ${token}`
+		: `the account \`${command} auth status\` shows`;
+	// GitHub answers 404 to a write on a public repository too
+	return status === 404 && method === 'GET'
+		? `Check the name ${repo}, and that ${account} can open it`
+		: `Check that ${account} can read and write issues in ${repo}`;
+}
+
 export async function apiRequest(
 	options: ApiOptions,
 	method: string,
@@ -172,10 +201,23 @@ export async function apiRequest(
 
 		const message =
 			errorText(response.data) || stderr.trim() || `${options.command} failed`;
-		throw new TaskGraphError(
-			`${options.tracker} request ${method} ${path} failed (${response.status || 'no response'}): ${message}`,
-			ERROR_CODES.API_ERROR,
-			{ operation: `${options.command}-api`, resource: path }
+		const { status } = response;
+		// Push skips an issue that is gone. GitHub answers 410 for a deleted one,
+		// and 404 to a write the token may not make: only a read's 404 counts
+		const issue = ONE_ISSUE.exec(path)?.[1];
+		if (issue && (status === 410 || (status === 404 && method === 'GET'))) {
+			throw new TaskGraphError(
+				`Issue #${issue} was deleted in ${options.tracker}, or your account can't see it (${status})`,
+				ERROR_CODES.NOT_FOUND
+			);
+		}
+		throw Object.assign(
+			new TaskGraphError(
+				`${options.tracker} request ${method} ${path} failed (${status || 'no response'}): ${message}`,
+				ERROR_CODES.API_ERROR,
+				{ operation: `${options.command}-api`, resource: path }
+			),
+			{ hint: refusedHint(options, status, method, message) }
 		);
 	}
 }

@@ -420,6 +420,7 @@ export class GhCliClient implements IssueClient {
 			{
 				command: 'gh',
 				tracker: 'GitHub',
+				repo: this.repo,
 				cwd: this.options.cwd,
 				timeoutMs: this.options.timeoutMs,
 				sleep: this.sleep
