@@ -137,6 +137,15 @@ describe('createClaudeCodeModels', () => {
 			{ type: 'text', text: '{"a": 1,}' }
 		]);
 
+		reply(
+			says('Reading {app}'),
+			says('{"b":2}'),
+			success({ result: '{"b":2}' })
+		);
+		expect((await generate(true)).content).toEqual([
+			{ type: 'text', text: '{"b":2}' }
+		]);
+
 		reply(says('I have a question'), success());
 		await expect(generate(true)).rejects.toThrow(/without the JSON/);
 	});

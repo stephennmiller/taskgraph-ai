@@ -136,8 +136,8 @@ export function createCommandRunner(
 			// npm installs `claude` as a .cmd shim, which Windows runs only
 			// through a shell. The arguments are fixed strings, so the shell
 			// sees nothing from the user; one string avoids Node's DEP0190.
-			// A full path runs directly, so cmd.exe
-			// never parses its spaces, `&` or `%`
+			// A full path runs directly, so cmd.exe never parses its spaces,
+			// `&` or `%`
 			const windows = process.platform === 'win32' && !path.isAbsolute(command);
 			execFile(
 				windows ? [command, ...args].join(' ') : command,

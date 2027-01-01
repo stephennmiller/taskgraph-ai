@@ -249,7 +249,8 @@ async function generate(
 		text = JSON.stringify(result.structured_output);
 	} else if (schema) {
 		// The model answered in prose: the JSON in it, which the caller checks
-		const json = jsonIn(text);
+		// (its last turn's, if that has any)
+		const json = jsonIn(result.result ?? '') ?? jsonIn(text);
 		if (json === undefined) {
 			throw await callError(
 				'Claude Code replied without the JSON it was asked for'
