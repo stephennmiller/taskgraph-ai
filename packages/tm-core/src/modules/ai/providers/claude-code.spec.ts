@@ -191,6 +191,7 @@ describe('ClaudeCodeProvider', () => {
 					allowedTools: ['Read', 'Grep', 'Glob'],
 					permissionMode: 'plan',
 					permissionPrompts: 'none',
+					verbatimPrompts: true,
 					strictMcpConfig: true,
 					mcpServers: {},
 					maxTurns: 6,

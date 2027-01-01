@@ -249,6 +249,9 @@ function getRoleRestrictions(
 		// Ignore MCP servers from user settings and claude.ai connectors
 		strictMcpConfig: true,
 		mcpServers: {},
+		// Otherwise Claude Code attaches the file an `@path` in the prompt
+		// names, without asking a hook
+		verbatimPrompts: true,
 		// Do not inherit user hooks, CLAUDE.md or permission rules
 		settingSources: [],
 		maxTurns:
