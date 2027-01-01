@@ -133,10 +133,9 @@ export class GitHubDomain {
 		return {
 			tracker: this.tracker.name,
 			...(cli && { cli, cliInstalled }),
-			signInHint:
-				cli && cliInstalled
-					? cliSignInHint(cli, false, this.tracker.linkHost)
-					: this.tracker.signInHint,
+			signInHint: cli
+				? cliSignInHint(cli, !cliInstalled, this.tracker.linkHost)
+				: this.tracker.signInHint,
 			ghAvailable,
 			repo,
 			...(repoProblem && { repoProblem }),

@@ -285,7 +285,13 @@ export async function runCLI(argv: string[] = process.argv): Promise<void> {
 		}
 
 		// --no-banner is read by scripts/dev.js, not a Commander option
-		await setupCLI().parseAsync(argv.filter((arg) => arg !== '--no-banner'));
+		const program = setupCLI();
+		let project: string | undefined;
+		program.hook('preAction', (_program, command) => {
+			const given = command.optsWithGlobals().project;
+			if (typeof given === 'string') project = given;
+		});
+		await program.parseAsync(argv.filter((arg) => arg !== '--no-banner'));
 
 		if (printsOnlyItsOwnOutput) return;
 		if (takeMigrationNotice()) {
@@ -295,7 +301,7 @@ export async function runCLI(argv: string[] = process.argv): Promise<void> {
 				)
 			);
 		}
-		if (await takeMergeDriverOffer(startedAt)) {
+		if (await takeMergeDriverOffer(startedAt, project)) {
 			console.log(
 				theme.muted(
 					withCode(

@@ -109,7 +109,7 @@ export function guessCommand(args: readonly string[]): string | undefined {
 		!isId(next) &&
 		isId(values[1] ?? '')
 	) {
-		values.reverse();
+		values.unshift(...values.splice(1, 1));
 	}
 	const command = GUESSES.find(([words]) =>
 		words.split(' ').includes(word)

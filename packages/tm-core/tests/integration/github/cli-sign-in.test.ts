@@ -147,6 +147,14 @@ describe.skipIf(process.platform === 'win32')('without a signed-in CLI', () => {
 		});
 	});
 
+	it('names a self-managed host in status too', async () => {
+		const github = await domain(SELF_HOSTED);
+
+		expect((await github.status()).signInHint).toBe(
+			'Install the GitLab CLI, then run `glab auth login --hostname gitlab.acme.dev`'
+		);
+	});
+
 	it('tells a missing CLI from a signed-out one in status', async () => {
 		const github = await domain(GITHUB);
 

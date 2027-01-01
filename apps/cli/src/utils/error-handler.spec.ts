@@ -223,6 +223,7 @@ describe('formatCommanderError', () => {
 		['login', 'doctor'],
 		['version', '--version'],
 		['assign octocat 1', 'update 1 --assignee=octocat'],
+		['assign octocat 1 now', 'update 1 --assignee=octocat'],
 		['assign 1 octocat', 'update 1 --assignee=octocat']
 	])('names the command for the guess `%s`', (typed, command) => {
 		const args = typed.split(' ');
