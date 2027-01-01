@@ -1,6 +1,6 @@
 /**
  * @fileoverview The one check of what a tag's tasks may hold in status,
- * priority and ID (#1119). The storage write funnel refuses a write that
+ * priority and ID (#1119), and of the fields whose type readers depend on. The storage write funnel refuses a write that
  * adds a problem (assertNoNewTaskProblems), and `doctor` reports every one a
  * file already holds (findStoredTaskProblems). Reads stay lenient, so a file
  * that is already wrong still loads and can be repaired.
@@ -18,14 +18,18 @@ import { isStoredTaskId } from '../../../common/schemas/task-id.schema.js';
 import { fullSubtaskId, isAssignableTaskId, isSubtaskId } from './task-id.js';
 
 export type StoredTaskProblemKind =
-	'unknown-status' | 'unknown-priority' | 'bad-id' | 'duplicate-id';
+	| 'unknown-status'
+	| 'unknown-priority'
+	| 'bad-id'
+	| 'duplicate-id'
+	| 'bad-field';
 
 /** One value in a tag's tasks that the readers reject */
 export interface StoredTaskProblem {
 	kind: StoredTaskProblemKind;
 	/** The task ("3") or subtask ("3.2"); `#4` (`3.#2`) for the fourth entry when its ID isn't a number */
 	taskId: string;
-	field: 'status' | 'priority' | 'id';
+	field: 'status' | 'priority' | 'id' | 'title' | 'dependencies' | 'subtasks';
 	/** What the field holds; for a duplicate ID, which repeat this is (2 for the second) */
 	value: unknown;
 	/** What is wrong, with the task and the field */
@@ -41,7 +45,55 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
 const shown = (value: unknown) => JSON.stringify(value) ?? String(value);
 
 /**
- * Every status, priority and ID problem in one tag's tasks, as stored (IDs
+ * The fields of one task no reader can work with: a title that isn't text, and
+ * dependencies or subtasks that aren't a list. Never throws.
+ */
+function findTaskFieldProblems(
+	task: Record<string, unknown>,
+	taskId: string
+): StoredTaskProblem[] {
+	const problems: StoredTaskProblem[] = [];
+	const add = (field: StoredTaskProblem['field'], wrong: string) =>
+		problems.push({
+			kind: 'bad-field',
+			taskId,
+			field,
+			value: task[field],
+			message: `Task ${taskId} ${wrong}`
+		});
+
+	const { title, dependencies, subtasks } = task;
+	if (title != null && typeof title !== 'string') {
+		add('title', "has a title that isn't text");
+	}
+	if (dependencies != null && !Array.isArray(dependencies)) {
+		add('dependencies', "has dependencies that aren't a list");
+	}
+	if (subtasks != null && !Array.isArray(subtasks)) {
+		add('subtasks', "has subtasks that aren't a list");
+	}
+	return problems;
+}
+
+/**
+ * Refuse a task findTaskFieldProblems can't pass, before a reader trips on it
+ * @throws {TaskGraphError} VALIDATION_ERROR naming the task and the field
+ */
+export function assertTaskFields(task: object, taskId: string): void {
+	const [problem] = findTaskFieldProblems(
+		task as Record<string, unknown>,
+		taskId
+	);
+	if (!problem) return;
+	throw errorWithHint(
+		ERROR_CODES.VALIDATION_ERROR,
+		problem.message,
+		'Run `taskgraph doctor` to see how to fix it'
+	);
+}
+
+/**
+ * Every status, priority, ID and field type problem in one tag's tasks, as stored (IDs
  * may be numbers in older files). A missing status or priority is fine:
  * readers take it as the default. Never throws, whatever a hand edit left.
  */
@@ -137,6 +189,7 @@ export function findStoredTaskProblems(tasks: unknown): StoredTaskProblem[] {
 		if (!isObject(task)) return;
 		const parent = id ?? place;
 		checkFields(task, 'Task', parent);
+		problems.push(...findTaskFieldProblems(task, parent));
 		if (!Array.isArray(task.subtasks)) return;
 		const subtaskIds = new Map<string, number>();
 		task.subtasks.forEach((subtask: unknown, subIndex: number) => {
@@ -161,7 +214,8 @@ export const STORED_TASK_FIXES: Record<StoredTaskProblemKind, string> = {
 	'unknown-priority': `Use one of: ${TASK_PRIORITIES.join(', ')}`,
 	'bad-id': 'An ID is a whole number from 1, at most 15 digits',
 	'duplicate-id':
-		'Each task in a tag, and each subtask of a task, needs its own ID'
+		'Each task in a tag, and each subtask of a task, needs its own ID',
+	'bad-field': 'A title is text; dependencies and subtasks are lists'
 };
 
 const key = (problem: StoredTaskProblem) =>

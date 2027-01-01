@@ -30,6 +30,7 @@ import { selectNextTask } from '../utils/next-task.js';
 import { promotedSubtaskDescription } from '../utils/promoted-subtask.js';
 import { filterBySearch } from '../utils/task-filters.js';
 import { normalizeTaskIds } from '../utils/task-ids.js';
+import { assertTaskFields } from '../validation/stored-tasks.js';
 
 /**
  * Result returned by getTaskList
@@ -251,6 +252,9 @@ export class TaskReader {
 			const task = await this.storage.loadTask(String(taskId), activeTag);
 			if (!task) {
 				return null;
+			}
+			if (!String(taskId).includes('.')) {
+				assertTaskFields(task, String(task.id));
 			}
 			// IDs as strings, as getTaskList gives them, so show agrees with list
 			const normalized = normalizeTaskIds(task);

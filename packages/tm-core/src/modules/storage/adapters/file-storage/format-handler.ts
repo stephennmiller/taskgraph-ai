@@ -35,7 +35,8 @@ function listableTags(data: any): string[] {
 }
 
 /**
- * Refuse a file whose task or subtask IDs aren't numbers: commands put them in
+ * Refuse a file whose subtasks aren't a list, or whose task or subtask IDs
+ * aren't numbers: commands put them in
  * command text outside any data fence. Dropping the task instead would lose
  * it on the next save. The message says where, not what, because the
  * session-start hook hands error text to the agent.
@@ -43,12 +44,19 @@ function listableTags(data: any): string[] {
  */
 function assertStoredIds(tasks: Task[]): void {
 	tasks.forEach((task, index) => {
-		const ids = [task, ...(task.subtasks ?? [])].map((item) => item.id);
-		if (!ids.every(isStoredTaskId)) {
-			throw new TaskGraphError(
-				`tasks.json: task ${index + 1} of ${tasks.length} in this tag has an ID that isn't a number`,
+		const refuse = (wrong: string) =>
+			new TaskGraphError(
+				`tasks.json: task ${index + 1} of ${tasks.length} in this tag ${wrong}`,
 				ERROR_CODES.VALIDATION_ERROR
 			);
+		// A hand edit can leave a null entry, or subtasks that can't be walked
+		const subtasks = task?.subtasks ?? [];
+		if (!Array.isArray(subtasks)) {
+			throw refuse("has subtasks that aren't a list");
+		}
+		const ids = [task, ...subtasks].map((item) => item?.id);
+		if (!ids.every(isStoredTaskId)) {
+			throw refuse("has an ID that isn't a number");
 		}
 	});
 }
