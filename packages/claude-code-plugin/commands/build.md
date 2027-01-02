@@ -27,7 +27,7 @@ Read each candidate with `taskgraph show <id>`. Then choose the tasks for this
 round:
 
 - Put tasks side by side only when they change different files. Judge from the
-  files they list and from the code. At most five at a time.
+  files they list and from the code. At most eight at a time.
 - A file that several tasks need a line in (a command registry, an index,
   `package.json`) doesn't rule them out. Tell each subagent to leave that file
   alone and report the lines it needs, and add them yourself in step 4.
@@ -70,36 +70,36 @@ Wait for all of them before going on.
 2. Run the project's build and full tests once for the whole round. Fix what
    broke. When a fix belongs to one task, and is more than a few lines, send it
    back to that task's subagent.
-3. For each task, tick the criteria whose evidence you can see holds, and log
-   what was decided:
+3. Close the tasks one at a time. Do all of this for one before the next, so
+   each commit holds its own task's status:
 
    ```bash
-   taskgraph set-status --id=<id> --check <n>,<n>
    taskgraph note <id> '<what was built and decided>'
-   ```
-
-   Keep the note in single quotes, and write any `'` inside it as `'\''`.
-
-4. Close each finished task, then commit only its files and
-   `.taskgraph/tasks/tasks.json`:
-
-   ```bash
+   taskgraph set-status --id=<id> --check <n>,<n>
    taskgraph set-status --id=<id> --status=done
+   git add <its files> .taskgraph/tasks/tasks.json
    git commit -m '<type>: <change> [task <id>]'
    ```
 
-   `set-status` refuses while a criterion is unchecked. Never pass `--force`
-   unless the user says so. Commit shared files with the task that needed them
-   most.
+   Keep the note in single quotes, and write any `'` inside it as `'\''`. Check
+   only the criteria whose evidence you can see holds. `set-status` refuses
+   `done` while one is unchecked. Never pass `--force` unless the user says so.
+   Commit shared files with the task that needed them most.
 
-A task that can't be finished stays open: log why in a note, set it to
-`blocked`, and go on with the tasks that don't depend on it. Don't try the same
-task more than twice.
+Two kinds of task don't close:
+
+- **Built, but a criterion can't be checked here** (it needs a tool, an account
+  or a person you don't have): set it to `review`, and note which criterion is
+  open and how to check it. Commit it. Later rounds may build on it.
+- **Not finished:** set it to `blocked`, note why, and go on with the tasks that
+  don't depend on it. Don't try the same task more than twice.
 
 ## 5. Next round
 
-Go back to step 1. Stop when the tasks you were given are done or nothing is
-ready.
+Go back to step 1 and run its command again: closing tasks changes what's ready.
+Tasks that wait only for ones you set to `review` don't show up there, so add
+those yourself. Stop when the tasks you were given are built or nothing is left
+to start.
 
-End with the tasks that were closed, any left open and why, and what
-`taskgraph next` suggests.
+End with the tasks that were closed, what to check for each one in `review`, any
+left unfinished and why, and what `taskgraph next` suggests.
