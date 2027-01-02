@@ -82,8 +82,7 @@ export function isAccountError(error: any): boolean {
 		if (
 			e.name === 'AI_LoadAPIKeyError' ||
 			kind === 'billing_error' ||
-			kind === 'account_on_hold' ||
-			e.data?.exitCode === 401
+			kind === 'account_on_hold'
 		) {
 			return true;
 		}

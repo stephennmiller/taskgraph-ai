@@ -12,19 +12,19 @@ const repoRoot = path.resolve(
 );
 
 /**
- * The ripgrep Claude Code's Grep runs: the Claude Code binary acts as rg when
- * started with argv0 `rg`. Falls back to rg on PATH.
+ * The ripgrep Claude Code's Grep runs: the Claude Code binary (an optional
+ * dependency of this package, for tests only) acts as rg when started with
+ * argv0 `rg`. Falls back to rg on PATH.
  */
 function findRipgrep() {
 	const exe = process.platform === 'win32' ? 'claude.exe' : 'claude';
-	const platform = `${process.platform}-${process.arch}`;
-	for (const pkg of [
-		`claude-agent-sdk-${platform}`,
-		`claude-code-${platform}`
-	]) {
-		const bin = path.join(repoRoot, 'node_modules/@anthropic-ai', pkg, exe);
-		if (fs.existsSync(bin)) return { command: bin, args: ['--no-config'] };
-	}
+	const bin = path.join(
+		repoRoot,
+		'node_modules/@anthropic-ai',
+		`claude-code-${process.platform}-${process.arch}`,
+		exe
+	);
+	if (fs.existsSync(bin)) return { command: bin, args: ['--no-config'] };
 	const probe = spawnSync('rg', ['--version']);
 	return probe.status === 0 ? { command: 'rg', args: [] } : null;
 }

@@ -87,7 +87,7 @@ export function stopProcessGroup(
 
 /**
  * Run `work`, exiting on a stop signal with what a shell reports for it (143
- * for SIGTERM, 130 for Ctrl-C). The Agent SDK stops the Claude it started
+ * for SIGTERM, 130 for Ctrl-C). An AI call stops the Claude it started
  * when this process exits, not when a signal ends it, so a stopped AI command
  * would otherwise leave its Claude running (#1103, #1121).
  */

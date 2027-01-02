@@ -8,30 +8,13 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
-	isAgentSdkBinary,
 	measureInstall,
 	parseBudgetMB
 } from '../../../.github/scripts/check-install-size.mjs';
 
-describe('isAgentSdkBinary', () => {
-	it.each([
-		['node_modules/@anthropic-ai/claude-agent-sdk-linux-x64', true],
-		['node_modules/@anthropic-ai/claude-agent-sdk-darwin-arm64', true],
-		['node_modules/@anthropic-ai/claude-agent-sdk-linux-arm64-musl', true],
-		['node_modules/@anthropic-ai/claude-agent-sdk-win32-x64', true],
-		['node_modules/@anthropic-ai/claude-agent-sdk-tools', false],
-		['node_modules/@anthropic-ai/claude-agent-sdk-linux-x64-extra', false],
-		['node_modules/@anthropic-ai/claude-agent-sdk', false],
-		['node_modules/@anthropic-ai/sdk', false],
-		['node_modules/claude-agent-sdk-linux-x64', false]
-	])('%s -> %s', (dir, expected) => {
-		expect(isAgentSdkBinary(dir)).toBe(expected);
-	});
-});
-
 describe('parseBudgetMB', () => {
-	it('defaults to 150 MB without an argument', () => {
-		expect(parseBudgetMB(undefined)).toBe(150);
+	it('defaults to 35 MB without an argument', () => {
+		expect(parseBudgetMB(undefined)).toBe(35);
 	});
 
 	it('reads a number of MB', () => {
@@ -64,19 +47,11 @@ describe('measureInstall', () => {
 		rmSync(root, { recursive: true, force: true });
 	});
 
-	it('sums file sizes and reports the Agent SDK binary separately', () => {
+	it('sums file sizes at any depth', () => {
 		file('chalk/index.js', 100);
-		file('@anthropic-ai/claude-agent-sdk/sdk.mjs', 50);
-		file('@anthropic-ai/claude-agent-sdk-linux-x64/claude', 1000);
-		file(
-			'ai-sdk-provider-claude-code/node_modules/@anthropic-ai/claude-agent-sdk-linux-x64-musl/claude',
-			500
-		);
+		file('@anthropic-ai/claude-code/bin/claude', 1000);
 
-		expect(measureInstall(root)).toEqual({
-			totalBytes: 1650,
-			agentSdkBinaryBytes: 1500
-		});
+		expect(measureInstall(root)).toBe(1100);
 	});
 
 	it('counts a hard-linked file once', () => {
@@ -84,6 +59,6 @@ describe('measureInstall', () => {
 		mkdirSync(join(root, 'b'));
 		linkSync(join(root, 'a/bin'), join(root, 'b/bin'));
 
-		expect(measureInstall(root).totalBytes).toBe(300);
+		expect(measureInstall(root)).toBe(300);
 	});
 });

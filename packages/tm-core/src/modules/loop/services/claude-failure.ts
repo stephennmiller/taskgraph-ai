@@ -17,7 +17,7 @@ import { stripTerminalControls } from '../../../common/utils/index.js';
 import type { LoopOutage } from '../types.js';
 import type { ClaudeRunResult } from './stream-events.js';
 
-/** The assistant event's `error` (the Agent SDK's SDKAssistantMessageError); the rest are the task's */
+/** The assistant event's `error` (Claude Code's name for what went wrong); the rest are the task's */
 const KIND_OUTAGE = new Map<string, LoopOutage>([
 	['authentication_failed', 'sign-in'],
 	['oauth_org_not_allowed', 'sign-in'],

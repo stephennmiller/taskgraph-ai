@@ -1,18 +1,21 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import {
+	afterAll,
+	afterEach,
+	beforeEach,
+	describe,
+	expect,
+	it,
+	vi
+} from 'vitest';
 import { z } from 'zod';
 import { ClaudeCodeProvider } from './claude-code.js';
 
 /**
- * Tests for Claude Code native structured output support (v2.2.0+)
- *
- * ai-sdk-provider-claude-code v2.2.0 introduced native structured outputs via
- * the Claude Agent SDK's outputFormat option. When using generateObject() with
- * a schema, the SDK now guarantees schema-compliant JSON through constrained decoding.
- *
- * Key behaviors tested:
- * 1. Schema is passed correctly to the SDK
- * 2. mode: 'json' is used (which enables native outputFormat in the SDK)
- * 3. SDK error handling for schema validation failures
+ * generateObject passes the schema on, in json mode, which claude-code-model.ts
+ * turns into Claude Code's --json-schema.
  */
 
 // Mock generateObject from 'ai' SDK
@@ -46,22 +49,22 @@ vi.mock('jsonrepair', () => ({
 	jsonrepair: vi.fn((text) => text)
 }));
 
-// Mock the ai-sdk-provider-claude-code package
-vi.mock('ai-sdk-provider-claude-code', () => ({
-	createClaudeCode: vi.fn(() => {
-		const provider: any = (modelId: string) => ({
-			id: modelId,
-			specificationVersion: 'v1',
-			provider: 'claude-code',
-			modelId
-		});
-		provider.languageModel = provider;
-		provider.chat = provider;
-		return provider;
-	})
+vi.mock('./claude-code-model.js', () => ({
+	createClaudeCodeModels: () => (modelId: string) => ({ modelId })
 }));
 
-describe('ClaudeCodeProvider structured outputs (v2.2.0+)', () => {
+// A `claude` on PATH for getClient to find; the mocked model never runs it
+const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'cc-bin-'));
+fs.writeFileSync(
+	path.join(bin, process.platform === 'win32' ? 'claude.exe' : 'claude'),
+	'',
+	{ mode: 0o755 }
+);
+beforeEach(() => vi.stubEnv('PATH', bin));
+afterEach(() => vi.unstubAllEnvs());
+afterAll(() => fs.rmSync(bin, { recursive: true, force: true }));
+
+describe('ClaudeCodeProvider structured outputs', () => {
 	let provider: any;
 
 	beforeEach(() => {
@@ -75,13 +78,11 @@ describe('ClaudeCodeProvider structured outputs (v2.2.0+)', () => {
 
 	describe('needsExplicitJsonSchema flag', () => {
 		it('should have needsExplicitJsonSchema set to true', () => {
-			// This flag triggers mode: 'json' in base-provider.js generateObject()
-			// which in turn enables the SDK's native outputFormat with constrained decoding
+			// This flag triggers mode: 'json' in base-provider.ts generateObject()
 			expect(provider.needsExplicitJsonSchema).toBe(true);
 		});
 
 		it('should not support temperature parameter', () => {
-			// Claude Code SDK doesn't support temperature
 			expect(provider.supportsTemperature).toBe(false);
 		});
 	});
@@ -125,7 +126,7 @@ describe('ClaudeCodeProvider structured outputs (v2.2.0+)', () => {
 			);
 		});
 
-		it('should use json mode for Claude Code (enables native outputFormat)', async () => {
+		it('should use json mode for Claude Code', async () => {
 			await provider.generateObject({
 				modelId: 'sonnet',
 				messages: testMessages,
@@ -134,7 +135,6 @@ describe('ClaudeCodeProvider structured outputs (v2.2.0+)', () => {
 			});
 
 			// mode: 'json' is set when needsExplicitJsonSchema is true
-			// This triggers the SDK to use outputFormat: { type: 'json_schema', schema: ... }
 			expect(mockGenerateObject).toHaveBeenCalledWith(
 				expect.objectContaining({
 					mode: 'json'
@@ -142,7 +142,7 @@ describe('ClaudeCodeProvider structured outputs (v2.2.0+)', () => {
 			);
 		});
 
-		it('should pass schemaName for better SDK context', async () => {
+		it('should pass schemaName', async () => {
 			await provider.generateObject({
 				modelId: 'sonnet',
 				messages: testMessages,
@@ -157,7 +157,7 @@ describe('ClaudeCodeProvider structured outputs (v2.2.0+)', () => {
 			);
 		});
 
-		it('should return structured object from SDK', async () => {
+		it('should return the structured object', async () => {
 			const result = await provider.generateObject({
 				modelId: 'sonnet',
 				messages: testMessages,
@@ -291,14 +291,7 @@ describe('ClaudeCodeProvider structured outputs (v2.2.0+)', () => {
 		});
 	});
 
-	describe('v2.2.0 native structured output benefits', () => {
-		/**
-		 * These tests document the expected behavior with v2.2.0's native schema support.
-		 * The SDK now handles schema validation internally through constrained decoding,
-		 * so the jsonrepair fallback in base-provider.js should rarely be triggered
-		 * for Claude Code operations.
-		 */
-
+	describe('command schemas', () => {
 		it('should work with TaskGraph command schemas', async () => {
 			// This simulates the expand-task schema pattern
 			const expandTaskSchema = z.object({

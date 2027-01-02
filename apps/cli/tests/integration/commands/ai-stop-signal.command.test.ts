@@ -1,6 +1,6 @@
 /**
  * @fileoverview SIGTERM to an AI command leaves no Claude running (#1121).
- * The Agent SDK stops the Claude it started only when the command exits, not
+ * An AI call stops the Claude it started only when the command exits, not
  * when a signal ends it, so each AI command exits on a stop signal. Run
  * against the built CLI with the fake `claude`, which never answers here.
  *

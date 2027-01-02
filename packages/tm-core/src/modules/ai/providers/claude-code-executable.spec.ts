@@ -1,40 +1,17 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { createClaudeCode as mockedCreateClaudeCode } from 'ai-sdk-provider-claude-code';
 import {
 	afterAll,
 	afterEach,
 	beforeAll,
+	beforeEach,
 	describe,
 	expect,
 	it,
 	vi
 } from 'vitest';
-import {
-	bundledClaudeBinary,
-	ClaudeCodeProvider,
-	claudeFromPath,
-	isTrustedClaudeExecutable
-} from './claude-code.js';
-
-// Mock the ai-sdk-provider-claude-code package
-vi.mock('ai-sdk-provider-claude-code', () => ({
-	createClaudeCode: vi.fn(() => {
-		const provider: any = (modelId: string, settings: unknown) => ({
-			// Minimal mock language model surface
-			id: modelId,
-			settings,
-			doGenerate: vi.fn(() => ({ text: 'ok', usage: {} })),
-			doStream: vi.fn(() => ({ stream: true }))
-		});
-		provider.languageModel = vi.fn((id, settings) => ({ id, settings }));
-		provider.chat = provider.languageModel;
-		return provider;
-	})
-}));
-
-const createClaudeCode = mockedCreateClaudeCode as any;
+import { claudeFromPath, isTrustedClaudeExecutable } from './claude-code.js';
 
 describe('isTrustedClaudeExecutable', () => {
 	let base: string;
@@ -170,55 +147,62 @@ describe('isTrustedClaudeExecutable', () => {
 			process.env.PATH = originalPath;
 		});
 
-		it('uses the claude on PATH when the SDK binary is missing', () => {
+		it('uses the claude on PATH', () => {
 			usePath(path.join(base, 'bin'));
-			expect(claudeFromPath(project, false)).toBe(outsideClaude);
+			expect(claudeFromPath(project)).toBe(outsideClaude);
 		});
 
-		it('on Windows takes claude.exe from PATH, never claude.cmd (#524)', () => {
+		describe('on Windows', () => {
 			const platform = Object.getOwnPropertyDescriptor(process, 'platform')!;
-			const pathext = process.env.PATHEXT;
-			Object.defineProperty(process, 'platform', { value: 'win32' });
-			process.env.PATHEXT = '.CMD;.EXE';
-			try {
+
+			beforeEach(() => {
+				Object.defineProperty(process, 'platform', { value: 'win32' });
+				vi.stubEnv('PATHEXT', '.CMD;.EXE');
+			});
+			afterEach(() => {
+				Object.defineProperty(process, 'platform', platform);
+				vi.unstubAllEnvs();
+			});
+
+			it('takes claude.exe from PATH, never claude.cmd (#524)', () => {
 				usePath(path.join(base, 'bin'));
-				expect(claudeFromPath(project, false)).toBe(
+				expect(claudeFromPath(project)).toBe(
 					path.join(base, 'bin', 'claude.exe')
 				);
-			} finally {
-				Object.defineProperty(process, 'platform', platform);
-				if (pathext === undefined) delete process.env.PATHEXT;
-				else process.env.PATHEXT = pathext;
-			}
+			});
+
+			it("takes the program behind npm's claude.cmd", () => {
+				const npm = path.join(base, 'npm');
+				const exe = path.join(
+					npm,
+					'node_modules/@anthropic-ai/claude-code/bin/claude.exe'
+				);
+				fs.mkdirSync(path.dirname(exe), { recursive: true });
+				fs.writeFileSync(path.join(npm, 'claude.cmd'), '');
+				fs.writeFileSync(exe, '');
+
+				usePath(npm);
+				expect(claudeFromPath(project)).toBe(exe);
+			});
 		});
 
 		it('does not use a claude inside the project', () => {
 			usePath(path.join(project, 'bin'));
-			expect(claudeFromPath(project, false)).toBeUndefined();
+			expect(claudeFromPath(project)).toBeUndefined();
 		});
 
 		it('does not use a relative PATH entry or a link into the project', () => {
 			usePath(path.relative(process.cwd(), path.join(base, 'bin')));
-			expect(claudeFromPath(project, false)).toBeUndefined();
+			expect(claudeFromPath(project)).toBeUndefined();
 			usePath(base);
-			expect(claudeFromPath(project, false)).toBeUndefined();
+			expect(claudeFromPath(project)).toBeUndefined();
 		});
 
-		it('leaves the SDK binary in charge when it is installed', async () => {
-			usePath(path.join(base, 'bin'));
-			expect(bundledClaudeBinary()).toBeDefined();
-			expect(claudeFromPath(project)).toBeUndefined();
-
-			await new ClaudeCodeProvider({
-				log: vi.fn(),
-				getSettingsForCommand: () => ({}),
-				supportedModels: ['opus', 'sonnet', 'haiku']
-			}).getClient({
-				role: 'main',
-				projectRoot: project
-			});
-			const settings = createClaudeCode.mock.calls.at(-1)[0].defaultSettings;
-			expect(settings).not.toHaveProperty('pathToClaudeCodeExecutable');
+		it('skips one inside the project for a later one on PATH', () => {
+			usePath(
+				[path.join(project, 'bin'), path.join(base, 'bin')].join(path.delimiter)
+			);
+			expect(claudeFromPath(project)).toBe(outsideClaude);
 		});
 	});
 });

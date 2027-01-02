@@ -24,7 +24,6 @@
 	"dependencies": {
 		"@tm/profiles": "*",
 		"ai": "^7.0.143",
-		"ai-sdk-provider-claude-code": "^4.3.3",
 		"ajv": "^8.17.1",
 		"ajv-formats": "^3.0.1",
 		"date-fns": "^4.4.0",
@@ -53,5 +52,11 @@
 		"parser"
 	],
 	"author": "TaskGraph",
-	"version": ""
+	"version": "",
+	"optionalDependencies": {
+		"@anthropic-ai/claude-code-darwin-arm64": "2.1.347",
+		"@anthropic-ai/claude-code-linux-arm64": "2.1.347",
+		"@anthropic-ai/claude-code-linux-x64": "2.1.347",
+		"@anthropic-ai/claude-code-win32-x64": "2.1.347"
+	}
 }

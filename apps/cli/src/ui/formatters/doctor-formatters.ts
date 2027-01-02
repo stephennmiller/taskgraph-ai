@@ -11,10 +11,6 @@
  *     then /plugin install taskgraph@taskgraph
  *     and /plugin install taskgraph-hooks@taskgraph for its hooks
  *
- * With only the Claude Code bundled with TaskGraph (no `claude` on PATH), the
- * row reads `2.1.309, bundled with taskgraph`, and signing in starts with
- * installing Claude Code, since there's no `claude` to run `auth login` with.
- *
  * A data file that doesn't parse, or a task that breaks a rule, is listed
  * under its row with the fix when `doctor --fix` can't make it:
  *
@@ -173,9 +169,7 @@ function row(
 								: 'set up'
 							: check.name === 'mcp-server'
 								? `removed ${detail} from .mcp.json`
-								: check.bundled
-									? `${detail || 'installed'}, bundled with taskgraph`
-									: detail || 'installed';
+								: detail || 'installed';
 		return { mark: pass, value };
 	}
 
@@ -205,6 +199,13 @@ function row(
 				]
 			};
 		case 'claude':
+			if (check.problem === 'too-old') {
+				return {
+					mark: fail,
+					value: `${detail}, needs ${check.required}`,
+					fix: ['Run `claude update`']
+				};
+			}
 			return {
 				mark: fail,
 				value: 'not found',
@@ -214,13 +215,7 @@ function row(
 			return {
 				mark: fail,
 				value: 'signed out',
-				// The bundled binary isn't on PATH, so `claude` can't be run as typed
-				fix: report.checks.some((c) => c.name === 'claude' && c.bundled)
-					? [
-							'Install Claude Code: `npm install -g @anthropic-ai/claude-code`',
-							'then run `claude auth login`'
-						]
-					: ['Run `claude auth login`']
+				fix: ['Run `claude auth login`']
 			};
 		case 'project':
 			return {

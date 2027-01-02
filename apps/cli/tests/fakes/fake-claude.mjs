@@ -3,7 +3,7 @@
  * A stand-in for the Claude Code executable, so the built CLI
  * can run AI commands without a real model.
  *
- * ai-sdk-provider-claude-code starts `claude` with stream-json on stdin and
+ * TaskGraph (claude-code-session.ts) starts `claude` with stream-json on stdin and
  * stdout: it sends an `initialize` control request, then the user message, and
  * reads system, assistant and result messages back. This program answers the
  * first and replies to the second, once, then exits.

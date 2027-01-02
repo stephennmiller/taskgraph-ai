@@ -1,20 +1,14 @@
 /**
- * @fileoverview Claude Code provider implementation using the
- * ai-sdk-provider-claude-code package. This provider uses the local Claude
- * Agent SDK (via Claude Code CLI) with OAuth token authentication.
+ * @fileoverview Claude Code provider: runs the user's own `claude`, with the
+ * sign-in it already has.
  *
  * Authentication:
  * - Uses CLAUDE_CODE_OAUTH_TOKEN managed by Claude Code CLI
  * - Token is set up via: claude setup-token
  * - No manual API key configuration required
- *
- * ai-sdk-provider-claude-code loads in getClient, not on import: it pulls in
- * the Agent SDK, which took about 0.4 s on every command (#248).
  */
 
-import { execSync } from 'node:child_process';
 import fs from 'node:fs';
-import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
 import { foldersToTop } from '../../../common/utils/project-root-finder.js';
@@ -24,8 +18,10 @@ import {
 	BaseAIProvider,
 	type ModelFactory,
 	type ProviderCallParams,
+	ProviderError,
 	type ProviderLog
 } from './base-provider.js';
+import { createClaudeCodeModels } from './claude-code-model.js';
 import {
 	createGrepResultHook,
 	createPathGuardHook
@@ -44,24 +40,22 @@ export interface ClaudeCodeProviderOptions {
 	supportedModels: string[];
 }
 
-let _claudeCliChecked = false;
-
 // Tools each role may use. Everything else is denied (deny by default).
 // Research reaches the web but has no file or shell tools, so a hostile page
 // cannot drive local file access. Other roles can read files for codebase
 // analysis but cannot reach the web or write anything.
 //
 // Isolation, for every role:
-// - settingSources: [] loads no user, project or local settings, so a repo's
+// - --setting-sources= loads no user, project or local settings, so a repo's
 //   hooks, CLAUDE.md, permission rules and MCP config never run inside
 //   TaskGraph's AI calls.
 // Main and fallback additionally:
-// - cwd is the project root and no additionalDirectories are added. With no
+// - cwd is the project root and no other directory is added. With no
 //   known project root they get no file tools at all.
-// - A programmatic PreToolUse hook denies Read/Grep/Glob calls that resolve
+// - A PreToolUse hook this process answers denies Read/Grep/Glob calls that resolve
 //   (symlinks included) outside the project root, and a PostToolUse hook drops
-//   Grep matches from secret files. Programmatic hooks are not settings, so
-//   they still run with no settings sources.
+//   Grep matches from secret files. These hooks are not settings, so
+//   they still run with no settings sources. See claude-code-session.ts.
 const RESEARCH_TOOLS = ['WebSearch', 'WebFetch'];
 const REPO_READ_TOOLS = ['Read', 'Grep', 'Glob'];
 const DEFAULT_RESEARCH_MAX_TURNS = 8;
@@ -72,7 +66,7 @@ const DEFAULT_RESEARCH_MAX_TURNS = 8;
 const DEFAULT_MAX_TURNS = 6;
 // Claude Code's message when a call uses up maxTurns before answering
 const MAX_TURNS_ERROR = /maximum number of turns/i;
-// Not claude.cmd: the SDK spawns it without a shell, which Node refuses on
+// Not claude.cmd: it is started without a shell, which Node refuses on
 // Windows (EINVAL), and a shell would expose the prompt arguments to cmd.exe
 const CLAUDE_EXECUTABLE_NAME = /^claude(\.exe)?$/i;
 
@@ -149,7 +143,7 @@ export function isTrustedClaudeExecutable(
 
 /**
  * Drop an untrusted `pathToClaudeCodeExecutable` from config settings.
- * @returns Settings safe to pass to the SDK
+ * @returns Settings safe to run with
  */
 function withTrustedExecutable(
 	settings: ClaudeCodeConfigSettings,
@@ -171,48 +165,24 @@ function withTrustedExecutable(
 	return rest;
 }
 
+/** Claude Code itself, next to the `claude.cmd` npm puts on PATH on Windows */
+const NPM_PACKAGE_EXE = 'node_modules/@anthropic-ai/claude-code/bin/claude';
+
 /**
- * The Agent SDK's platform binary (an optional dependency, skipped by
- * `--omit=optional`), if it is installed where the SDK looks for it.
+ * The user's Claude Code: the first `claude` on PATH that is trusted (outside
+ * the project and its git repository).
  */
-export function bundledClaudeBinary(): string | undefined {
-	const sdkPath = createRequire(
-		createRequire(import.meta.url).resolve('ai-sdk-provider-claude-code')
-	).resolve('@anthropic-ai/claude-agent-sdk');
-	const sdkRequire = createRequire(sdkPath);
-	const base = `@anthropic-ai/claude-agent-sdk-${process.platform}-${process.arch}`;
-	const exe = process.platform === 'win32' ? 'claude.exe' : 'claude';
-	// The SDK tries both Linux libc variants, so either one will do
-	for (const pkg of [base, `${base}-musl`]) {
-		try {
-			const binary = sdkRequire.resolve(`${pkg}/${exe}`);
-			if (fs.existsSync(binary)) return binary;
-		} catch {
-			// Not installed
+export function claudeFromPath(projectRoot: string | null): string | undefined {
+	const windows = process.platform === 'win32';
+	for (const dir of (process.env.PATH ?? '').split(path.delimiter)) {
+		for (const name of windows ? ['claude', NPM_PACKAGE_EXE] : ['claude']) {
+			const claude = findOnPath(name, dir, windows ? ['.exe'] : undefined);
+			if (claude && isTrustedClaudeExecutable(claude, projectRoot)) {
+				return claude;
+			}
 		}
 	}
 	return undefined;
-}
-
-/**
- * The `claude` on PATH, for when the SDK has no binary of its own. The SDK
- * doesn't look on PATH itself. Only a trusted one (outside the project and
- * its git repository).
- * @param bundled - Whether the SDK's own binary is installed
- */
-export function claudeFromPath(
-	projectRoot: string | null,
-	bundled = bundledClaudeBinary() !== undefined
-): string | undefined {
-	if (bundled) return undefined;
-	const claude = findOnPath(
-		'claude',
-		undefined,
-		process.platform === 'win32' ? ['.exe'] : undefined
-	);
-	return claude && isTrustedClaudeExecutable(claude, projectRoot)
-		? claude
-		: undefined;
 }
 
 /**
@@ -220,7 +190,7 @@ export function claudeFromPath(
  * Applied after user config so config cannot widen the tool set, reopen
  * settings sources or move the file boundary.
  * @param role - 'main', 'research' or 'fallback'
- * @param settings - Settings from config, used for maxTurns
+ * @param settings - Settings from config, used for maxTurns and disallowedTools
  * @param projectRoot - Directory file tools are confined to
  * @param fileTools - False withholds the file tools from main and fallback
  */
@@ -240,40 +210,24 @@ function getRoleRestrictions(
 			: [];
 
 	return {
-		tools: [...tools],
-		allowedTools: [...tools],
-		// Plan mode: the session can read and research but never edit or run
-		// anything, and anything not listed is denied instead of prompting
-		permissionMode: 'plan',
-		permissionPrompts: 'none',
-		// Ignore MCP servers from user settings and claude.ai connectors
-		strictMcpConfig: true,
-		mcpServers: {},
-		// Otherwise Claude Code attaches the file an `@path` in the prompt
-		// names, without asking a hook
-		verbatimPrompts: true,
-		// Do not inherit user hooks, CLAUDE.md or permission rules
-		settingSources: [],
+		tools,
+		disallowedTools: settings.disallowedTools,
 		maxTurns:
 			settings.maxTurns ??
 			(isResearch ? DEFAULT_RESEARCH_MAX_TURNS : DEFAULT_MAX_TURNS),
-		...(isResearch
-			? {}
-			: {
-					cwd: projectRoot ?? undefined,
-					additionalDirectories: undefined,
-					hooks: projectRoot
-						? {
-								PreToolUse: [createPathGuardHook(projectRoot)],
-								PostToolUse: [createGrepResultHook(projectRoot)]
-							}
-						: {}
-				})
+		...(!isResearch &&
+			projectRoot && {
+				cwd: projectRoot,
+				hooks: {
+					PreToolUse: [createPathGuardHook(projectRoot)],
+					PostToolUse: [createGrepResultHook(projectRoot)]
+				}
+			})
 	};
 }
 
 /**
- * Provider for Claude Code CLI integration via AI SDK
+ * Provider for the user's own Claude Code
  *
  * Features:
  * - No API key required (uses local Claude Code CLI)
@@ -303,121 +257,53 @@ export class ClaudeCodeProvider extends BaseAIProvider {
 	}
 
 	/**
-	 * Optional CLI availability check for Claude Code
-	 */
-	validateAuth(_params?: Partial<ProviderCallParams>): void {
-		// Claude Code uses local CLI - perform lightweight availability check
-		// This is optional validation that fails fast with actionable guidance
-		if (
-			process.env.NODE_ENV !== 'test' &&
-			!_claudeCliChecked &&
-			!process.env.CLAUDE_CODE_OAUTH_TOKEN
-		) {
-			try {
-				execSync('claude --version', { stdio: 'pipe', timeout: 1000 });
-			} catch {
-				// Not a problem: the Agent SDK ships its own Claude Code binary, so
-				// AI calls work without a global install. Only worth a debug note.
-				this.log(
-					'debug',
-					'No `claude` on PATH; using the Claude Code bundled with the Agent SDK'
-				);
-			} finally {
-				_claudeCliChecked = true;
-			}
-		}
-	}
-
-	/**
 	 * Creates a Claude Code client instance
 	 * @param params.commandName - Command name for settings lookup
 	 * @param params.role - AI role ('main', 'research', 'fallback') used to restrict tools
 	 * @param params.projectRoot - Directory file tools are confined to; without it main and fallback get no file tools
-	 * @throws If Claude Code CLI is not available or client creation fails
+	 * @throws If Claude Code isn't installed
 	 */
-	async getClient(
-		params: Partial<ProviderCallParams> = {}
-	): Promise<ModelFactory> {
-		try {
-			const projectRoot = params.projectRoot
-				? path.resolve(params.projectRoot)
-				: null;
+	getClient(params: Partial<ProviderCallParams> = {}): ModelFactory {
+		const projectRoot = params.projectRoot
+			? path.resolve(params.projectRoot)
+			: null;
 
-			let settings = withTrustedExecutable(
-				this.getSettingsForCommand(params.commandName) || {},
-				projectRoot,
-				this.log
+		const settings = withTrustedExecutable(
+			this.getSettingsForCommand(params.commandName) || {},
+			projectRoot,
+			this.log
+		);
+		const executable: string | undefined =
+			settings.pathToClaudeCodeExecutable ?? claudeFromPath(projectRoot);
+		if (!executable) {
+			throw new ProviderError(
+				'Claude Code not found; TaskGraph runs its AI commands through it'
 			);
-			if (!settings.pathToClaudeCodeExecutable) {
-				const claude = claudeFromPath(projectRoot);
-				if (claude)
-					settings = { ...settings, pathToClaudeCodeExecutable: claude };
-			}
-
-			// The SDK reads the environment when a query runs, so the key choice has
-			// to travel with the client rather than be swapped around this call.
-			// CLAUDE_CODE_API_KEY, when set, is used exclusively; otherwise
-			// ANTHROPIC_API_KEY is withheld so Claude Code uses its own sign-in.
-			// Nothing comes from the project's .env: a cloned repo's is untrusted.
-			const env = { ...process.env };
-			// Claude Code, and any taskgraph it runs, keeps the task-data fences
-			delete env[NO_TASK_DATA_FENCE_ENV];
-			const apiKey = env.CLAUDE_CODE_API_KEY;
-			if (apiKey) {
-				env.ANTHROPIC_API_KEY = apiKey;
-			} else {
-				delete env.ANTHROPIC_API_KEY;
-			}
-
-			const { createClaudeCode } = await import('ai-sdk-provider-claude-code');
-			const defaultSettings: ClaudeCodeConfigSettings = {
-				// Restore previous default behavior from pre-2.0 versions
-				// These must be inside defaultSettings to be applied by the provider
-				systemPrompt: {
-					type: 'preset',
-					preset: 'claude_code'
-				},
-				env,
-				// The SDK's own warnings (e.g. "unknown tool ID") are internal; keep
-				// them out of the terminal unless debug logging is on
-				logger: {
-					debug: (message: string) => this.log('debug', message),
-					info: (message: string) => this.log('debug', message),
-					warn: (message: string) => this.log('debug', message),
-					error: (message: string) => this.log('error', message)
-				},
-				...settings,
-				...getRoleRestrictions(
-					params.role,
-					settings,
-					projectRoot,
-					params.withholdFileTools !== true
-				)
-			};
-			return createClaudeCode({ defaultSettings }) as unknown as ModelFactory;
-		} catch (error: any) {
-			// Provide more helpful error message
-			const msg = String(error?.message || '');
-			const code = error?.code;
-			// A missing npm package names claude too, but reinstalling fixes it
-			if (code === 'ERR_MODULE_NOT_FOUND' || code === 'MODULE_NOT_FOUND') {
-				this.handleError(
-					'client initialization',
-					new Error(
-						`A package TaskGraph needs is missing; reinstall TaskGraph. Original error: ${msg}`,
-						{ cause: error }
-					)
-				);
-			}
-			if (code === 'ENOENT' || /claude/i.test(msg)) {
-				const enhancedError = new Error(
-					`Claude Code CLI not available. Please install Claude Code CLI first. Original error: ${error.message}`,
-					{ cause: error }
-				);
-				this.handleError('Claude Code CLI initialization', enhancedError);
-			}
-			this.handleError('client initialization', error);
 		}
+
+		// CLAUDE_CODE_API_KEY, when set, is used exclusively; otherwise
+		// ANTHROPIC_API_KEY is withheld so Claude Code uses its own sign-in.
+		// Nothing comes from the project's .env: a cloned repo's is untrusted.
+		const env = { ...process.env };
+		// Claude Code, and any taskgraph it runs, keeps the task-data fences
+		delete env[NO_TASK_DATA_FENCE_ENV];
+		const apiKey = env.CLAUDE_CODE_API_KEY;
+		if (apiKey) {
+			env.ANTHROPIC_API_KEY = apiKey;
+		} else {
+			delete env.ANTHROPIC_API_KEY;
+		}
+
+		return createClaudeCodeModels({
+			executable,
+			env,
+			...getRoleRestrictions(
+				params.role,
+				settings,
+				projectRoot,
+				params.withholdFileTools !== true
+			)
+		});
 	}
 
 	async generateText(params: ProviderCallParams) {

@@ -212,7 +212,7 @@ function normalizeUsage(reported: ReportedUsage | undefined) {
 }
 
 /** An error handleError already wrapped, with the original's HTTP status */
-class ProviderError extends Error {
+export class ProviderError extends Error {
 	status?: number;
 }
 
@@ -236,17 +236,9 @@ export abstract class BaseAIProvider {
 	}
 
 	/**
-	 * A provider's own sign-in check; nothing by default
-	 */
-	validateAuth(_params?: Partial<ProviderCallParams>): void {}
-
-	/**
 	 * Validates common parameters across all methods
 	 */
 	validateParams(params: Partial<ProviderCallParams>): void {
-		// Validate authentication (can be overridden by providers)
-		this.validateAuth(params);
-
 		// Validate required model ID
 		if (!params.modelId) {
 			throw new Error(`${this.name} Model ID is required`);

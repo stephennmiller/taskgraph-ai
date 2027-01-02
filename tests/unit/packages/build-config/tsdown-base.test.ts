@@ -18,7 +18,7 @@ describe('baseConfig.deps.neverBundle', () => {
 		'commander',
 		'node:fs',
 		'@ai-sdk/anthropic',
-		'@anthropic-ai/claude-agent-sdk/sdk.mjs'
+		'ai/dist/index.mjs'
 	])('keeps the npm dependency %s external', (id) => {
 		expect(isExternal(id)).toBe(true);
 	});
