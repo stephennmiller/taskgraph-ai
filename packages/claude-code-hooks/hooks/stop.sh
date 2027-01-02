@@ -5,6 +5,8 @@
 # writes). Otherwise it keeps Claude going while the task in progress has
 # unchecked acceptance criteria, once per session for each set of them, so a
 # turn that only answers a question doesn't cost another turn each time.
+# It waits while a background subagent or workflow runs: the work isn't
+# finished yet, and Claude stops again once it is.
 # Never twice in a row: when a stop hook kept Claude going, the next stop
 # goes through.
 
@@ -14,6 +16,9 @@ d="${TASKGRAPH_PROJECT_ROOT:-${CLAUDE_PROJECT_DIR:-$PWD}}"
 in=
 while IFS= read -r l || [ -n "$l" ]; do in="$in$l"; done
 case "$in" in *'"stop_hook_active":true'*) exit 0 ;; esac
+# Claude Code lists what still runs under background_tasks. Quotes inside a
+# string are escaped, so message text can't match these.
+case "$in" in *'"type":"subagent"'* | *'"type":"workflow"'*) exit 0 ;; esac
 # Both checks need a task in progress; skip starting the CLI when none is
 f="$d/.taskgraph/tasks/tasks.json"
 [ -f "$f" ] && ! grep -q '"in-progress"' "$f" && exit 0
