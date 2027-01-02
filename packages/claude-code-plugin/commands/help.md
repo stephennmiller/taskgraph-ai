@@ -3,11 +3,11 @@ description: "TaskGraph: list the TaskGraph slash commands, grouped like the CLI
 argument-hint: "[command]"
 ---
 
-Show the TaskGraph slash commands. Each is named after the `taskgraph` CLI command it runs, except `to-done`, which checks a task's criteria and then closes it. Everything else is a CLI command; the list ends with the ones people reach for.
+Show the TaskGraph slash commands. Each is named after the `taskgraph` CLI command it runs, except `build`, which has subagents build the ready tasks, and `to-done`, which checks a task's criteria and then closes it. Everything else is a CLI command; the list ends with the ones people reach for.
 
 Arguments: $ARGUMENTS
 
-If the arguments name a command in the list below, read its line and run `taskgraph <command> --help` for its CLI flags (for `to-done`, `taskgraph set-status --help`), and show that output unchanged. Otherwise show this list as it is:
+If the arguments name a command in the list below, read its line and run `taskgraph <command> --help` for its CLI flags (for `build` and `to-done`, `taskgraph set-status --help`), and show that output unchanged. Otherwise show this list as it is:
 
 ```
 Daily workflow
@@ -15,6 +15,7 @@ Daily workflow
   /taskgraph:show <task-id>                    One task in full
   /taskgraph:list [status]                     All tasks, or one status
   /taskgraph:set-status <task-id> <status>     Start a task, or set any status
+  /taskgraph:build [task-ids]                  Build the ready tasks with subagents
   /taskgraph:to-done [task-id]                 Check the criteria and close a task
   /taskgraph:note [task-id] [note]             Log a progress note, as written
   /taskgraph:graph [task-id]                   Tasks as a dependency tree

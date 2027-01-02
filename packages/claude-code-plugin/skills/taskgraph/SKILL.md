@@ -29,6 +29,7 @@ For what the user asked:
 - Plan from a spec: `taskgraph parse-prd <file>`, then `taskgraph expand <id>` for a task too big to do in one go.
 - New work: `taskgraph add-task --title='<title>' -d '<what and why>'` (no AI call).
 - Start a task: `taskgraph set-status --id=<id> --status=in-progress`.
+- Build what's ready, several tasks at once: run `/taskgraph:build`, which hands each ready task to a subagent.
 - Log progress: `taskgraph note <id> '<what you did or decided>'`.
 - Finish: check its criteria, then `taskgraph set-status --id=<id> --status=done`.
 - Why blocked, or the whole graph: `taskgraph why <id>`, `taskgraph graph`.

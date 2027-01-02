@@ -34,6 +34,7 @@ With the plugin installed, ask Claude in plain language. The same actions as sla
 | Break task 4 into subtasks  | `/taskgraph:expand 4`                 | `taskgraph expand 4`                               |
 | Add a task for ...          | `/taskgraph:add-task <what you want>` | `taskgraph add-task --prompt='...'`                |
 | Update task 5: ...          | `/taskgraph:update 5 <change>`        | `taskgraph update 5 --prompt='...'`                |
+| Build what's ready          | `/taskgraph:build`                    | (Claude Code only)                                 |
 | Plan and build this PRD     | (terminal only)                       | `taskgraph go <prd-file>`                          |
 | Research ...                | (research skill)                      | `taskgraph research "JWT best practices"`          |
 
@@ -43,7 +44,7 @@ Install the plugin and they appear as `/taskgraph:<name>`. `taskgraph init` does
 
 | Purpose        | Commands                                                                    |
 | -------------- | --------------------------------------------------------------------------- |
-| Daily workflow | `next`, `show`, `list`, `set-status`, `to-done`, `add-task`, `note`         |
+| Daily workflow | `next`, `show`, `list`, `set-status`, `to-done`, `build`, `add-task`, `note` |
 | Set up         | `init`                                                                      |
 | Plan & update  | `parse-prd`, `update`, `analyze-complexity`, `expand`                       |
 | Dependencies   | `graph`, `why`                                                              |

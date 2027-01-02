@@ -80,6 +80,9 @@ With the plugin installed you can ask Claude for each step in plain language, or
 | What should I work on next? | `/taskgraph:next` |
 | Start task 3 | `/taskgraph:set-status 3 in-progress` |
 | Mark task 3 done | `/taskgraph:to-done 3` |
+| Build everything that's ready | `/taskgraph:build` |
+
+`/taskgraph:build` gives each ready task to its own subagent, several at once when they touch different files. Your session checks the work, closes the tasks and commits, then starts on whatever that unblocked. Name tasks to build only those: `/taskgraph:build 3,5`.
 
 ## Where to go next
 
