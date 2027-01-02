@@ -75,6 +75,13 @@ export interface ArchiveTasksOptions {
 	now?: Date;
 }
 
+/** What restoring an archived task did */
+export interface RestoredTask {
+	task: Task;
+	/** Full IDs it depended on that no longer exist, so the dependency went */
+	droppedDependencies: string[];
+}
+
 /**
  * Fields a modifyTask change can set on a task or subtask
  */
@@ -217,9 +224,8 @@ export interface IStorage {
 
 	/**
 	 * Move one archived task back into the tag, in one locked write
-	 * @returns The restored task
 	 */
-	restoreArchivedTask(taskId: string, tag?: string): Promise<Task>;
+	restoreArchivedTask(taskId: string, tag?: string): Promise<RestoredTask>;
 
 	/**
 	 * Delete a task by ID

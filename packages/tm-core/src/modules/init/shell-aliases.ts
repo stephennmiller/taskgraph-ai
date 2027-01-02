@@ -6,6 +6,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
+import { errorText } from '../../common/errors/file-errors.js';
 import { getLogger } from '../../common/logger/index.js';
 
 /** The alias init adds to the shell config */
@@ -82,6 +83,6 @@ export function addShellAliases(): string | null {
 		getLogger('Init').debug('Added 1 alias(es): tm');
 		return null;
 	} catch (error) {
-		return (error as Error).message;
+		return errorText(error);
 	}
 }

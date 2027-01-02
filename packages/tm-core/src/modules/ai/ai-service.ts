@@ -8,6 +8,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { TASKGRAPH_TASKS_FILE } from '../../common/constants/paths.js';
+import { parseJson } from '../../common/utils/parse-json.js';
 import {
 	extractErrorMessage,
 	isAbort,
@@ -339,7 +340,7 @@ export class AiService {
 		const DEFAULT_TAGS = ['master'];
 		try {
 			// A missing file lands in the catch below
-			const tasksData = JSON.parse(
+			const tasksData = parseJson(
 				fs.readFileSync(path.join(projectRoot, TASKGRAPH_TASKS_FILE), 'utf8')
 			);
 			if (!tasksData || typeof tasksData !== 'object') {

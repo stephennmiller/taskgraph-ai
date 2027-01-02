@@ -6,6 +6,7 @@
 import fs from 'node:fs/promises';
 import path from 'path';
 import { getLogger } from '../../../common/logger/index.js';
+import { parseJson } from '../../../common/utils/parse-json.js';
 import { assertTagName } from '../../tasks/utils/tag-names.js';
 import type {
 	ComplexityAnalysis,
@@ -79,7 +80,7 @@ export class ComplexityReportManager {
 
 			// Read and parse the report
 			const content = await fs.readFile(reportPath, 'utf-8');
-			const report = JSON.parse(content) as ComplexityReport;
+			const report = parseJson(content) as ComplexityReport;
 
 			// Validate basic structure
 			if (!report.meta || !Array.isArray(report.complexityAnalysis)) {

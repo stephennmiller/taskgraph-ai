@@ -8,6 +8,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { Task } from '../../../src/common/types/index.js';
+import { validateTaskDependencies } from '../../../src/modules/dependencies/dependency-check.js';
 import { FileStorage } from '../../../src/modules/storage/adapters/file-storage/file-storage.js';
 import {
 	createSubtask,
@@ -122,6 +123,46 @@ describe('archive', () => {
 
 		expect(task.id).toBe('2');
 		expect(task.subtasks.map((st) => st.id)).toEqual(['1']);
+	});
+
+	it('drops dependencies and links on tasks removed since the archive run', async () => {
+		const inferred = { dependencySources: { '1': 'inferred' } };
+		await setup({
+			master: [
+				createTask({ id: 1, title: 'Gone', updatedAt: OLD }),
+				createTask({ id: 2, title: 'Kept', updatedAt: OLD }),
+				createTask({ id: 3, title: 'Old', status: 'done', updatedAt: OLD }),
+				createTask({
+					id: 4,
+					title: 'Comes back',
+					status: 'done',
+					updatedAt: OLD,
+					dependencies: ['1', '2', '3'],
+					metadata: inferred,
+					subtasks: [
+						createSubtask({ id: 1, parentId: '4', title: 'A', status: 'done' }),
+						createSubtask({
+							id: 2,
+							parentId: '4',
+							title: 'B',
+							status: 'done',
+							dependencies: [1, '1']
+						})
+					]
+				})
+			]
+		});
+		await tmCore.tasks.archive();
+		await tmCore.tasks.removeTasks('1');
+
+		const { task, droppedDependencies } = await tmCore.tasks.restore('4');
+
+		expect(droppedDependencies).toEqual(['1']);
+		expect(task.dependencies).toEqual(['2', '3']);
+		expect(task.subtasks[1].dependencies).toEqual([1]);
+		expect(task.metadata).toBeUndefined();
+		const { tasks } = await tmCore.tasks.list();
+		expect(validateTaskDependencies(tasks, new Set(['3'])).issues).toEqual([]);
 	});
 
 	it('lists without moving anything on a dry run', async () => {

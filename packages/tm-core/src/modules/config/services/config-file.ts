@@ -17,6 +17,7 @@ import {
 	TASKGRAPH_CONFIG_FILE,
 	TASKGRAPH_LOCAL_CONFIG_FILE
 } from '../../../common/constants/paths.js';
+import { parseJson } from '../../../common/utils/parse-json.js';
 import {
 	refuseSymlinkedFolders,
 	refuseSymlinkSync,
@@ -193,7 +194,7 @@ export function readConfigJson(
 	const text = fs.readFileSync(filePath, 'utf-8');
 	try {
 		// Shell-only keys (the task-data fence opt-out) are ignored (#929)
-		return omitShellOnlyConfig(JSON.parse(text));
+		return omitShellOnlyConfig(parseJson(text));
 	} catch {
 		return UNREADABLE_CONFIG;
 	}

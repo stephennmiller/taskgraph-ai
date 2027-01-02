@@ -68,8 +68,8 @@ describe('formatTagMove', () => {
 			).split('\n')
 		).toEqual([
 			'✓ Moved 3 tasks from "backlog" to "sprint"',
-			'  Task 5 is now task 12 (5 was taken in sprint)',
-			'  Task 1 is now task 13 (1 was taken in sprint)'
+			'  Task 5 is now task 12 (5 was already used in sprint)',
+			'  Task 1 is now task 13 (1 was already used in sprint)'
 		]);
 	});
 

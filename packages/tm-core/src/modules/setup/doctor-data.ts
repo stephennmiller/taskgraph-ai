@@ -32,6 +32,7 @@ import {
 	shownPath
 } from '../../common/errors/file-errors.js';
 import type { Task } from '../../common/types/index.js';
+import { parseJson } from '../../common/utils/parse-json.js';
 import {
 	type DependencyFix,
 	fixTaskDependencies,
@@ -150,7 +151,7 @@ function readDataFile(
 	}
 	let data: unknown;
 	try {
-		data = JSON.parse(text);
+		data = parseJson(text);
 	} catch (error) {
 		const line = badLine(text, error as Error);
 		const conflict = conflictLine(text) !== undefined;

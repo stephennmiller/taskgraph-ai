@@ -16,6 +16,7 @@ import {
 	neutralizeTaskData,
 	type ParsePrdHooks,
 	parseClarificationAnswers,
+	parseJson,
 	type TmCore,
 	writeClarifications
 } from '@tm/core';
@@ -100,7 +101,7 @@ function readClarificationAnswers(source: string): Clarification[] {
 	const text = fs.readFileSync(source === '-' ? 0 : source, 'utf8');
 	let json: unknown;
 	try {
-		json = JSON.parse(text);
+		json = parseJson(text);
 	} catch {
 		throw new Error("it isn't valid JSON");
 	}

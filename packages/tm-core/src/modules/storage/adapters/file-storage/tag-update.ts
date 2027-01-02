@@ -57,6 +57,21 @@ function mergeTagMetadata(
 	return withSchemaVersion(merged, existing);
 }
 
+/**
+ * The metadata a save gives a tag, for writers that add a tag without one:
+ * `format --check` then finds nothing to change
+ * @param section - The new tag's `{ tasks, metadata }`
+ */
+export function savedTagMetadata(
+	tag: string,
+	section: { tasks: unknown; metadata: object }
+): TaskMetadata {
+	return mergeTagMetadata(
+		{ ...buildTagMetadata(tag), highestId: highestTaskId(section) },
+		section.metadata as TaskMetadata
+	);
+}
+
 /** Put `tasks` under `resolvedTag` in the parsed file contents */
 export function applyTagUpdate(
 	formatHandler: FormatHandler,

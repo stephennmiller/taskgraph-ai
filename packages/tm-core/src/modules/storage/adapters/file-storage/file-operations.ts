@@ -20,6 +20,7 @@ import {
 	errorWithHint,
 	TaskGraphError
 } from '../../../../common/errors/taskgraph-error.js';
+import { parseJson } from '../../../../common/utils/parse-json.js';
 import { isWithin } from '../../../../common/utils/project-root-finder.js';
 import { writeAtomically } from '../../../../common/utils/write-atomically.js';
 import { resolvesWithin } from '../../../migration/import-paths.js';
@@ -250,7 +251,7 @@ export class FileOperations {
 		let content = '';
 		try {
 			content = await fs.readFile(filePath, 'utf-8');
-			return JSON.parse(content);
+			return parseJson(content);
 		} catch (error: any) {
 			if (error.code === 'ENOENT') {
 				throw error; // Re-throw ENOENT for caller to handle
@@ -372,7 +373,7 @@ export class FileOperations {
 			let currentData: T;
 			try {
 				const content = await fs.readFile(filePath, 'utf-8');
-				currentData = JSON.parse(content);
+				currentData = parseJson(content);
 			} catch (err: any) {
 				// Distinguish between expected empty/new files and actual corruption
 				if (err.code === 'ENOENT') {

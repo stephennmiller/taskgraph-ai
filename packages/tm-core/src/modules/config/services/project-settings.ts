@@ -10,6 +10,7 @@ import {
 	TASKGRAPH_LOCAL_CONFIG_FILE
 } from '../../../common/constants/paths.js';
 import { CUSTOM_PROVIDERS } from '../../../common/constants/providers.js';
+import { describePermissionError } from '../../../common/errors/file-errors.js';
 import {
 	AiConfig,
 	type AiRole,
@@ -26,7 +27,7 @@ import { mergeMachineConfig } from './machine-config.js';
 
 export type SettingResult<T> =
 	| { success: true; data: T }
-	| { success: false; error: { code: string; message: string } };
+	| { success: false; error: { code: string; message: string; hint?: string } };
 
 /** A Claude Code model as `models` lists it */
 export interface AvailableModel {
@@ -325,14 +326,20 @@ function updateProjectConfig(
 		change(config);
 		writeSplitConfig(projectRoot, config);
 	} catch (error) {
+		const denied = describePermissionError(error);
 		return failure(
 			'CONFIG_WRITE_ERROR',
-			`Error writing updated configuration to configuration file: ${(error as Error).message}`
+			denied?.message ??
+				`Error writing updated configuration to configuration file: ${(error as Error).message}`,
+			denied?.hint
 		);
 	}
 	return { success: true };
 }
 
-function failure(code: string, message: string) {
-	return { success: false as const, error: { code, message } };
+function failure(code: string, message: string, hint?: string) {
+	return {
+		success: false as const,
+		error: { code, message, ...(hint && { hint }) }
+	};
 }

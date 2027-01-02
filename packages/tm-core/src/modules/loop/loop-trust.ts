@@ -21,6 +21,7 @@ import {
 	TASKGRAPH_TASKS_FILE
 } from '../../common/constants/paths.js';
 import { runGitSync } from '../../common/utils/git-utils.js';
+import { parseJson } from '../../common/utils/parse-json.js';
 import {
 	foldersToTop,
 	isWithin
@@ -107,7 +108,7 @@ function projectConfig(
 ): Record<string, any> {
 	const read = (file: string) => {
 		try {
-			return JSON.parse(fs.readFileSync(path.join(root, file), 'utf8'));
+			return parseJson(fs.readFileSync(path.join(root, file), 'utf8'));
 		} catch {
 			return null;
 		}
@@ -248,7 +249,7 @@ function trustParts(
 		text = '';
 	}
 	try {
-		const data = JSON.parse(text);
+		const data = parseJson(text);
 		// Only a tag's own metadata, not a tag or task that is called `metadata`
 		const tags = new Set(
 			data && typeof data === 'object' ? Object.values(data) : []

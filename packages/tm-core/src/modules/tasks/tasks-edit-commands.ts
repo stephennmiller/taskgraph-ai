@@ -8,6 +8,7 @@ import {
 	ERROR_CODES,
 	TaskGraphError
 } from '../../common/errors/taskgraph-error.js';
+import type { RestoredTask } from '../../common/interfaces/storage.interface.js';
 import type { Subtask, Task, TaskSpend } from '../../common/types/index.js';
 import type { ConfigManager } from '../config/managers/config-manager.js';
 import { removeGeneratedTaskFiles } from './services/task-file-generator.service.js';
@@ -96,7 +97,7 @@ export class TaskEditCommands {
 	async restore(
 		taskId: string,
 		options: { tag?: string } = {}
-	): Promise<{ task: Task; tag: string }> {
+	): Promise<RestoredTask & { tag: string }> {
 		const id = normalizeTaskId(taskId);
 		if (id.includes('.')) {
 			throw Object.assign(
@@ -108,8 +109,8 @@ export class TaskEditCommands {
 			);
 		}
 		const tag = options.tag || this.configManager.getActiveTag();
-		const task = await this.taskService.restoreArchivedTask(id, tag);
-		return { task, tag };
+		const restored = await this.taskService.restoreArchivedTask(id, tag);
+		return { ...restored, tag };
 	}
 
 	/**

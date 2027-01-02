@@ -170,6 +170,40 @@ describe('setResponseLanguage', () => {
 	});
 });
 
+describe('config.json with a byte-order mark', () => {
+	it('is read and saved', () => {
+		const config = { global: { projectName: 'App' } };
+		fs.writeFileSync(configPath(), `\uFEFF${JSON.stringify(config)}`);
+
+		expect(setResponseLanguage(root, 'German').success).toBe(true);
+		expect(read(configPath()).global).toEqual({
+			projectName: 'App',
+			responseLanguage: 'German'
+		});
+	});
+});
+
+describe('a folder that cannot be written', () => {
+	it.skipIf(process.platform === 'win32' || process.getuid?.() === 0)(
+		'says so in plain words, with the fix',
+		() => {
+			writeConfig({});
+			fs.chmodSync(path.dirname(configPath()), 0o555);
+			try {
+				expect(setModel(root, 'main', 'opus')).toMatchObject({
+					success: false,
+					error: {
+						message: `Can't write to ${configPath()}: permission denied`,
+						hint: 'Give your user access to it, then try again'
+					}
+				});
+			} finally {
+				fs.chmodSync(path.dirname(configPath()), 0o755);
+			}
+		}
+	);
+});
+
 describe('writeSplitConfig', () => {
 	it('refuses to save over a config.json that is not valid JSON', () => {
 		fs.writeFileSync(configPath(), '{ not json');

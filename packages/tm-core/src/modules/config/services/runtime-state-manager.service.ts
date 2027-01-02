@@ -12,6 +12,7 @@ import {
 } from '../../../common/errors/taskgraph-error.js';
 import { DEFAULT_CONFIG_VALUES } from '../../../common/interfaces/configuration.interface.js';
 import { getLogger } from '../../../common/logger/index.js';
+import { parseJson } from '../../../common/utils/parse-json.js';
 import { FileOperations } from '../../storage/adapters/file-storage/file-operations.js';
 import { storedTagOrDefault } from '../../tasks/utils/tag-names.js';
 import type { EnvMap } from './project-env.js';
@@ -89,7 +90,7 @@ export class RuntimeStateManager {
 	async loadState(): Promise<RuntimeState> {
 		try {
 			const stateData = await fs.readFile(this.stateFilePath, 'utf-8');
-			const rawState = JSON.parse(stateData);
+			const rawState = parseJson(stateData);
 			// [] or null would otherwise mean master, and no tag change could be saved
 			if (
 				typeof rawState !== 'object' ||

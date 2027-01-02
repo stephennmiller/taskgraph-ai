@@ -21,6 +21,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { TASKGRAPH_TASKS_FILE } from '../../../common/constants/paths.js';
 import { runGitSync } from '../../../common/utils/git-utils.js';
+import { parseJson } from '../../../common/utils/parse-json.js';
 import { writeAtomically } from '../../../common/utils/write-atomically.js';
 import { readDefinitionOfDone } from '../../config/services/config-file.js';
 import { writeProjectFile } from '../../storage/adapters/file-storage/file-operations.js';
@@ -114,7 +115,7 @@ export function runTasksMergeDriver(
 			continue;
 		}
 		try {
-			parsed[side] = JSON.parse(text);
+			parsed[side] = parseJson(text);
 		} catch (error) {
 			return { status: 'unreadable', side, reason: (error as Error).message };
 		}

@@ -171,7 +171,10 @@ Examples:
 			const result = config.setModel(role, modelId);
 			if (!result.success) {
 				if (changes.length > 0) console.log(formatModelChanges(changes));
-				printError(`Couldn't set the ${role} model: ${result.error.message}`);
+				printError(
+					`Couldn't set the ${role} model: ${result.error.message}`,
+					result.error.hint
+				);
 				process.exit(1);
 			}
 			changes.push({

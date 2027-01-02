@@ -8,6 +8,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { TASKGRAPH_STATE_FILE } from '../../common/constants/paths.js';
+import { parseJson } from '../../common/utils/parse-json.js';
 import { resolveProjectRoot } from '../../common/utils/project-root-finder.js';
 import { writeProjectFile } from '../storage/adapters/file-storage/file-operations.js';
 
@@ -29,7 +30,7 @@ export function takeMigrationNotice(projectRoot?: string): boolean {
 	try {
 		root = resolveProjectRoot(projectRoot);
 		statePath = path.join(root, TASKGRAPH_STATE_FILE);
-		state = JSON.parse(fs.readFileSync(statePath, 'utf8'));
+		state = parseJson(fs.readFileSync(statePath, 'utf8'));
 	} catch (error) {
 		// No state.json is the usual case; a broken one must not fail the command that just ran
 		if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {

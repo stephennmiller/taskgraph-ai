@@ -26,6 +26,16 @@ describe('describePermissionError', () => {
 		).toBe(`${start}: permission denied`);
 	});
 
+	it('names the file being saved, not its temp file', () => {
+		expect(
+			describePermissionError(
+				new Error(
+					"EACCES: permission denied, open '/srv/config.json.taskgraph-12-c9f74accba72.tmp'"
+				)
+			)?.message
+		).toBe("Can't write to /srv/config.json: permission denied");
+	});
+
 	it('leaves any other error alone', () => {
 		expect(
 			describePermissionError(

@@ -13,7 +13,7 @@ import {
 	TASKGRAPH_PROGRESS_FILE,
 	TASKGRAPH_TASKS_FILE
 } from '../../common/constants/paths.js';
-import { TaskGraphError } from '../../common/errors/taskgraph-error.js';
+import { errorWithHint } from '../../common/errors/taskgraph-error.js';
 import { setProgressMode } from '../config/services/project-settings.js';
 import { addGitignoreLine } from '../init/gitignore.js';
 import type { ProgressMode } from '../storage/adapters/file-storage/progress-cache.js';
@@ -68,7 +68,8 @@ export async function switchProgress(
 	const setMode = () => {
 		const saved = setProgressMode(projectRoot, to);
 		if (!saved.success) {
-			throw new TaskGraphError(saved.error.message, saved.error.code);
+			const { code, message, hint } = saved.error;
+			throw errorWithHint(code, message, hint);
 		}
 	};
 	if (to === 'github') {

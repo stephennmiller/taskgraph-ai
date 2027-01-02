@@ -752,6 +752,7 @@ describe('--json contract', () => {
 			)
 		).toMatchInlineSnapshot(`
 			{
+			  "droppedDependencies": [],
 			  "restored": "boolean",
 			  "schemaVersion": "number",
 			  "tag": "string",

@@ -6,6 +6,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
+import { parseJson } from '../../common/utils/parse-json.js';
 import { findOnPath } from '../git/merge-driver/merge-driver-files.js';
 import { writeProjectFile } from '../storage/adapters/file-storage/file-operations.js';
 import type { DoctorCheck } from './doctor.js';
@@ -82,7 +83,7 @@ export function checkOldMcpServer(root: string, fix: boolean): DoctorCheck[] {
 	let config: { mcpServers?: Record<string, unknown> };
 	try {
 		text = fs.readFileSync(file, 'utf8');
-		config = JSON.parse(text);
+		config = parseJson(text);
 	} catch {
 		return []; // none, or not readable: Claude Code reports that itself
 	}
