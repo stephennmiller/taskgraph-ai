@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { EnvironmentConfigProvider } from './environment-config-provider.service.js';
 import {
 	isTaskDataFenceOptOut,
@@ -94,6 +94,10 @@ describe('project .env', () => {
 });
 
 describe('TASKGRAPH_NO_TASK_DATA_FENCE', () => {
+	afterEach(() => {
+		vi.unstubAllEnvs();
+	});
+
 	it('is on only for the exact shell value 1', () => {
 		expect(isTaskDataFenceOptOut('1')).toBe(true);
 		for (const value of [undefined, '', '0', 'true', 'TRUE', ' 1', '1 ']) {
@@ -107,14 +111,15 @@ describe('TASKGRAPH_NO_TASK_DATA_FENCE', () => {
 		expect(shellEnvBeforeProject('HOME')).toBeUndefined();
 	});
 
-	it('does not treat a Claude Code marker written after startup as one', () => {
-		const previous = process.env.CLAUDECODE;
-		process.env.CLAUDECODE = '1';
+	// The tests may run inside Claude Code themselves, so either answer is right
+	it('does not follow a Claude Code marker written after startup', () => {
+		const atStartup = shellRunsUnderClaudeCode();
 
-		expect(shellRunsUnderClaudeCode()).toBe(false);
-
-		if (previous === undefined) delete process.env.CLAUDECODE;
-		else process.env.CLAUDECODE = previous;
+		for (const value of ['0', '1']) {
+			vi.stubEnv('CLAUDECODE', value);
+			vi.stubEnv('CLAUDE_CODE_CHILD_SESSION', value);
+			expect(shellRunsUnderClaudeCode()).toBe(atStartup);
+		}
 	});
 
 	it('does not follow a process.env write made after the module loaded', () => {
