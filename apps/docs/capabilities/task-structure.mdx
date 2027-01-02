@@ -28,21 +28,44 @@ The statuses are `pending`, `in-progress`, `review`, `done`, `deferred`, `cancel
 
 ## Task File Format
 
-Individual task files follow this format:
+`taskgraph generate` writes one file per task in `.taskgraph/tasks/`: `task_001.md` in the `master` tag, `task_001_<tag>.md` in other tags. Each follows this format:
 
-```
+```markdown
 # Task ID: <id>
-# Title: <title>
-# Status: <status>
-# Dependencies: <comma-separated list of dependency IDs>
-# Priority: <priority>
-# Description: <brief description>
-# Details:
+
+**Title:** <title>
+
+**Status:** <status>
+
+**Dependencies:** <comma-separated task IDs, or None>
+
+**Priority:** <priority>
+
+**Description:** <brief description>
+
+**Details:**
+
 <detailed implementation notes>
 
-# Test Strategy:
+**Test Strategy:**
+
 <verification approach>
+
+## Subtasks
+
+### <id>.<subtask id>. <subtask title>
+
+**Status:** <status>
+**Dependencies:** <comma-separated subtask IDs, or None>
+
+<subtask description>
+
+**Details:**
+
+<subtask details>
 ```
+
+The `## Subtasks` section appears only for a task that has subtasks. A dependency on a task that is `done`, `in-progress`, `blocked`, `cancelled` or `deferred` is followed by a symbol for that status, such as `1 ✓`.
 
 ## User-Defined Metadata Field
 

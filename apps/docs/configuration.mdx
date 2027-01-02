@@ -57,7 +57,7 @@ taskgraph models --set-fallback haiku
 }
 ```
 
-TaskGraph saves only the settings you change. A setting left out of `config.json` uses the current default, so it follows a new default after an upgrade.
+`taskgraph init` writes a starting `config.json` with the models and basic defaults filled in, and those values stay as written until you change them. Later saves add only the settings you change. A setting left out of `config.json` uses the current default, so it follows a new default after an upgrade.
 
 Projects from before `defaultNumTasks` became `0` may have `"defaultNumTasks": 10` saved next to `"enableProxy": false`. That 10 was the old default, saved automatically, so TaskGraph removes both lines the next time it reads the file. To keep asking for about 10 tasks, set `defaultNumTasks` to `10` again or pass `--num-tasks 10`.
 
