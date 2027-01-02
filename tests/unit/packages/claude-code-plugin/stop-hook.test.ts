@@ -102,6 +102,44 @@ describe('plugin Stop hook', () => {
 		expect(result.stderr).toBe('');
 	});
 
+	it.each(['subagent', 'workflow'])(
+		'waits while a background %s runs, then reminds',
+		(type) => {
+			const { dir, tmp } = session('2026-10-23T09:00:00Z');
+			const bin = remindingCli();
+			const running = [{ id: 'a1', type, status: 'running', description: 'x' }];
+
+			const during = runHook(stop, dir, bin, {
+				input: hookInput({ background_tasks: running }),
+				tmp
+			});
+			const after = runHook(stop, dir, bin, {
+				input: hookInput({ background_tasks: [] }),
+				tmp
+			});
+
+			expect(during.status).toBe(0);
+			expect(during.stderr).toBe('');
+			expect(after.status).toBe(2);
+		}
+	);
+
+	it('still reminds while only a shell runs, whatever the message text says', () => {
+		const { dir, tmp } = session('2026-10-23T09:00:00Z');
+
+		const result = runHook(stop, dir, remindingCli(), {
+			input: hookInput({
+				last_assistant_message: 'It sends {"type":"subagent"}',
+				background_tasks: [
+					{ id: 'b1', type: 'shell', status: 'running', description: 'dev' }
+				]
+			}),
+			tmp
+		});
+
+		expect(result.status).toBe(2);
+	});
+
 	it('stays quiet without a recorded session start or a usable session ID', () => {
 		const { dir, tmp } = session('2026-10-23T09:00:00Z');
 		const bin = remindingCli();
