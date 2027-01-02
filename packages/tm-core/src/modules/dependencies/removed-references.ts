@@ -8,7 +8,10 @@
  * left on `5.2` would silently name a different subtask.
  */
 
+import type { Task } from '../../common/types/index.js';
+import { isArchivedReference, liveOrArchived } from '../tasks/utils/archive.js';
 import { fullSubtaskId, normalizeTaskId } from '../tasks/validation/task-id.js';
+import { createTaskLookup } from './dependency-check.js';
 import {
 	assignMetadata,
 	pruneDependencySources
@@ -75,6 +78,35 @@ export function dropReferences(
 	}
 	pruneTaskLinks(tasks, (id) => !removed.has(id));
 	return changed;
+}
+
+/**
+ * Drop a task's dependencies and links, and its subtasks', on tasks that
+ * don't exist: a task restored from the archive may name one removed since.
+ * @param tasks - The tag's tasks, `task` among them
+ * @param archivedIds - The tag's archived IDs, which do exist
+ * @returns The full IDs it depended on that are gone
+ */
+export function dropMissingReferences(
+	task: Task,
+	tasks: Task[],
+	archivedIds: ReadonlySet<string>
+): string[] {
+	const listed = createTaskLookup(tasks);
+	const missing = new Set<string>();
+	const check = (fullId: string) => {
+		const id = normalizeTaskId(fullId);
+		if (!listed(id) && !isArchivedReference(id, archivedIds)) missing.add(id);
+	};
+	for (const dep of task.dependencies ?? []) check(String(dep));
+	for (const subtask of task.subtasks ?? []) {
+		for (const dep of subtask.dependencies ?? []) {
+			check(resolveSubtaskDependency(task.id, dep));
+		}
+	}
+	dropReferences([task as Referrer], missing);
+	pruneTaskLinks([task], liveOrArchived(tasks, archivedIds));
+	return [...missing];
 }
 
 /**

@@ -7,6 +7,7 @@
 
 import fs from 'node:fs';
 import { DEFAULT_CONFIG_VALUES } from '../../../common/interfaces/configuration.interface.js';
+import { parseJson } from '../../../common/utils/parse-json.js';
 import { getProjectPaths } from '../../../common/utils/path-helpers.js';
 import { FormatHandler } from '../../storage/adapters/file-storage/format-handler.js';
 
@@ -33,7 +34,7 @@ export function shouldShowTagIndicator(
  */
 export function readTagNamesSync(tasksPath: string): string[] {
 	try {
-		const data = JSON.parse(fs.readFileSync(tasksPath, 'utf8'));
+		const data = parseJson(fs.readFileSync(tasksPath, 'utf8'));
 		return new FormatHandler().extractTags(data);
 	} catch {
 		return [];
@@ -51,7 +52,7 @@ export function projectHasTagSync(tag: string, projectRoot?: string): boolean {
 	if (tag === DEFAULT_TAG) return true;
 	try {
 		const { tasksPath } = getProjectPaths(projectRoot);
-		const data = JSON.parse(fs.readFileSync(tasksPath, 'utf8'));
+		const data = parseJson(fs.readFileSync(tasksPath, 'utf8'));
 		return new FormatHandler().extractTags(data).includes(tag);
 	} catch (error) {
 		return (error as NodeJS.ErrnoException)?.code !== 'ENOENT';

@@ -62,6 +62,15 @@ describe('initializeProject', () => {
 		const tasks = JSON.parse(read('.taskgraph/tasks/tasks.json'));
 		expect(tasks.master.tasks).toEqual([]);
 		expect(tasks.master.metadata.schemaVersion).toBe(CURRENT_SCHEMA_VERSION);
+		// As a save leaves it, so `format --check` passes on a new project
+		expect(read('.taskgraph/tasks/tasks.json')).toBe(
+			JSON.stringify(tasks, null, 2)
+		);
+		expect(tasks.master.metadata).toMatchObject({
+			version: '1.0.0',
+			tags: ['master'],
+			highestId: 0
+		});
 		const config = JSON.parse(read('.taskgraph/config.json'));
 		expect(config.storage).toEqual({ type: 'file', operatingMode: 'solo' });
 		expect(config.global.responseLanguage).toBe('English');

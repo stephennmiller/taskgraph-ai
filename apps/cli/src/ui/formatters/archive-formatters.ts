@@ -11,6 +11,7 @@
  *   No tasks done or cancelled 30+ days ago; nothing archived
  *
  *   ✓ Restored task 5  Build the login API
+ *     Dropped its dependencies on removed tasks: 1, 3.2
  */
 
 import { sanitizeForTerminal, type TaskStatus } from '@tm/core';
@@ -85,10 +86,14 @@ export function formatArchiveResult(
  * @param width - Terminal width; defaults to 80
  */
 export function formatRestoreResult(
-	task: { id: string; title: string },
+	task: { id: string; title: string; droppedDependencies?: string[] },
 	width = 80
 ): string {
 	task = sanitizeForTerminal(task);
 	const lead = `✓ Restored task ${task.id}  `;
-	return `${chalk.green('✓')} Restored task ${theme.brand(task.id)}  ${fit(task.title, width - lead.length)}`;
+	const restored = `${chalk.green('✓')} Restored task ${theme.brand(task.id)}  ${fit(task.title, width - lead.length)}`;
+	const dropped = task.droppedDependencies ?? [];
+	if (dropped.length === 0) return restored;
+	const note = `  Dropped its dependencies on removed tasks: ${dropped.join(', ')}`;
+	return `${restored}\n${theme.muted(fit(note, width))}`;
 }

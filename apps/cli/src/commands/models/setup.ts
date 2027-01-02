@@ -56,7 +56,8 @@ function saveChanges(
 		const result = settings.setModel(change.role, change.to);
 		if (!result.success) {
 			printError(
-				`Couldn't set the ${change.role} model: ${result.error.message}`
+				`Couldn't set the ${change.role} model: ${result.error.message}`,
+				result.error.hint
 			);
 			return { saved, ok: false };
 		}

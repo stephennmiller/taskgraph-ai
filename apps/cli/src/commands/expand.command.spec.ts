@@ -216,6 +216,46 @@ describe('expand', () => {
 			expect(process.exitCode).toBe(1);
 		});
 
+		it('prints an error that stopped the run once, with its fix', async () => {
+			expandAll.mockResolvedValue({
+				tag: 'master',
+				expandedCount: 0,
+				skippedCount: 0,
+				failedCount: 5,
+				tasksToExpand: 5,
+				alreadyExpandedCount: 0,
+				telemetryData: null,
+				stoppedBy: new Error("Claude Code isn't signed in")
+			});
+
+			await run('--all');
+
+			expect(err).toEqual([
+				"✗ Claude Code isn't signed in\n  Run claude auth login, then try again"
+			]);
+			expect(out).toEqual([]);
+			expect(process.exitCode).toBe(1);
+		});
+
+		it('still counts what was expanded before the run stopped', async () => {
+			expandAll.mockResolvedValue({
+				tag: 'master',
+				expandedCount: 2,
+				skippedCount: 0,
+				failedCount: 3,
+				tasksToExpand: 5,
+				alreadyExpandedCount: 0,
+				telemetryData: null,
+				stoppedBy: new Error("Claude Code isn't signed in")
+			});
+
+			await run('--all');
+
+			expect(err).toHaveLength(1);
+			expect(out.join('\n')).toContain('✓ Expanded 2 tasks · 3 failed');
+			expect(process.exitCode).toBe(1);
+		});
+
 		it('says why nothing was expanded', async () => {
 			expandAll.mockResolvedValue({
 				tag: 'master',

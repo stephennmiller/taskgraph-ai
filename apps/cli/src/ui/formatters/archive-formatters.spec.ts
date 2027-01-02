@@ -99,6 +99,20 @@ describe('formatRestoreResult', () => {
 		).toBe('✓ Restored task 12  Build the login API');
 	});
 
+	it('names the dependencies it dropped', () => {
+		expect(
+			plain(
+				formatRestoreResult({
+					id: '12',
+					title: 'Login',
+					droppedDependencies: ['1', '3.2']
+				})
+			)
+		).toBe(
+			'✓ Restored task 12  Login\n  Dropped its dependencies on removed tasks: 1, 3.2'
+		);
+	});
+
 	it('cuts a long title to fit the terminal width', () => {
 		const line = plain(
 			formatRestoreResult({ id: '12', title: 'x'.repeat(200) }, 60)

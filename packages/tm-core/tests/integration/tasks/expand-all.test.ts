@@ -123,6 +123,31 @@ describe('tasks.expandAll', () => {
 		expect(saved.map((t: any) => t.subtasks.length)).toEqual([1, 1, 0, 1, 1]);
 	});
 
+	it.each([
+		["Claude Code isn't signed in", 'AI_LoadAPIKeyError'],
+		[
+			'Claude Code not found; TaskGraph runs its AI commands through it',
+			'Error'
+		],
+		['Claude Code 2.0.1 is too old; TaskGraph needs 2.1.248 or later', 'Error']
+	])('stops at an error every task would hit: %s', async (message, name) => {
+		generateObject.mockRejectedValue(
+			Object.assign(new Error(message), { name })
+		);
+		const onTaskDone = vi.fn();
+
+		// Four tasks, three at a time: the fourth never starts
+		const result = await tmCore.tasks.expandAll(
+			{ num: 1, force: true },
+			{ onTaskDone }
+		);
+
+		expect(result.stoppedBy?.message).toBe(message);
+		expect(result).toMatchObject({ expandedCount: 0, failedCount: 4 });
+		expect(generateObject).toHaveBeenCalledTimes(3);
+		expect(onTaskDone).not.toHaveBeenCalled();
+	});
+
 	it('with force also replaces the subtasks of tasks that have them', async () => {
 		const result = await tmCore.tasks.expandAll({ num: 1, force: true });
 

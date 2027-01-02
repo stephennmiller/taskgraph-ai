@@ -11,6 +11,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import type { Command } from 'commander';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const autoUpdate = vi.hoisted(() => ({
@@ -108,6 +109,38 @@ describe('one description per command (#1149)', () => {
 			)
 			.map(([path]) => path);
 		expect(other).toEqual([]);
+	});
+});
+
+describe('help in a narrow terminal', () => {
+	it.each([40, 50, 60, 80])('wraps descriptions at %i columns', (width) => {
+		const walk = (command: Command): Command[] => [
+			command,
+			...command.commands.flatMap(walk)
+		];
+		for (const command of setupCLI().commands.flatMap(walk)) {
+			const helper = command.createHelp();
+			helper.prepareContext({ helpWidth: width });
+			// Only what Commander lays out: examples are commands to copy whole
+			for (const option of helper.visibleOptions(command)) {
+				const lines = helper
+					.formatItem(
+						helper.optionTerm(option),
+						helper.padWidth(command, helper),
+						helper.optionDescription(option),
+						helper
+					)
+					.split('\n');
+				const longest = Math.max(
+					...lines
+						.filter((line) => line.trim().includes(' '))
+						.map((line) => line.trimEnd().length)
+				);
+				expect(longest, `${command.name()}: ${lines[0]}`).toBeLessThanOrEqual(
+					width
+				);
+			}
+		}
 	});
 });
 

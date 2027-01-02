@@ -132,6 +132,42 @@ describe('formatTasksFile', () => {
 		expect(read()).toBe(content);
 	});
 
+	it.each([
+		['creating', (s: FileStorage) => s.createTag('new')],
+		[
+			'creating from a copy',
+			(s: FileStorage) => s.createTag('new', { copyFrom: 'master' })
+		],
+		['copying', (s: FileStorage) => s.copyTag('master', 'new')],
+		['renaming', (s: FileStorage) => s.renameTag('feature', 'new')]
+	])('has nothing to change after %s a tag', async (_what, change) => {
+		await formatTasksFile(projectDir);
+
+		await change(new FileStorage(projectDir));
+
+		expect((await formatTasksFile(projectDir, true)).changed).toBe(false);
+	});
+
+	it('has nothing to change after a tag is added to a missing file', async () => {
+		fs.rmSync(tasksPath);
+
+		await new FileStorage(projectDir).createTag('new');
+
+		expect((await formatTasksFile(projectDir, true)).changed).toBe(false);
+	});
+
+	it('reads a file saved with a byte-order mark, and takes the mark out', async () => {
+		const storage = new FileStorage(projectDir);
+		const tasksBefore = await allTasks(storage);
+		fs.writeFileSync(tasksPath, `\uFEFF${read()}`);
+
+		expect(await allTasks(storage)).toEqual(tasksBefore);
+		await formatTasksFile(projectDir);
+
+		expect(read().startsWith('{')).toBe(true);
+		expect(await allTasks(storage)).toEqual(tasksBefore);
+	});
+
 	it('with check, reports a formatted file checked out with CRLF as unchanged', async () => {
 		await formatTasksFile(projectDir);
 		fs.writeFileSync(tasksPath, read().replace(/\n/g, '\r\n'));

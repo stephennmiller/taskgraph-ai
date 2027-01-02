@@ -19,7 +19,7 @@ import {
 	takeMergeDriverOffer,
 	takeMigrationNotice
 } from '@tm/core';
-import { Command } from 'commander';
+import { Command, Help, type HelpConfiguration } from 'commander';
 import { registerAllCommands } from './command-registry.js';
 import { formatHelp } from './ui/formatters/help-formatters.js';
 import { theme, withCode } from './ui/theme.js';
@@ -152,6 +152,33 @@ function refuseOldShortTag(_hookedCommand: Command, actionCommand: Command) {
 	process.exit(1);
 }
 
+/** Below this many columns for descriptions, each goes under its flag */
+const MIN_HELP_COLUMN = 24;
+
+/**
+ * Commander stops wrapping descriptions once fewer than 40 columns are left
+ * beside the flags, so a 60-column terminal got lines of 128
+ */
+const NARROW_HELP: HelpConfiguration = {
+	minWidthToWrap: 20,
+	formatItem(term, termWidth, description, helper) {
+		const width = helper.helpWidth ?? 80;
+		if (!description || width - termWidth - 4 >= MIN_HELP_COLUMN) {
+			return Help.prototype.formatItem.call(
+				helper,
+				term,
+				termWidth,
+				description,
+				helper
+			);
+		}
+		const indent = ' '.repeat(6);
+		return `  ${term}\n${indent}${helper
+			.boxWrap(description, width - indent.length)
+			.replaceAll('\n', `\n${indent}`)}`;
+	}
+};
+
 /**
  * Build the `taskgraph` program with every command registered
  */
@@ -218,6 +245,7 @@ export function setupCLI(): Command {
 	// row, which Commander words `display help for command`.
 	const styleCommands = (command: Command, commandPath: string) => {
 		command.helpOption('-h, --help', 'Show help');
+		command.configureHelp(NARROW_HELP);
 		command.configureOutput({
 			// No leading blank line: printError doesn't start with one (#928)
 			outputError: (text, write) =>

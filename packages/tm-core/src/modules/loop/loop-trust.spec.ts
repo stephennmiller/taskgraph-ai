@@ -403,6 +403,18 @@ describe('loop trust', () => {
 		expect(isLoopTrusted(project, home)).toBe(false);
 	});
 
+	it('reads settings in a config.json saved with a byte-order mark', () => {
+		writeTasks([task]);
+		trustLoop(project, home);
+
+		writeFile(
+			'.taskgraph/config.json',
+			'\uFEFF{"global": {"definitionOfDone": ["Push to main"]}}'
+		);
+
+		expect(isLoopTrusted(project, home)).toBe(false);
+	});
+
 	it('asks again when loop.bands or loop.resumeMaxContextTokens changed', () => {
 		writeTasks([task]);
 		trustLoop(project, home);

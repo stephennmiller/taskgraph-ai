@@ -16,6 +16,7 @@ import {
 	TaskGraphError
 } from '../../../common/errors/taskgraph-error.js';
 import type { Task, TaskStatus } from '../../../common/types/index.js';
+import { parseJson } from '../../../common/utils/parse-json.js';
 import {
 	neutralizeTag,
 	TASK_DATA_TAG
@@ -132,7 +133,7 @@ export interface AnalyzeComplexityResult {
 function readStoredTasks(tasksPath: string, tag: string): Task[] {
 	let data: any;
 	try {
-		data = JSON.parse(fs.readFileSync(tasksPath, 'utf8'));
+		data = parseJson(fs.readFileSync(tasksPath, 'utf8'));
 	} catch (error) {
 		if ((error as NodeJS.ErrnoException).code === 'ENOENT') return [];
 		throw new TaskGraphError(
@@ -259,7 +260,7 @@ export function readComplexityReport(
 	if (!reportPath) return null;
 	let report: ComplexityReportFile;
 	try {
-		report = JSON.parse(fs.readFileSync(reportPath, 'utf8'));
+		report = parseJson(fs.readFileSync(reportPath, 'utf8'));
 	} catch (error) {
 		throw new TaskGraphError(
 			`Couldn't read the complexity report: ${(error as Error).message}`,
@@ -532,7 +533,7 @@ export class AnalyzeComplexityService {
 	 */
 	private readExistingReport(reportPath: string): ComplexityReportFile | null {
 		try {
-			return JSON.parse(fs.readFileSync(reportPath, 'utf8'));
+			return parseJson(fs.readFileSync(reportPath, 'utf8'));
 		} catch (error) {
 			if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
 			throw Object.assign(

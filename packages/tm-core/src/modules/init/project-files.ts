@@ -11,7 +11,9 @@ import {
 	TASKGRAPH_STATE_FILE,
 	TASKGRAPH_TASKS_FILE
 } from '../../common/constants/paths.js';
+import { errorText } from '../../common/errors/file-errors.js';
 import { getLogger } from '../../common/logger/index.js';
+import { parseJson } from '../../common/utils/parse-json.js';
 import { SUPPORTED_MODELS } from '../ai/config-ai-host.js';
 import {
 	readConfigJson,
@@ -23,11 +25,9 @@ import {
 	mergeMachineConfig
 } from '../config/services/machine-config.js';
 import { writeProjectFile } from '../storage/adapters/file-storage/file-operations.js';
-import { stampTasksFileSchemaVersion } from '../storage/adapters/file-storage/schema-version.js';
+import { savedTagMetadata } from '../storage/adapters/file-storage/tag-update.js';
 import { readAsset } from './assets.js';
 import type { InitReport } from './claude-code.js';
-
-const errorText = (error: unknown) => (error as Error).message;
 
 /** state.json for a new project, unless there is one */
 export function createInitialStateFile(
@@ -70,20 +70,22 @@ export function createInitialTasksFile(
 	const tasksPath = path.join(targetDir, TASKGRAPH_TASKS_FILE);
 	if (fs.existsSync(tasksPath)) return;
 
-	const emptyTasks = stampTasksFileSchemaVersion({
+	const metadata = {
+		created: new Date().toISOString(),
+		description: 'Tasks for master context'
+	};
+	const emptyTasks = {
 		master: {
 			tasks: [],
-			metadata: {
-				created: new Date().toISOString(),
-				description: 'Tasks for master context'
-			}
+			metadata: savedTagMetadata('master', { tasks: [], metadata })
 		}
-	});
+	};
 	try {
 		writeProjectFile(
 			targetDir,
 			tasksPath,
-			`${JSON.stringify(emptyTasks, null, 2)}\n`,
+			// No final newline, as every save leaves it
+			JSON.stringify(emptyTasks, null, 2),
 			{ flag: 'wx' }
 		);
 	} catch (error) {
@@ -141,7 +143,7 @@ export function updateConfigMaxTokens(
 ): boolean {
 	const configPath = path.join(projectRoot, TASKGRAPH_CONFIG_FILE);
 	try {
-		const config = JSON.parse(fs.readFileSync(configPath, 'utf-8'));
+		const config = parseJson(fs.readFileSync(configPath, 'utf-8'));
 		for (const role of ['main', 'research', 'fallback']) {
 			const model = config.models?.[role];
 			if (!model) continue;
@@ -172,7 +174,7 @@ export function updateStorageConfig(
 			);
 			return;
 		}
-		const config = JSON.parse(fs.readFileSync(configPath, 'utf8'));
+		const config = parseJson(fs.readFileSync(configPath, 'utf8'));
 		config.storage ??= {};
 		config.storage.type = 'file';
 		// 'solo' selects the standalone slash commands and rules

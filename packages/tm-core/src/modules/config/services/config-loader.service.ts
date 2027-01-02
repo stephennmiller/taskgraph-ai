@@ -17,6 +17,7 @@ import {
 import type { PartialConfiguration } from '../../../common/interfaces/configuration.interface.js';
 import { DEFAULT_CONFIG_VALUES } from '../../../common/interfaces/configuration.interface.js';
 import { getLogger } from '../../../common/logger/index.js';
+import { parseJson } from '../../../common/utils/parse-json.js';
 import { mergeMachineConfig } from './machine-config.js';
 import { omitShellOnlyConfig } from './project-env.js';
 
@@ -95,7 +96,7 @@ export class ConfigLoader {
 		try {
 			configData = await fs.readFile(configPath, 'utf-8');
 			// Shell-only keys (the task-data fence opt-out) are ignored (#929)
-			return omitShellOnlyConfig(JSON.parse(configData));
+			return omitShellOnlyConfig(parseJson(configData));
 		} catch (error: any) {
 			if (error.code === 'ENOENT') return null;
 			const cause =

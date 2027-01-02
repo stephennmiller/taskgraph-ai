@@ -11,6 +11,7 @@ import {
 } from '../../../common/errors/taskgraph-error.js';
 import type {
 	ArchiveTasksOptions,
+	RestoredTask,
 	TaskFieldUpdates,
 	UpdateStatusOptions,
 	UpdateStatusResult
@@ -54,12 +55,15 @@ export class TaskService extends TaskReader {
 	 * Move one archived task back into tasks.json. IDs come back as strings
 	 * (see normalizeTaskIds)
 	 */
-	async restoreArchivedTask(taskId: string, tag?: string): Promise<Task> {
-		const task = await this.storage.restoreArchivedTask(
+	async restoreArchivedTask(
+		taskId: string,
+		tag?: string
+	): Promise<RestoredTask> {
+		const restored = await this.storage.restoreArchivedTask(
 			taskId,
 			tag || this.getActiveTag()
 		);
-		return normalizeTaskIds(task);
+		return { ...restored, task: normalizeTaskIds(restored.task) };
 	}
 
 	/**

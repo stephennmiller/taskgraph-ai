@@ -34,6 +34,7 @@ import type { FormatHandler } from './format-handler.js';
 import type { PathResolver } from './path-resolver.js';
 import type { ProgressStore } from './progress-cache.js';
 import { stampTasksFileSchemaVersion } from './schema-version.js';
+import { savedTagMetadata } from './tag-update.js';
 
 /**
  * A deep copy of a tag's tasks for another tag, without each task's and
@@ -52,6 +53,19 @@ function copyTasks(source: unknown): any[] {
 		else delete item.metadata;
 	}
 	return tasks;
+}
+
+/** Put a new tag in the file's data, laid out as a save would */
+function setTag(
+	data: Record<string, any>,
+	tag: string,
+	tasks: unknown,
+	metadata: object
+): void {
+	setOwnKey(data, tag, {
+		tasks,
+		metadata: savedTagMetadata(tag, { tasks, metadata })
+	});
 }
 
 function tagNotFound(tag: string): TaskGraphError {
@@ -111,16 +125,13 @@ export class TagOperations {
 					tagName
 				).metadata.highestId;
 				const now = new Date().toISOString();
-				setOwnKey(data, tagName, {
-					tasks,
-					metadata: {
-						created: now,
-						updated: now,
-						description: options?.description,
-						// A removed tag's IDs stay taken under its name: move --to-tag
-						// numbers above this mark, as add-task does from the archive (#1095)
-						...(retired > 0 && { highestId: retired })
-					}
+				setTag(data, tagName, tasks, {
+					created: now,
+					updated: now,
+					description: options?.description,
+					// A removed tag's IDs stay taken under its name: move --to-tag
+					// numbers above this mark, as add-task does from the archive (#1095)
+					...(retired > 0 && { highestId: retired })
 				});
 				return data;
 			},
@@ -166,14 +177,11 @@ export class TagOperations {
 				this.assertNoRetiredIds(targetTag, tasks);
 				tasksCopied = tasks.length;
 				const now = new Date().toISOString();
-				setOwnKey(data, targetTag, {
-					tasks,
-					metadata: {
-						created: now,
-						updated: now,
-						description: options?.description,
-						copiedFrom: { tag: sourceTag, date: now }
-					}
+				setTag(data, targetTag, tasks, {
+					created: now,
+					updated: now,
+					description: options?.description,
+					copiedFrom: { tag: sourceTag, date: now }
 				});
 				return data;
 			},
@@ -198,15 +206,17 @@ export class TagOperations {
 			(existingData: any) => {
 				let data = existingData ?? {};
 				if (this.formatHandler.detectFormat(data) !== 'legacy') {
-					data = {
-						master: {
-							tasks: data.tasks || [],
-							metadata: data.metadata || {
-								created: new Date().toISOString(),
-								description: 'Tasks for master context'
-							}
+					const { tasks, metadata } = data;
+					data = {};
+					setTag(
+						data,
+						'master',
+						tasks || [],
+						metadata || {
+							created: new Date().toISOString(),
+							description: 'Tasks for master context'
 						}
-					};
+					);
 				}
 				return stampTasksFileSchemaVersion(change(data));
 			},
@@ -263,14 +273,11 @@ export class TagOperations {
 				}
 				highestId = highestTaskId(getOwnKey(data, oldTag));
 				this.assertNoRetiredIds(newTag, getOwnKey(data, oldTag).tasks, oldTag);
-				const tagData = { ...getOwnKey(data, oldTag) };
-				if (tagData.metadata) {
-					tagData.metadata = {
-						...tagData.metadata,
-						renamed: { from: oldTag, date: new Date().toISOString() }
-					};
-				}
-				setOwnKey(data, newTag, tagData);
+				const tagData = getOwnKey(data, oldTag);
+				setTag(data, newTag, tagData.tasks, {
+					...tagData.metadata,
+					renamed: { from: oldTag, date: new Date().toISOString() }
+				});
 				delete data[oldTag];
 				return data;
 			},

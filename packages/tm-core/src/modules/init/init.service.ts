@@ -21,6 +21,7 @@ import {
 	TASKGRAPH_TASKS_FILE,
 	TASKGRAPH_TEMPLATES_DIR
 } from '../../common/constants/paths.js';
+import { errorText } from '../../common/errors/file-errors.js';
 import { TaskGraphError } from '../../common/errors/taskgraph-error.js';
 import { getLogger } from '../../common/logger/index.js';
 import { runGitSync } from '../../common/utils/git-utils.js';
@@ -306,7 +307,7 @@ export function initializeProject(
 			(_level, message) => log.debug(message)
 		);
 	} catch (error) {
-		report('error', `Failed to create .gitignore: ${(error as Error).message}`);
+		report('error', `Failed to create .gitignore: ${errorText(error)}`);
 	}
 
 	copyTemplateFile('example_prd.txt', targetDir, EXAMPLE_PRD_FILE, report);
@@ -340,7 +341,7 @@ export function initializeProject(
 		} catch (error) {
 			report(
 				'warn',
-				`Couldn't set up the tasks.json merge driver: ${(error as Error).message}`
+				`Couldn't set up the tasks.json merge driver: ${errorText(error)}`
 			);
 		}
 	}
@@ -359,10 +360,7 @@ export function initializeProject(
 			const result = setResponseLanguage(targetDir, options.responseLanguage);
 			if (!result.success) throw new Error(result.error.message);
 		} catch (error) {
-			report(
-				'warn',
-				`Failed to set response language: ${(error as Error).message}`
-			);
+			report('warn', `Failed to set response language: ${errorText(error)}`);
 		}
 	}
 

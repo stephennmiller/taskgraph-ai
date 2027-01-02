@@ -90,7 +90,7 @@ function readProject() {
 	if (!project) return null;
 	var data;
 	try {
-		data = JSON.parse(fs.readFileSync(project.file, "utf8"));
+		data = JSON.parse(fs.readFileSync(project.file, "utf8").replace(/^\\uFEFF/, ""));
 	} catch (e) {
 		return null;
 	}
@@ -102,7 +102,7 @@ function readProject() {
 	if (!tag) {
 		try {
 			var state = JSON.parse(
-				fs.readFileSync(path.join(project.dir, ".taskgraph", "state.json"), "utf8")
+				fs.readFileSync(path.join(project.dir, ".taskgraph", "state.json"), "utf8").replace(/^\\uFEFF/, "")
 			);
 			tag = state.currentTag || state.activeTag;
 		} catch (e) {}

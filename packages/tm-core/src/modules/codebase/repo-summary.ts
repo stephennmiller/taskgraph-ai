@@ -35,6 +35,7 @@ import {
 	TASKGRAPH_DIR
 } from '../../common/constants/paths.js';
 import { runGitSync } from '../../common/utils/git-utils.js';
+import { parseJson } from '../../common/utils/parse-json.js';
 import { neutralizeTag } from '../../common/utils/prompt-tag.js';
 import { writeProjectFile } from '../storage/adapters/file-storage/file-operations.js';
 
@@ -253,7 +254,7 @@ function describePackageJson(text: string): {
 } | null {
 	let pkg: Record<string, unknown>;
 	try {
-		pkg = JSON.parse(text);
+		pkg = parseJson(text);
 	} catch {
 		return null;
 	}

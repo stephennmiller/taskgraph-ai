@@ -18,10 +18,12 @@ import {
 import { getLogger } from '../../../common/logger/index.js';
 import type { Subtask, Task } from '../../../common/types/index.js';
 import { mapWithConcurrency } from '../../../common/utils/map-with-concurrency.js';
+import { parseJson } from '../../../common/utils/parse-json.js';
 import {
 	type AggregatedTelemetry,
 	aggregateTelemetry
 } from '../../ai/aggregate-telemetry.js';
+import { failsEveryCall } from '../../ai/ai-errors.js';
 import {
 	AiService,
 	type AiTagInfo,
@@ -129,6 +131,12 @@ export interface ExpandAllResult {
 	/** Tasks the complexity report says need no subtasks */
 	skippedCount: number;
 	failedCount: number;
+	/**
+	 * Why the run stopped early: an error every other task would hit too, such
+	 * as being signed out. The tasks it kept from expanding count as failed;
+	 * onTaskDone isn't called for them.
+	 */
+	stoppedBy?: Error;
 	/** Pending or in-progress tasks without subtasks (any, with force or append) */
 	tasksToExpand: number;
 	/** Pending or in-progress tasks left out because they have subtasks */
@@ -385,7 +393,7 @@ export class ExpandTaskService {
 	/**
 	 * Expand every pending or in-progress task without subtasks (with force
 	 * or append, with them too), a few at a time. A task that fails is
-	 * counted and the rest go on.
+	 * counted and the rest go on, unless they would fail the same way.
 	 */
 	async expandAll(
 		options: ExpandOptions,
@@ -416,6 +424,10 @@ export class ExpandTaskService {
 		hooks.onStart?.(eligible.map((t) => String(t.id)));
 		const telemetry: AiTelemetryData[] = [];
 		await mapWithConcurrency(eligible, EXPAND_ALL_CONCURRENCY, async (task) => {
+			if (result.stoppedBy) {
+				result.failedCount++;
+				return;
+			}
 			const id = String(task.id);
 			let outcome: ExpandTaskResult | Error;
 			try {
@@ -431,6 +443,10 @@ export class ExpandTaskService {
 				outcome = error instanceof Error ? error : new Error(String(error));
 				const spent = (outcome as ExpandError).telemetryData;
 				if (spent) telemetry.push(spent);
+				if (failsEveryCall(outcome)) {
+					result.stoppedBy ??= outcome;
+					return;
+				}
 			}
 			// Outside the try: a hook that throws must not count the task twice
 			hooks.onTaskDone?.(id, outcome);
@@ -468,7 +484,7 @@ export class ExpandTaskService {
 				warn(`Complexity report ${file} not found. Proceeding without it.`);
 				return undefined;
 			}
-			const report = JSON.parse(fs.readFileSync(file, 'utf-8'));
+			const report = parseJson(fs.readFileSync(file, 'utf-8'));
 			const entries: TaskAnalysis[] = report?.complexityAnalysis ?? [];
 			return withoutPlaceholders(entries).find(
 				(a) => String(a.taskId) === String(task.id)

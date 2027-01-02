@@ -96,7 +96,8 @@ Examples:
 		const result = config.setResponseLanguage(language);
 		if (!result.success) {
 			printError(
-				`Couldn't set the response language: ${terminalSafe(result.error.message)}`
+				`Couldn't set the response language: ${terminalSafe(result.error.message)}`,
+				result.error.hint
 			);
 			process.exit(1);
 		}

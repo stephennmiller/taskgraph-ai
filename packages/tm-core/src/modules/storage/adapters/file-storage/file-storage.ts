@@ -13,6 +13,7 @@ import type {
 	IStorage,
 	LoadTasksOptions,
 	MutateTags,
+	RestoredTask,
 	StorageStats,
 	TaskFieldUpdates,
 	UpdateStatusOptions,
@@ -27,6 +28,7 @@ import type {
 	TaskMetadata,
 	TaskStatus
 } from '../../../../common/types/index.js';
+import { dropMissingReferences } from '../../../dependencies/removed-references.js';
 import { ComplexityReportManager } from '../../../reports/managers/complexity-report-manager.js';
 import {
 	type ArchiveData,
@@ -537,7 +539,10 @@ export class FileStorage implements IStorage {
 	 * Move one archived task back into tasks.json. Writes tasks.json before
 	 * the archive, for the same reason archiveTasks writes the archive first.
 	 */
-	async restoreArchivedTask(taskId: string, tag?: string): Promise<Task> {
+	async restoreArchivedTask(
+		taskId: string,
+		tag?: string
+	): Promise<RestoredTask> {
 		const resolvedTag = tag || 'master';
 		const id = String(taskId);
 		return this.mutateTasks(resolvedTag, async (tasks) => {
@@ -557,9 +562,15 @@ export class FileStorage implements IStorage {
 					{ hint: `Run \`taskgraph show ${id}\` to see it` }
 				);
 			}
+			const restored = insertById(tasks, taken.task);
+			const droppedDependencies = dropMissingReferences(
+				taken.task,
+				restored,
+				archivedTaskIds(taken.archive, resolvedTag)
+			);
 			return {
-				tasks: insertById(tasks, taken.task),
-				result: taken.task,
+				tasks: restored,
+				result: { task: taken.task, droppedDependencies },
 				// Still under the tasks.json lock, so no archive run can interleave
 				afterWrite: () =>
 					this.fileOps.modifyJson(

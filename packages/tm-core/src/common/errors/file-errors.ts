@@ -15,6 +15,9 @@ const PERMISSION_CODES = new Set(['EACCES', 'EPERM', 'EROFS']);
 /** Node's own wording: `EACCES: permission denied, rename '/a/b' -> '/a/c'` */
 const PERMISSION_TEXT = /\b(EACCES|EPERM|EROFS): [^,'"]+, (\w+) '(.+)'/;
 
+/** What writeAtomically adds to a file's name while it saves */
+const TEMP_FILE = /\.taskgraph-\d+-[0-9a-f]+\.tmp$/;
+
 /** What the failed call was doing, as `Can't <verb> <path>` */
 const VERBS: Record<string, string> = {
 	mkdir: 'create',
@@ -57,12 +60,20 @@ export function describePermissionError(
 	const text = error instanceof Error ? error.message : String(error);
 	const found = PERMISSION_TEXT.exec(text);
 	if (!found) return undefined;
-	const [, code, call, filePath] = found;
+	const [, code, call, paths] = found;
+	const filePath = paths.split("' -> '")[0];
+	// Name the file being saved, not the temp file that couldn't be made
+	const saved = filePath.replace(TEMP_FILE, '');
 	return permissionMessage(
-		VERBS[call] ?? 'use',
-		filePath.split("' -> '")[0],
+		saved === filePath ? (VERBS[call] ?? 'use') : 'write to',
+		saved,
 		code
 	);
+}
+
+/** Why a step failed: a permission error in plain words, else the error's own message */
+export function errorText(error: unknown): string {
+	return describePermissionError(error)?.message ?? (error as Error).message;
 }
 
 /**

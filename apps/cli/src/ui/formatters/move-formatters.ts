@@ -6,7 +6,7 @@
  *   Skipped 8 → 8 (same ID)
  *
  *   ✓ Moved 2 tasks from "backlog" to "sprint"
- *     Task 5 is now task 12 (5 was taken in sprint)
+ *     Task 5 is now task 12 (5 was already used in sprint)
  *   Next: taskgraph fix-dependencies --check, then fix-dependencies
  *
  *   ✗ Can't move tasks from "backlog" to "sprint": 1 dependency conflict
@@ -50,7 +50,7 @@ export function formatTagMove(
 		const oldId = String(id);
 		if (oldId === newId) continue;
 		lines.push(
-			`  Task ${terminalSafe(oldId)} is now task ${terminalSafe(newId)} ${theme.muted(`(${terminalSafe(oldId)} was taken in ${terminalSafe(toTag)})`)}`
+			`  Task ${terminalSafe(oldId)} is now task ${terminalSafe(newId)} ${theme.muted(`(${terminalSafe(oldId)} was already used in ${terminalSafe(toTag)})`)}`
 		);
 	}
 	if (droppedDependencies) {

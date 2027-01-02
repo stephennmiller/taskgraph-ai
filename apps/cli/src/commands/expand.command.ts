@@ -232,6 +232,15 @@ Examples:
 			clearInterval(ticker);
 			this.stopSpinner();
 
+			if (result.stoppedBy) {
+				displayError(result.stoppedBy, {
+					skipExit: true,
+					hint: aiErrorHint(result.stoppedBy)
+				});
+				process.exitCode = 1;
+				// The error says it all when nothing was expanded
+				if (result.expandedCount === 0) return;
+			}
 			console.log(
 				`${result.tasksToExpand > 0 ? '\n' : ''}${formatExpandAll(result)}`
 			);

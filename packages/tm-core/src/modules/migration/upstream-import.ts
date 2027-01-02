@@ -10,6 +10,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
+import { parseJson } from '../../common/utils/parse-json.js';
 import { writeProjectFile } from '../storage/adapters/file-storage/file-operations.js';
 import { stampTasksFileSchemaVersion } from '../storage/adapters/file-storage/schema-version.js';
 import { resolvesWithin } from './import-paths.js';
@@ -145,7 +146,7 @@ function readJson(file: string, shown: string): unknown {
 	if (!fs.existsSync(file)) return undefined;
 	const text = fs.readFileSync(file, 'utf8');
 	try {
-		return JSON.parse(text);
+		return parseJson(text);
 	} catch (error) {
 		throw new UpstreamImportError(
 			UPSTREAM_IMPORT_ERRORS.INVALID_JSON,

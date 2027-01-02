@@ -19,6 +19,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { isTaskComplete } from '../../../common/constants/index.js';
 import type { Task } from '../../../common/types/index.js';
+import { parseJson } from '../../../common/utils/parse-json.js';
 import { resolveSubtaskDependency } from '../../dependencies/subtask-dependency.js';
 import { normalizeTaskStatuses } from './legacy-status.js';
 
@@ -384,7 +385,7 @@ export function readArchiveSync(archivePath: string): ArchiveData {
 	}
 	if (content.trim() === '') return {};
 	try {
-		const parsed = JSON.parse(content);
+		const parsed = parseJson(content);
 		return parsed && typeof parsed === 'object' ? parsed : {};
 	} catch (error: any) {
 		throw new Error(`${archivePath} isn't valid JSON: ${error.message}`);
@@ -426,7 +427,7 @@ export function readArchivedIdsSync(
 function readTagSync(tasksPath: string, tag: string): unknown {
 	let data: unknown;
 	try {
-		data = JSON.parse(fs.readFileSync(tasksPath, 'utf8'));
+		data = parseJson(fs.readFileSync(tasksPath, 'utf8'));
 	} catch (error: any) {
 		if (error?.code === 'ENOENT' || error instanceof SyntaxError) return;
 		throw error;

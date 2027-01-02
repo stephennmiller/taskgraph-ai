@@ -10,6 +10,7 @@ import {
 	TASKGRAPH_STATE_FILE,
 	TASKGRAPH_TASKS_FILE
 } from '../../../common/constants/paths.js';
+import { parseJson } from '../../../common/utils/parse-json.js';
 import { resolveProjectRoot } from '../../../common/utils/project-root-finder.js';
 import { FileOperations } from '../../storage/adapters/file-storage/file-operations.js';
 import {
@@ -41,7 +42,7 @@ export async function takeMergeDriverOffer(
 		if (!attributes.includes(`merge=${MERGE_DRIVER_NAME}`)) return false;
 		const statePath = path.join(root, TASKGRAPH_STATE_FILE);
 		if (fs.existsSync(statePath)) {
-			const state = JSON.parse(fs.readFileSync(statePath, 'utf8'));
+			const state = parseJson(fs.readFileSync(statePath, 'utf8'));
 			if (state?.mergeDriverChecked === true) return false;
 		}
 		const missing = missingMergeDrivers(root);

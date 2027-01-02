@@ -7,7 +7,9 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
+import { errorText } from '../../common/errors/file-errors.js';
 import { runGitSync } from '../../common/utils/git-utils.js';
+import { parseJson } from '../../common/utils/parse-json.js';
 import { isInsideGitWorkTree } from '../git/merge-driver/merge-driver-files.js';
 import { writeProjectFile } from '../storage/adapters/file-storage/file-operations.js';
 import type { InitReport } from './claude-code.js';
@@ -38,7 +40,7 @@ function addPrepareScript(
 	if (!fs.existsSync(file)) return 'none';
 	try {
 		const text = fs.readFileSync(file, 'utf8');
-		const pkg = JSON.parse(text);
+		const pkg = parseJson(text);
 		const prepare = pkg.scripts?.prepare;
 		if (typeof prepare === 'string') {
 			return prepare.includes(INSTALL_COMMAND) ? 'present' : 'kept';
@@ -55,7 +57,7 @@ function addPrepareScript(
 	} catch (error) {
 		report(
 			'warn',
-			`Couldn't add the prepare script to package.json: ${(error as Error).message}`
+			`Couldn't add the prepare script to package.json: ${errorText(error)}`
 		);
 		return 'none';
 	}
@@ -181,10 +183,7 @@ export function installFileSizeHook(
 	try {
 		off = enableHooksPath(projectRoot);
 	} catch (error) {
-		report(
-			'warn',
-			`Couldn't turn on the pre-commit hook: ${(error as Error).message}`
-		);
+		report('warn', `Couldn't turn on the pre-commit hook: ${errorText(error)}`);
 		return { changes, hints };
 	}
 	if (off) {

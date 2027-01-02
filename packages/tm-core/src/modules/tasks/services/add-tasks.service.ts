@@ -13,6 +13,7 @@ import {
 } from '../../../common/errors/taskgraph-error.js';
 import type { IStorage } from '../../../common/interfaces/storage.interface.js';
 import type { Task } from '../../../common/types/index.js';
+import { parseJson } from '../../../common/utils/parse-json.js';
 import { AiConfig } from '../../ai/config-ai-host.js';
 import type { ConfigManager } from '../../config/managers/config-manager.js';
 import { findCycles } from '../../dependencies/dependency-graph.js';
@@ -60,7 +61,7 @@ export interface AddTasksResult {
 function parseList(json: string): ListedTask[] {
 	let data: unknown;
 	try {
-		data = JSON.parse(json);
+		data = parseJson(json);
 	} catch (error) {
 		throw withHint(
 			`The task list isn't valid JSON: ${(error as Error).message}`,

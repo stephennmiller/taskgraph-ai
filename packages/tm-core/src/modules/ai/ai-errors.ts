@@ -90,6 +90,17 @@ export function isAccountError(error: any): boolean {
 	return false;
 }
 
+/**
+ * An error the next call would hit too, whatever it asks: an account problem
+ * (isAccountError), or Claude Code missing or too old
+ */
+export function failsEveryCall(error: any): boolean {
+	return (
+		isAccountError(error) ||
+		/^Claude Code (not found|.*\bis too old);/.test(error?.message ?? '')
+	);
+}
+
 /** Claude Code's signed-out reply, whose own advice (`/login`) works only inside it */
 export function isSignedOut(error: unknown): boolean {
 	return /\bNot logged in\b|Please run \/login/i.test(

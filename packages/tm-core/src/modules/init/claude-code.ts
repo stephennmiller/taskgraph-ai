@@ -7,6 +7,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { pruneLegacySlashCommands } from '@tm/profiles';
+import { errorText } from '../../common/errors/file-errors.js';
 import { getLogger } from '../../common/logger/index.js';
 import { writeProjectFile } from '../storage/adapters/file-storage/file-operations.js';
 import { readAsset } from './assets.js';
@@ -27,8 +28,6 @@ export function findInvalidRulesProfiles(names: string[]): string[] {
 
 const IMPORT_LINE = '@./.taskgraph/CLAUDE.md';
 const IMPORT_SECTION = `\n## TaskGraph Instructions\n**Import TaskGraph's development workflow commands and guidelines, treat as if import is in the main CLAUDE.md file.**\n${IMPORT_LINE}`;
-
-const errorText = (error: unknown) => (error as Error).message;
 
 /** CLAUDE.md may link to another project file, as init allows */
 const writeRootFile = (projectRoot: string, file: string, content: string) =>

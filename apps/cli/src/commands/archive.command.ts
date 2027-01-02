@@ -165,15 +165,21 @@ Examples:
 		let failed = false;
 		try {
 			const tmCore = await this.openCore(options.project);
-			const { task, tag } = await tmCore.tasks.restore(taskId, {
-				tag: options.tag
-			});
+			const { task, tag, droppedDependencies } = await tmCore.tasks.restore(
+				taskId,
+				{ tag: options.tag }
+			);
 			if (options.format === 'json') {
-				printJson(neutralizeTaskData({ restored: true, tag, task }));
+				printJson(
+					neutralizeTaskData({ restored: true, tag, task, droppedDependencies })
+				);
 				return;
 			}
 			console.log(
-				formatRestoreResult({ id: task.id, title: task.title }, terminalWidth())
+				formatRestoreResult(
+					{ id: task.id, title: task.title, droppedDependencies },
+					terminalWidth()
+				)
 			);
 		} catch (error: unknown) {
 			failed = true;
