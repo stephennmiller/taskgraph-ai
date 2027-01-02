@@ -23,8 +23,8 @@ const body = (name: string) =>
 	readFileSync(join(commandsDir, `${name}.md`), 'utf-8');
 
 // The plugin is the only slash-command channel (#169): these files are canonical.
-// Each is named after the CLI command it runs (#884), except to-done. The
-// rest of the CLI has no slash command (#957)
+// Each is named after the CLI command it runs (#884), except to-done and
+// build. The // rest of the CLI has no slash command (#957)
 const EXPECTED_COMMANDS = [
 	'parse-prd',
 	'analyze-complexity',
@@ -39,6 +39,7 @@ const EXPECTED_COMMANDS = [
 	'help',
 	'set-status',
 	'to-done',
+	'build',
 	'update',
 	'note'
 ];
@@ -242,6 +243,25 @@ describe('taskgraph flags used in command bodies', () => {
 	});
 });
 
+describe('build', () => {
+	const text = body('build');
+
+	it('leaves status and commits to the main session', () => {
+		expect(text.replace(/\s+/g, ' ')).toContain(
+			'only you change task status and commit'
+		);
+		expect(
+			readFileSync(join(commandsDir, '../agents/task-executor.md'), 'utf-8')
+		).toContain("Don't run `set-status` or `note`, and don't commit");
+	});
+
+	it('picks only tasks nobody has started', () => {
+		expect(codeLines(text)).toContain(
+			'taskgraph list --ready --status pending'
+		);
+	});
+});
+
 describe('to-done', () => {
 	const body = readFileSync(join(commandsDir, 'to-done.md'), 'utf-8');
 
@@ -349,6 +369,7 @@ describe('command bodies run the CLI instead of asking for untracked data', () =
 	const RUNS: Record<string, string> = {
 		'add-task': 'add-task',
 		'analyze-complexity': 'analyze-complexity',
+		build: 'list',
 		expand: 'expand',
 		graph: 'graph',
 		init: 'init',
@@ -421,9 +442,10 @@ describe('command bodies run the CLI instead of asking for untracked data', () =
 		expect(names.filter((name) => !listed.has(name))).toEqual(REFERENCES);
 	});
 
-	it('every slash command but to-done is a CLI command', () => {
-		expect(
-			names.filter((name) => !flagsByCommand.has(name) && name !== 'to-done')
-		).toEqual([]);
+	it('every slash command but build and to-done is a CLI command', () => {
+		expect(names.filter((name) => !flagsByCommand.has(name)).sort()).toEqual([
+			'build',
+			'to-done'
+		]);
 	});
 });

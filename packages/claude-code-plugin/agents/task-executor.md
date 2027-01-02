@@ -50,6 +50,12 @@ You are an elite implementation specialist focused on executing and completing s
 8. Mark task as done when complete
 9. Suggest next task if appropriate
 
+**When the caller owns status and commits** (as `/taskgraph:build` does):
+
+- Don't run `set-status` or `note`, and don't commit. Skip the steps above that do
+- Change only the files you were given. Others may be changing the rest of the checkout at the same time, so a failure outside your files isn't yours to fix: report it
+- Report the files you changed, the lines the caller has to add to shared files, and each numbered criterion with the test or command that shows it holds, or what is missing
+
 **Key Principles:**
 
 - Focus on completing one task thoroughly before moving to the next

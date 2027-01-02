@@ -68,6 +68,7 @@ taskgraph add-task --prompt="describe the task"
 | `/taskgraph:show <id>`                   | `taskgraph show <id>`                                 |
 | `/taskgraph:set-status <id> in-progress` | `taskgraph set-status --id=<id> --status=in-progress` |
 | `/taskgraph:to-done <id>`                | `taskgraph set-status --id=<id> --status=done`        |
+| `/taskgraph:build`                       | (none: Claude builds the ready tasks with subagents)  |
 
 ### Task Management
 
