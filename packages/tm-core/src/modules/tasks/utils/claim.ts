@@ -3,11 +3,11 @@
  * sessions working the same tasks never get the same one.
  *
  * A claim sets the task (or subtask) `in-progress` and records who took it
- * and when in its metadata, under `claimedBy` and `claimedAt`, plus the
- * holding process as `claimPid` and `claimHost` when a long-lived process
- * (`loop --parallel`) holds it, and that run's worker as `claimWorkerPid`.
- * A Claude Code session's claim records its process as `claimSession`, and
+ * and when in its metadata, under `claimedBy` and `claimedAt`. A Claude Code session's claim records its process as `claimSession`, and
  * `claimVia: "set-status"` when `set-status in-progress` made it.
+ * `loop --parallel`, removed since, recorded its process as `claimPid` and
+ * `claimHost` and its worker's as `claimWorkerPid`; those are still read, so
+ * a task such a run left is picked up again.
  * claim-session.ts says which claims still hold.
  * A move that gives the work up (pending, blocked, deferred) clears them;
  * done, review and cancelled keep who and when as a record of who did it.
@@ -22,8 +22,6 @@ export interface TaskClaim {
 	task: Task;
 	claimedBy: string;
 	claimedAt: string;
-	/** Whose dead parallel run's claim this one took over; unset otherwise */
-	resumedFrom?: string;
 }
 
 const HOLDER_KEYS = [
@@ -114,50 +112,8 @@ export function releaseClaimIfGivenUp<
 
 /** Which tasks a claim may pick */
 export interface ClaimNextOptions {
-	/**
-	 * Only these top-level task IDs, in `next` order (for example one
-	 * parallel wave). Subtasks are never picked when this is set.
-	 */
-	among?: ReadonlySet<string>;
 	/** Never these top-level task IDs, nor their subtasks (taken on GitHub, #1228) */
 	except?: ReadonlySet<string>;
-	/**
-	 * The process that holds the claim for as long as the work runs. Once it
-	 * is gone, a later claim may take the task over. Leave unset for a
-	 * process that exits right after claiming: the claim then never goes stale.
-	 */
-	pid?: number;
 	/** The claiming session's process (ClaimSession.process), when known */
 	session?: string;
-}
-
-/**
- * Record the worker a parallel run spawned for top-level task `id` as
- * `claimWorkerPid`, while the task is still in-progress under the run's claim
- * (`claimedBy` and `claimPid`): the claim then stays live while the worker
- * runs, even if the run itself was killed (#1051)
- * @returns The changed tasks, or null when the claim isn't the run's any more
- */
-export function recordClaimWorkerIn(
-	tasks: Task[],
-	id: string,
-	holder: { claimedBy: string; claimPid: number },
-	workerPid: number
-): Task[] | null {
-	const index = tasks.findIndex((task) => String(task.id) === id);
-	const task = tasks[index];
-	if (
-		!task ||
-		task.status !== 'in-progress' ||
-		task.metadata?.claimedBy !== holder.claimedBy ||
-		task.metadata?.claimPid !== holder.claimPid
-	) {
-		return null;
-	}
-	const updated = [...tasks];
-	updated[index] = withMetadata(task, {
-		...task.metadata,
-		claimWorkerPid: workerPid
-	});
-	return updated;
 }

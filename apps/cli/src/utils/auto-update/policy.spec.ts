@@ -36,14 +36,6 @@ describe('autoUpdateSkipReason', () => {
 				explicit: true
 			})
 		).toBe('started by loop');
-		expect(
-			autoUpdateSkipReason({
-				argv,
-				env: { TASKGRAPH_PARALLEL_WORKER: '1' },
-				stdinIsTTY: true,
-				explicit: true
-			})
-		).toBe('started by a parallel worker');
 	});
 });
 

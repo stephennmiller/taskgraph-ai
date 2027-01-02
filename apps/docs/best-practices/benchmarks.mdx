@@ -80,25 +80,28 @@ The git-compatible VCS benchmark was not rerun on this build.
 ## Parallel
 
 **Toolbelt** is a PRD for 13 independent coreutils clones, scored against GNU
-coreutils 9.4 (21 cases). It compares two arms:
+coreutils 9.4 (21 cases). It compares building the parts side by side:
 
 - **Plain**: told to build the parts in parallel with subagents.
-- **Taskgraph**: runs `loop --parallel 3`. Between waves the harness merges
-  each finished branch and marks its task done, as a person would.
+- **`/taskgraph:build`**: `parse-prd` plans the tasks, then the session gives
+  each ready one to a subagent and closes and commits it.
 
-| Arm                      | Score  | Cost  | Time    |
-| ------------------------ | ------ | ----- | ------- |
-| Plain with subagents     | 18/21  | $1.16 | 2.7 min |
-| `loop --parallel 3`      | 0/21²  | $2.36 | 30 min  |
-| `loop --parallel 3 --merge` | 17/21 | $2.30 | 11 min |
+| Arm                  | Score | Cost   | Time     |
+| -------------------- | ----- | ------ | -------- |
+| Plain with subagents | 20/21 | $4.00  | 10.8 min |
+| `/taskgraph:build`   | 20/21 | $3.41² | 12.5 min |
 
-² Its build wrote `dist/src/cli.js` instead of `dist/cli.js`, so every case
-failed. With that one path fixed, it scored 20/21.
+² Without the planning, whose cost wasn't recorded (25,449 tokens). The time
+includes its 82 seconds.
 
-Without `--merge`, each of the 12 waves ran one task, because every tool task
-also edits `src/cli.ts` to register itself. The file guard held the other
-tasks back. With `--merge`, taskgraph merges each wave itself and resolves
-conflicts in shared files, so tasks run side by side.
+One run per arm, in January 2027. Both failed the same case. The plain build
+wrote 60 tests of its own and the `/taskgraph:build` one 463. The command's
+instructions were tightened after the run, which wasn't repeated.
+
+`/taskgraph:build` replaced `loop --parallel`, which ran one Claude Code
+process per task in its own worktree. In November 2026, on an older Sonnet, it
+scored 17/21 for $2.30 in 11 minutes with `--merge`, against 18/21 for $1.16 in
+2.7 minutes for plain subagents.
 
 ## Cost recheck
 
@@ -178,8 +181,8 @@ files. One run per row, on a different day from the uninterrupted runs.
   before the work is complete. Resumed with `--continue`, plain kept its score
   but cost almost three times as much; taskgraph cost 14% more, which made it
   about 30% cheaper than plain [after an interruption](#interrupted-at-8-minutes).
-- On independent parts, `loop --parallel --merge` came within a case of plain
-  subagents, at twice the cost and four times the time.
+- On independent parts, `/taskgraph:build` tied plain subagents on score, at
+  about the same cost and time.
 
 ## When to use it
 
@@ -192,12 +195,12 @@ What you get over plain Claude Code:
   task statuses and comes close to its uninterrupted score.
 - **A dependency graph you can inspect.** `taskgraph next` shows the first
   unblocked task, `graph` draws the tree and `why 7` says what blocks task 7.
-- **Unattended parallel builds.** `loop --parallel --merge` runs independent
-  tasks side by side and merges each wave itself.
+- **Parallel builds.** `/taskgraph:build` gives each ready task to its own
+  subagent and keeps the plan up to date as they finish.
 
 What it costs: no better scores, more money and time with one task per
 session (Shell and jq together scored 79/87 for $7.52 in 48 minutes, against
-80/87 for $4.61 in 37 minutes for plain), and slower parallel builds.
+80/87 for $4.61 in 37 minutes for plain).
 
 Use TaskGraph when a build is long enough that you will stop and resume it,
 or when you want the plan and its progress kept in the repo. For a build that

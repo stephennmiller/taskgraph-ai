@@ -26,7 +26,7 @@ const DEFAULT_ITERATION_TIMEOUT_MS = 60 * 60 * 1000;
 
 /**
  * TASKGRAPH_LOOP_TIMEOUT_MS, else an hour: how long a loop iteration may go
- * without output, or a `--parallel` task or conflict resolution may run
+ * without output
  */
 export const loopIterationTimeoutMs = () =>
 	timeoutFromEnv('TASKGRAPH_LOOP_TIMEOUT_MS', DEFAULT_ITERATION_TIMEOUT_MS);
@@ -35,10 +35,6 @@ export const CLAUDE_MISSING =
 	'Claude CLI is not installed. Install with: npm install -g @anthropic-ai/claude-code';
 export const DOCKER_MISSING =
 	'Docker is not installed. Install Docker Desktop to use --sandbox mode.';
-
-export function timeoutMessage(ms: number): string {
-	return `Claude didn't finish within ${formatTimeout(ms)} and was stopped. Set TASKGRAPH_LOOP_TIMEOUT_MS (milliseconds) to allow longer.`;
-}
 
 /** A loop iteration's limit counts from Claude's last output (#977) */
 export function silenceMessage(ms: number): string {

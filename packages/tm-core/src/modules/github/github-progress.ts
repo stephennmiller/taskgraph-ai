@@ -8,10 +8,7 @@
  */
 
 import path from 'node:path';
-import {
-	LOOP_CHILD_ENV,
-	PARALLEL_WORKER_ENV
-} from '../../common/constants/auto-update.js';
+import { LOOP_CHILD_ENV } from '../../common/constants/auto-update.js';
 import { TASKGRAPH_PROGRESS_FILE } from '../../common/constants/paths.js';
 import {
 	ERROR_CODES,
@@ -151,9 +148,7 @@ export class GitHubProgress {
 
 	/** A loop run's sessions leave their changes queued for the loop's end */
 	private get inLoop(): boolean {
-		return (
-			this.env[LOOP_CHILD_ENV] === '1' || this.env[PARALLEL_WORKER_ENV] === '1'
-		);
+		return this.env[LOOP_CHILD_ENV] === '1';
 	}
 
 	private tagOf(tag?: string): string {

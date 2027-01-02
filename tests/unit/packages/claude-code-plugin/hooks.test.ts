@@ -132,12 +132,12 @@ describe('plugin hooks.json', () => {
 		);
 	});
 
-	it('primes the project TASKGRAPH_PROJECT_ROOT names, as in a loop --parallel worktree', () => {
+	it('primes the project TASKGRAPH_PROJECT_ROOT names, from another folder', () => {
 		const main = project('tg-hook-main-');
-		const worktree = tempDir('tg-hook-worktree-');
+		const elsewhere = tempDir('tg-hook-elsewhere-');
 		const bin = fakeCli('echo "args: $*"');
 
-		const result = runHook(sessionStart, worktree, bin, {
+		const result = runHook(sessionStart, elsewhere, bin, {
 			env: { TASKGRAPH_PROJECT_ROOT: main }
 		});
 

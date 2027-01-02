@@ -19,7 +19,7 @@ import {
 } from './services/task-restructure.js';
 import type { TaskService } from './services/task-service.js';
 import { normalizeAssignee } from './utils/assignee.js';
-import { recordClaimWorkerIn, type TaskClaim } from './utils/claim.js';
+import type { TaskClaim } from './utils/claim.js';
 import {
 	appendNote,
 	lastNote,
@@ -124,10 +124,7 @@ export class TaskEditCommands {
 	/**
 	 * Pick the next task nobody has started, set it in-progress and record who
 	 * claimed it, in one locked write. Setting it back to pending clears the
-	 * claim. `among` limits the pick to those top-level task IDs (one
-	 * parallel wave, say). `pid` is the process holding the claim while it
-	 * works (see ClaimNextOptions); once it dies, a later claim resumes the
-	 * task. `assignee`, a GitHub login, is given the claimed task unless
+	 * claim. `except` skips those top-level task IDs. `assignee`, a GitHub login, is given the claimed task unless
 	 * someone is assigned to it already.
 	 * @returns The claim, or null when no task is ready
 	 */
@@ -135,9 +132,7 @@ export class TaskEditCommands {
 		options: {
 			tag?: string;
 			claimant?: string;
-			among?: ReadonlySet<string>;
 			except?: ReadonlySet<string>;
-			pid?: number;
 			assignee?: string;
 		} = {}
 	): Promise<TaskClaim | null> {
@@ -148,7 +143,7 @@ export class TaskEditCommands {
 		const claim = await this.taskService.claimNextTask(
 			options.tag,
 			options.claimant,
-			{ among: options.among, except: options.except, pid: options.pid }
+			{ except: options.except }
 		);
 		if (!claim || !options.assignee || claim.task.assignee) return claim;
 		const { assignee } = await this.assign(
@@ -158,26 +153,6 @@ export class TaskEditCommands {
 			{ keepExisting: true }
 		);
 		return { ...claim, task: { ...claim.task, assignee } };
-	}
-
-	/**
-	 * Record the worker a claim's holding process (`claimPid`) spawned for
-	 * top-level task `taskId`, so the claim stays live while the worker runs
-	 * even if the holder dies. One locked write, made only while the task is
-	 * still in-progress under that claim.
-	 * @returns Whether it was recorded
-	 */
-	async recordClaimWorker(
-		taskId: string,
-		holder: { claimedBy: string; claimPid: number },
-		workerPid: number,
-		tag?: string
-	): Promise<boolean> {
-		const { result } = await this.taskService.modifyTasks((tasks) => {
-			const updated = recordClaimWorkerIn(tasks, taskId, holder, workerPid);
-			return { tasks: updated, result: updated !== null };
-		}, tag);
-		return result;
 	}
 
 	/**

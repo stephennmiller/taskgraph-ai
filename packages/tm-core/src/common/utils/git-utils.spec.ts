@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { gitRef, runGit, runGitSync } from './git-utils.js';
+import { runGit, runGitSync } from './git-utils.js';
 
 describe('runGit', () => {
 	let repo: string;
@@ -64,16 +64,5 @@ describe('runGit', () => {
 		});
 
 		await expect(failure).rejects.toMatchObject({ killed: true });
-	});
-});
-
-describe('gitRef', () => {
-	it('refuses a ref git would read as an option', () => {
-		expect(() => gitRef('--output=/tmp/pwned')).toThrow(/starts with "-"/);
-		expect(() => gitRef('-D')).toThrow(/starts with "-"/);
-	});
-
-	it('passes an ordinary ref through', () => {
-		expect(gitRef('taskgraph/task-1')).toBe('taskgraph/task-1');
 	});
 });

@@ -275,7 +275,6 @@ describe('LoopService', () => {
 					TASKGRAPH_LOOP_CHILD: '1',
 					TASKGRAPH_SKIP_AUTO_UPDATE: '1'
 				});
-				expect(env?.TASKGRAPH_PARALLEL_WORKER).toBeUndefined();
 			});
 		});
 

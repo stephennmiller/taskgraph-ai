@@ -56,10 +56,11 @@ import { wrapLine } from '../layout/helpers.js';
 import { theme } from '../theme.js';
 import {
 	formatNothingReady,
-	formatOutageNext
+	formatOutageNext,
+	formatSetAside
 } from './loop-stop-formatters.js';
 import { terminalSafe } from './markdown-formatters.js';
-import { fit, formatSetAside, plural } from './parallel-loop-formatters.js';
+import { fit, plural } from './text-formatters.js';
 import { formatLoopSpend, modelSetting } from './usage-formatters.js';
 
 const NBSP = '\u00a0';
@@ -79,26 +80,19 @@ const spendFacts = (spend: Parameters<typeof formatLoopSpend>[0]) =>
  * The words of loop's consent: what it says above the question, what "no"
  * and Ctrl-C print, and the error and hint where there's no terminal to ask
  * on. Every line fits 80 columns.
- * @param parallel - The --parallel count; such a run has no sandbox to suggest
  */
-export function formatLoopConsent(parallel?: number) {
-	const single = parallel === undefined;
+export function formatLoopConsent() {
 	return {
 		statement: [
-			single
-				? 'loop runs Claude Code with permission prompts off.'
-				: `loop runs up to ${parallel} Claude Code processes at once, with permission prompts off.`,
-			`${single ? 'It' : 'Each'} can read, edit and run anything in this project without asking.`
+			'loop runs Claude Code with permission prompts off.',
+			'It can read, edit and run anything in this project without asking.'
 		].join('\n'),
 		question: 'Allow that here?',
-		cancelled: single
-			? 'Cancelled; nothing ran. To run in Docker instead, pass --sandbox'
-			: 'Cancelled; no tasks were claimed',
+		cancelled:
+			'Cancelled; nothing ran. To run in Docker instead, pass --sandbox',
 		error:
 			"loop needs your approval to turn Claude Code's permission prompts off",
-		hint: single
-			? 'Pass `--trust` to allow that here, or `--sandbox` to run in Docker'
-			: 'Pass `--trust` to allow that here'
+		hint: 'Pass `--trust` to allow that here, or `--sandbox` to run in Docker'
 	};
 }
 

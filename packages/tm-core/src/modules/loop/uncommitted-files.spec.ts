@@ -1,5 +1,5 @@
 /**
- * @fileoverview TaskWorktrees.changedFiles against a real git repository:
+ * @fileoverview uncommittedFiles against a real git repository:
  * what an interrupted loop task left uncommitted (#998)
  */
 
@@ -8,9 +8,9 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { TaskWorktrees } from './task-worktrees.js';
+import { parsePorcelainPaths, uncommittedFiles } from './uncommitted-files.js';
 
-describe('TaskWorktrees.changedFiles', () => {
+describe('uncommittedFiles', () => {
 	let root: string;
 	let project: string;
 	const git = (...args: string[]) =>
@@ -43,7 +43,8 @@ describe('TaskWorktrees.changedFiles', () => {
 		write('app/.taskgraph/progress.txt');
 		write('outside.ts');
 
-		const files = await new TaskWorktrees(project).changedFiles(
+		const files = await uncommittedFiles(
+			project,
 			path.join(project, '.taskgraph/progress.txt')
 		);
 
@@ -55,7 +56,8 @@ describe('TaskWorktrees.changedFiles', () => {
 		git('commit', '-qm', 'untrack state');
 		write('app/a.ts', 'edited\n');
 
-		const files = await new TaskWorktrees(project).changedFiles(
+		const files = await uncommittedFiles(
+			project,
 			path.join(project, '.taskgraph/progress.txt')
 		);
 
@@ -64,9 +66,28 @@ describe('TaskWorktrees.changedFiles', () => {
 
 	it('is empty for a clean tree', async () => {
 		expect(
-			await new TaskWorktrees(project).changedFiles(
+			await uncommittedFiles(
+				project,
 				path.join(project, '.taskgraph/progress.txt')
 			)
 		).toEqual([]);
+	});
+});
+
+describe('parsePorcelainPaths', () => {
+	it('lists each changed path, skipping the source of a rename', () => {
+		const output = [
+			' M src/a.ts',
+			'R  src/new.ts',
+			'src/old.ts',
+			'A  name with spaces.md',
+			''
+		].join('\0');
+
+		expect(parsePorcelainPaths(output)).toEqual([
+			'src/a.ts',
+			'src/new.ts',
+			'name with spaces.md'
+		]);
 	});
 });

@@ -9,7 +9,7 @@ import type { Task, TaskStatus } from '../../common/types/index.js';
 const FINISHED_STATUSES = statusesWhere('finished');
 
 /** Whether a task in this status counts as completed by the loop */
-export const isFinishedStatus = (status: TaskStatus | undefined): boolean =>
+const isFinishedStatus = (status: TaskStatus | undefined): boolean =>
 	FINISHED_STATUSES.includes(status as TaskStatus);
 
 /** Each task's and subtask's status, keyed `3` and `3.2` */

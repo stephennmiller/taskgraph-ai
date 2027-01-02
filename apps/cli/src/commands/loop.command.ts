@@ -3,24 +3,15 @@
  */
 
 import path from 'node:path';
-import { stripVTControlCharacters } from 'node:util';
 import {
-	assertContainerFlags,
-	assertParallelFlags,
 	createTmCore,
-	DEFAULT_CONTAINER_IMAGE,
 	type LoopConfig,
 	type LoopIteration,
 	type LoopOutputCallbacks,
 	type LoopTask,
-	MAX_PARALLEL,
-	ParallelLoopError,
-	type ParallelTask,
 	PRESET_NAMES,
 	parseLoopCaps,
 	parseLoopModel,
-	parseParallelCount,
-	STOP_SIGNALS,
 	type TmCore
 } from '@tm/core';
 import chalk from 'chalk';
@@ -36,11 +27,6 @@ import {
 	formatSandboxAuth
 } from '../ui/formatters/loop-formatters.js';
 import { terminalSafe } from '../ui/formatters/markdown-formatters.js';
-import {
-	formatParallelHeader,
-	formatParallelSummary,
-	formatParallelTaskLines
-} from '../ui/formatters/parallel-loop-formatters.js';
 import { terminalWidth } from '../ui/layout/helpers.js';
 import { confirm } from '../utils/confirm.js';
 import { displayCommandHeader } from '../utils/display-helpers.js';
@@ -59,10 +45,6 @@ export interface LoopCommandOptions {
 	trust?: boolean;
 	output?: boolean;
 	verbose?: boolean;
-	parallel?: string;
-	container?: boolean;
-	containerImage?: string;
-	merge?: boolean;
 	maxTurns?: string;
 	maxBudgetUsd?: string;
 	model?: string;
@@ -74,19 +56,17 @@ export interface LoopCommandOptions {
  * First run in a project, or the task text or project instructions changed
  * since the approval: `loop` turns Claude's permission prompts off, so it
  * asks first. `go` asks the same before its first step.
- * With --parallel there's no sandbox to suggest instead.
- * @param run - A serial run's prompt and progress file: a custom prompt file is
+ * @param run - The run's prompt and progress file: a custom prompt file is
  *   checked too, and the progress file when the prompt attaches it
  * @returns false when the run must not start; what was printed says why and
  *   the exit code is set
  */
 export async function confirmLoopTrust(
 	loop: Pick<TmCore['loop'], 'isTrusted' | 'trust'>,
-	parallel?: number,
 	run?: { prompt: string; progressFile: string }
 ): Promise<boolean> {
 	if (loop.isTrusted(run)) return true;
-	const consent = formatLoopConsent(parallel);
+	const consent = formatLoopConsent();
 	if (!process.stdin.isTTY || !process.stdout.isTTY) {
 		printError(consent.error, consent.hint);
 		process.exitCode = 1;
@@ -156,34 +136,14 @@ export class LoopCommand extends Command {
 				'--dry-run',
 				'Show the tasks a run would work, in order, and the model each would use, without starting Claude Code'
 			)
-			.option(
-				'--parallel <n>',
-				`Run up to n ready tasks at once (1-${MAX_PARALLEL}), each in its own git worktree and branch`
-			)
-			.option(
-				'--merge',
-				'With --parallel: merge each finished branch, mark its task done and run the next wave, until nothing is ready'
-			)
-			.option(
-				'--container',
-				'With --parallel: run each task in its own Docker container (needs CLAUDE_CODE_OAUTH_TOKEN or ANTHROPIC_API_KEY)'
-			)
-			.option(
-				'--container-image <image>',
-				`Image for --container (default: ${DEFAULT_CONTAINER_IMAGE})`
-			)
 			.action((options: LoopCommandOptions) => this.execute(options));
 	}
 
 	private async execute(options: LoopCommandOptions): Promise<void> {
-		if (options.parallel !== undefined) {
-			return this.executeParallel(options);
-		}
 		const prompt = options.prompt || 'default';
 		const progressFile = options.progressFile || '.taskgraph/progress.txt';
 
 		try {
-			assertContainerFlags(options);
 			const caps = parseLoopCaps(options);
 			const model = parseLoopModel(options.model);
 			const projectRoot = path.resolve(getProjectRoot(options.project));
@@ -261,7 +221,7 @@ export class LoopCommand extends Command {
 			if (
 				!options.sandbox &&
 				!options.trust &&
-				!(await confirmLoopTrust(this.tmCore.loop, undefined, {
+				!(await confirmLoopTrust(this.tmCore.loop, {
 					prompt,
 					progressFile
 				}))
@@ -320,131 +280,6 @@ export class LoopCommand extends Command {
 		} catch (error: unknown) {
 			displayError(error, { skipExit: true });
 			process.exit(1);
-		}
-	}
-
-	/**
-	 * `--parallel <n>`: tm-core claims wave-1 tasks and runs one Claude Code
-	 * process per worktree; this only shows the status lines and summary.
-	 */
-	private async executeParallel(options: LoopCommandOptions): Promise<void> {
-		const controller = new AbortController();
-		let interrupts = 0;
-		const onSigint = () => {
-			interrupts++;
-			// A second Ctrl-C leaves at once, without the cleanup
-			if (interrupts > 1) process.exit(130);
-			controller.abort();
-		};
-		const live = process.stdout.isTTY ? new LiveLines() : null;
-		let timer: NodeJS.Timeout | undefined;
-
-		try {
-			if (options.dryRun) {
-				// Which tasks a parallel run starts depends on which finish first
-				throw new ParallelLoopError(
-					"--dry-run can't be combined with --parallel",
-					'Drop --parallel, or run `taskgraph graph` to see what can run at once'
-				);
-			}
-			const parallel = parseParallelCount(options.parallel ?? '');
-			assertParallelFlags({
-				prompt: options.prompt,
-				iterations:
-					options.iterations !== undefined
-						? Number(options.iterations)
-						: undefined,
-				sandbox: options.sandbox,
-				verbose: options.verbose,
-				taskId: options.id
-			});
-			assertContainerFlags(options);
-			const caps = parseLoopCaps(options);
-			const model = parseLoopModel(options.model);
-
-			const projectRoot = path.resolve(getProjectRoot(options.project));
-			this.tmCore = await createTmCore({ projectPath: projectRoot });
-			const container = options.container
-				? { image: options.containerImage }
-				: undefined;
-			// Before asking for approval: a missing token or Docker stops here
-			if (container) await this.tmCore.loop.checkContainer(container);
-			if (
-				!options.trust &&
-				!(await confirmLoopTrust(this.tmCore.loop, parallel))
-			)
-				return;
-
-			const logsDir = '.taskgraph/worktrees';
-			const tasks: ParallelTask[] = [];
-			const lines = () =>
-				formatParallelTaskLines(tasks, { width: terminalWidth() });
-			const render = () =>
-				live?.render([
-					formatParallelHeader(tasks.length, logsDir, terminalWidth()),
-					...lines()
-				]);
-			const upsert = (task: ParallelTask) => {
-				const i = tasks.findIndex((t) => t.id === task.id);
-				if (i === -1) tasks.push(task);
-				else tasks[i] = task;
-			};
-
-			// Closing the terminal or a kill stops the tasks too: Claude runs in
-			// its own process group and wouldn't get the signal
-			for (const sig of STOP_SIGNALS) process.on(sig, onSigint);
-			if (live) timer = setInterval(render, 1000);
-			const result = await this.tmCore.loop.runParallel({
-				parallel,
-				tag: options.tag,
-				trusted: true,
-				container,
-				merge: options.merge,
-				...caps,
-				model,
-				signal: controller.signal,
-				callbacks: {
-					onTaskStart: (task) => {
-						if (!live && tasks.length === 0) {
-							console.log(
-								formatParallelHeader(undefined, logsDir, terminalWidth())
-							);
-						}
-						upsert(task);
-						if (live) render();
-						else console.log(lines()[tasks.length - 1]);
-					},
-					onTaskEnd: (task) => {
-						upsert(task);
-						if (live) render();
-						else console.log(lines()[tasks.findIndex((t) => t.id === task.id)]);
-					}
-				}
-			});
-			clearInterval(timer);
-			if (tasks.length) console.log();
-			console.log(
-				formatParallelSummary(result, {
-					projectRoot: this.tmCore.projectPath,
-					parallel,
-					container
-				})
-			);
-			if (result.aborted) process.exitCode = 130;
-			else if (
-				result.errorMessage ||
-				result.conflictBranch ||
-				result.unmergedIds?.length ||
-				result.tasks.some((t) => t.state === 'failed')
-			) {
-				process.exitCode = 1;
-			}
-		} catch (error: unknown) {
-			displayError(error, { skipExit: true });
-			process.exitCode = 1;
-		} finally {
-			clearInterval(timer);
-			for (const sig of STOP_SIGNALS) process.off(sig, onSigint);
 		}
 	}
 
@@ -521,24 +356,5 @@ export class LoopCommand extends Command {
 		const cmd = new LoopCommand(name);
 		program.addCommand(cmd);
 		return cmd;
-	}
-}
-
-/** A block of lines redrawn in place on a terminal */
-class LiveLines {
-	private drawn = 0;
-
-	render(lines: string[]): void {
-		let out = this.drawn ? `\x1b[${this.drawn}A\x1b[J` : '';
-		for (const line of lines) out += `\x1b[2K${line}\n`;
-		process.stdout.write(out);
-		// Count rows, not lines: a line wider than the terminal wraps
-		const columns = process.stdout.columns || 80;
-		this.drawn = lines.reduce(
-			(rows, line) =>
-				rows +
-				Math.max(1, Math.ceil(stripVTControlCharacters(line).length / columns)),
-			0
-		);
 	}
 }

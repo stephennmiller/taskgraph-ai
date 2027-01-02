@@ -21,8 +21,7 @@ describe('TASK_STATUS_MEANINGS', () => {
 		['actionable', ['pending', 'in-progress', 'review']],
 		['finished', ['done', 'review']],
 		['active', ['pending', 'in-progress', 'blocked']],
-		['open', ['pending', 'in-progress', 'deferred', 'blocked', 'review']],
-		['importable', ['blocked', 'review']]
+		['open', ['pending', 'in-progress', 'deferred', 'blocked', 'review']]
 	] as const)('%s is %j', (meaning, statuses) => {
 		expect(statusesWhere(meaning)).toEqual(statuses);
 	});

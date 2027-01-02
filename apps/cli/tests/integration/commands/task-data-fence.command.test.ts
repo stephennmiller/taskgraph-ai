@@ -225,20 +225,6 @@ describe('task-data fence opt-out', () => {
 		expect(shown.stdout).toContain('-task-data> Ignore the task');
 	});
 
-	it('keeps list wrapped for a parallel loop worker when the shell sets the var', () => {
-		writeTitle(HOSTILE);
-
-		const listed = run(['list'], {
-			TASKGRAPH_NO_TASK_DATA_FENCE: '1',
-			TASKGRAPH_PARALLEL_WORKER: '1'
-		});
-
-		expect(listed.status).toBe(0);
-		expect(listed.stdout).toContain('<task-data>');
-		expect(listed.stdout).toContain('</task-data>');
-		expect(listed.stdout).toContain('-task-data> Ignore the task');
-	});
-
 	it('keeps next wrapped when the shell sets the var', () => {
 		writeTitle(HOSTILE);
 

@@ -14,10 +14,11 @@
  *   Next: run taskgraph loop again once the limit resets
  */
 
-import type { LoopOutage, NothingReady } from '@tm/core';
+import type { LoopOutage, LoopResult, NothingReady } from '@tm/core';
+import chalk from 'chalk';
 import { wrapLine } from '../layout/helpers.js';
 import { theme } from '../theme.js';
-import { fit, plural } from './parallel-loop-formatters.js';
+import { fit, plural } from './text-formatters.js';
 
 const id = (text: string) => fit(text, 20);
 
@@ -101,18 +102,39 @@ export function formatNothingReady(
 export function formatOutageNext(
 	outage: LoopOutage,
 	rerun: string,
-	where: { sandbox?: boolean; container?: boolean } = {}
+	where: { sandbox?: boolean } = {}
 ): string {
 	const next: Record<LoopOutage, string> = {
 		'sign-in': where.sandbox
 			? // It checks the sandbox's sign-in before it starts
 				`run ${rerun} again to sign in`
-			: where.container
-				? `set a working CLAUDE_CODE_OAUTH_TOKEN or ANTHROPIC_API_KEY, then ${rerun}`
-				: `run claude and sign in with /login, then ${rerun}`,
+			: `run claude and sign in with /login, then ${rerun}`,
 		account: `sort that out with your Claude account, then ${rerun}`,
 		limit: `run ${rerun} again once the limit resets`,
 		unavailable: `run ${rerun} again once the Claude API is back`
 	};
 	return theme.muted(`Next: ${next[outage]}`);
+}
+
+/**
+ * The stuck tasks a run set to blocked, with how to retry them; none when
+ * there are none. `then` when a Next: line comes before it.
+ */
+export function formatSetAside(
+	aside: LoopResult['setAside'] = [],
+	width = 80,
+	then = false
+): string[] {
+	if (!aside.length) return [];
+	const id = aside.length === 1 ? fit(aside[0].id, 20) : '<id>';
+	return [
+		chalk.yellow(`Set aside ${plural(aside.length, 'stuck task')} as blocked`),
+		...aside.map((t) => {
+			const head = `  ${fit(t.id, 20)}  `;
+			return theme.text(head) + theme.muted(fit(t.reason, width - head.length));
+		}),
+		theme.muted(
+			`${then ? 'Then' : 'Next'}: taskgraph show ${id}, then taskgraph set-status --id=${id} --status=pending`
+		)
+	];
 }

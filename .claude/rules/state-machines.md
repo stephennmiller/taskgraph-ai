@@ -29,14 +29,11 @@ Paths are under `packages/tm-core/src/modules/` unless they say otherwise.
 | 5   | tasks.json write            | lock file, temp file              |
 | 6   | File format                 | shape of tasks.json               |
 | 7   | Serial loop run             | locals in `LoopService.run`       |
-| 8   | Parallel task               | `ParallelTask.state`, `outcome`   |
-| 9   | Merge waves                 | `runMergingWaves`                 |
-| 10  | Loop trust                  | trust file, hash per project      |
-| 11  | Task worktree               | git, recorded branch tip          |
-| 12  | GitHub link                 | `metadata.github`                 |
-| 13  | Auto-update                 | cache file, `update.lock`         |
+| 8   | Loop trust                  | trust file, hash per project      |
+| 9   | GitHub link                 | `metadata.github`                 |
+| 10  | Auto-update                 | cache file, `update.lock`         |
 
-Machines 7 to 11 (the loop) are in
+Machines 7 and 8 (the loop) are in
 [state-machines-loop.md](state-machines-loop.md).
 
 ## 1. Task status
@@ -46,7 +43,7 @@ States: `pending`, `in-progress`, `review`, `blocked`, `deferred`, `done`,
 
 What each status means is one table, `TASK_STATUS_MEANINGS` in
 `common/constants/index.ts`. Every status set (complete, pickable,
-actionable, finished, active, open, importable) is derived from it. Never
+actionable, finished, active, open) is derived from it. Never
 write a status list or set by hand. A complete status satisfies a dependency
 and counts toward progress; `next` and claims offer only pickable ones; the
 loop counts a finished task as handled.
@@ -75,7 +72,7 @@ Guards and side effects:
   returned (#1102).
 - `update-task` and `update-subtask` never change a status, except that
   a rewrite that adds or drops subtasks settles the parent (section 2). Only
-  `set-status`, the loop, GitHub pull and the parallel runner do.
+  `set-status`, the loop and GitHub pull do.
 
 Invariants:
 
@@ -162,9 +159,9 @@ isn't readable during the merge.
 
 A claim marks who is working on an in-progress task:
 `metadata.claimedBy` and `metadata.claimedAt` (`tasks/utils/claim.ts`).
-A parallel run also records its own `claimPid` and `claimHost`, and the
-worker it spawned as `claimWorkerPid` (with `--container`, the docker
-client). The claim is stale once the run and the worker are both gone.
+Older versions' `loop --parallel` also recorded its process as `claimPid`
+and `claimHost`, and its worker as `claimWorkerPid`. Nothing writes those
+now, but they are read: such a claim is stale once both are gone.
 A Claude Code session's claim (`next --claim`, or `set-status in-progress`,
 which adds `claimVia: "set-status"`) records that Claude Code as
 `claimSession`, `<CLAUDE_PID>@<host hash>`, and is stale once it is gone
@@ -172,17 +169,15 @@ which adds `claimVia: "set-status"`) records that Claude Code as
 
 | From      | Event                                | To                   |
 | --------- | ------------------------------------ | -------------------- |
-| unclaimed | `next --claim`, parallel runner      | claimed, in-progress |
+| unclaimed | `next --claim`                       | claimed, in-progress |
 | unclaimed | session's `set-status in-progress`   | claimed, in-progress |
 | claimed   | another session's `in-progress`      | kept, `heldBy` told  |
 | claimed   | `set-status in-progress --force`     | taken over           |
 | stale     | session's `set-status in-progress`   | taken over           |
 | stale     | the resumed session's `prime`        | claimed, new process |
-| claimed   | parallel runner spawns the worker    | worker recorded      |
-| stale     | `next --claim`, parallel runner      | taken over           |
+| stale     | `next --claim`                       | taken over           |
 | claimed   | status to pending, blocked, deferred | unclaimed            |
 | claimed   | status to done, review, cancelled    | who and when kept    |
-| claimed   | settle: abort, failure, no work      | unclaimed            |
 
 Invariants:
 
@@ -192,17 +187,15 @@ Invariants:
   that a live claim holds for another claimant or another live process.
 - Any status change drops `claimPid`/`claimHost`/`claimWorkerPid`/
   `claimSession`, so a reopened task never looks like a dead run's.
-- The worker is recorded in one locked write, only while the task is still
-  in-progress under the same `claimedBy` and `claimPid`.
 - A `next --claim` that names no process, or one on another host, is never
   stale.
 - A `set-status` claim is made only when `CLAUDE_PID` is known (not at a
   terminal or in an older Claude Code), and holds only while that
   process is seen alive on this host. Anything uncertain counts as free: a
   wrong claim would hide work someone left.
-- `prime` and the hooks leave out only what another session or parallel run
-  is seen to hold, and only when a session asks. A person, and a session a
-  loop started, sees every task.
+- `prime` and the hooks leave out only what another session is seen to hold,
+  and only when a session asks. A person, and a session a loop started, sees
+  every task.
 - Same `CLAUDE_PID`, new session ID (`/clear`): still the same holder.
 - Same session ID, new `CLAUDE_PID` (`claude --resume`): `prime`, which the
   hooks run, puts the new process on the session's stale claims
@@ -309,12 +302,12 @@ fixed order ending with `id`, and a tag's metadata holds no
 `git merge` (GitHub) merges edits and appends cleanly (#1209).
 `taskgraph format` (`formatTasksFile`) saves every tag unchanged through
 `mutateTags`, so a project can commit a layout change on its own; `--check`
-writes nothing and exits 1 when that save would change the file (#1225). The git merge driver
-(`git/merge-driver/merge-tasks-json.ts`) is a pure three-way merge that
-matches tasks by ID; an ID both sides added is renumbered on the incoming
+writes nothing and exits 1 when that save would change the file (#1225). The git
+merge driver (`git/merge-driver/merge-tasks-json.ts`) is a pure three-way
+merge that matches tasks by ID; an ID both sides added is renumbered on the incoming
 side with its references.
 
-## 12. GitHub link
+## 9. GitHub link
 
 `github/`. A task's `metadata.github` holds the issue number,
 `lastPushedStatus`, `bodyHash`, assignee, an `includeDetails` flag (the
@@ -360,7 +353,7 @@ the passes never makes a pull revert the task (#1041).
 A removed task's ID is never handed to a new task (machine 4), so link
 recovery by `(tag, id)` can't adopt another task's issue (#1040).
 
-## 13. Auto-update
+## 10. Auto-update
 
 `apps/cli/src/utils/auto-update/`: check (cached for an hour, ten minutes
 after a failure), take `update.lock` (`O_EXCL`, a stale lock is taken

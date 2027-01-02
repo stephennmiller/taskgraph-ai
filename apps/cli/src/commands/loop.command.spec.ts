@@ -21,12 +21,6 @@ vi.mock('@tm/core', async (importOriginal) => {
 		createTmCore: vi.fn(),
 		PRESET_NAMES: actual.PRESET_NAMES,
 		// Flag checks are tm-core logic the command relies on: use the real ones
-		MAX_PARALLEL: actual.MAX_PARALLEL,
-		ParallelLoopError: actual.ParallelLoopError,
-		assertParallelFlags: actual.assertParallelFlags,
-		assertContainerFlags: actual.assertContainerFlags,
-		DEFAULT_CONTAINER_IMAGE: actual.DEFAULT_CONTAINER_IMAGE,
-		parseParallelCount: actual.parseParallelCount,
 		parseLoopCaps: actual.parseLoopCaps,
 		parseLoopModel: actual.parseLoopModel,
 		// So is making task text safe to print

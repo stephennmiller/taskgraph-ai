@@ -102,8 +102,7 @@ function requireProject(_hookedCommand: Command, actionCommand: Command) {
 	const root = resolveProjectRoot(explicitRoot ?? undefined);
 	if (isTaskGraphProject(root)) return;
 
-	// A --project inside the variable's worktrees resolves to the variable's project
-	if (explicitRoot === root) {
+	if (explicitRoot) {
 		printError(
 			`No TaskGraph project at ${explicitRoot}`,
 			// An old script's `loop -p tdd` or `add-subtask -p 5` lands here (#882);
@@ -264,7 +263,7 @@ export async function runCLI(argv: string[] = process.argv): Promise<void> {
 		// `upgrade` installs itself. A startup install would run twice.
 		const explicitUpgrade = argv[2] === 'upgrade';
 		// Notify only, unless the user opted in. Never install or ask from a
-		// script, CI, JSON, or a process `loop` / a parallel worker started.
+		// script, CI, JSON, or a process `loop` started.
 		if (!explicitUpgrade && autoUpdateSkipReason({ argv }) === null) {
 			const updateInfo = await checkForUpdate(TASKGRAPH_VERSION);
 			if (updateInfo.needsUpdate) {

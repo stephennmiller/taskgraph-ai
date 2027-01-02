@@ -270,6 +270,22 @@ describe('formatCommanderError', () => {
 		).toBe(hint);
 	});
 
+	it.each(['--parallel', '--merge', '--container', '--container-image'])(
+		'says loop %s was removed and what does its work now',
+		(flag) => {
+			expect(
+				describeCommanderError(`error: unknown option '${flag}'`, 'loop')
+			).toEqual({
+				message: `loop ${flag} was removed`,
+				hint: 'To build ready tasks side by side, run `/taskgraph:build` in Claude Code'
+			});
+			expect(
+				describeCommanderError(`error: unknown option '${flag}'`, 'list')
+					.message
+			).toBe(`Unknown option '${flag}'`);
+		}
+	);
+
 	it.each([
 		['movee', 'one of move, note', 'Did you mean `taskgraph move`?'],
 		['xit', 'init', DAILY_COMMANDS_HINT],

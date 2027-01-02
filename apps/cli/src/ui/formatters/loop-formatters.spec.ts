@@ -32,22 +32,19 @@ describe('formatLoopConsent (#1146)', () => {
 	// `? ` before the question and ` (y/N)` after it, as inquirer draws them
 	const asked = (question: string) => `? ${question} (y/N)`;
 
-	it.each([undefined, 10])(
-		'fits every line in 80 columns (--parallel %s)',
-		(parallel) => {
-			const consent = formatLoopConsent(parallel);
+	it('fits every line in 80 columns', () => {
+		const consent = formatLoopConsent();
 
-			for (const line of [
-				...consent.statement.split('\n'),
-				asked(consent.question),
-				consent.cancelled,
-				`✗ ${consent.error}`,
-				`  ${consent.hint.replaceAll('`', '')}`
-			]) {
-				expect(line.length).toBeLessThanOrEqual(80);
-			}
+		for (const line of [
+			...consent.statement.split('\n'),
+			asked(consent.question),
+			consent.cancelled,
+			`✗ ${consent.error}`,
+			`  ${consent.hint.replaceAll('`', '')}`
+		]) {
+			expect(line.length).toBeLessThanOrEqual(80);
 		}
-	);
+	});
 
 	it('says what loop does in two lines, then asks a short question', () => {
 		const consent = formatLoopConsent();
@@ -58,16 +55,6 @@ describe('formatLoopConsent (#1146)', () => {
 		]);
 		expect(consent.question).toBe('Allow that here?');
 		expect(consent.hint).toContain('--sandbox');
-	});
-
-	it('counts the processes of a parallel run, which has no sandbox to offer', () => {
-		const consent = formatLoopConsent(3);
-
-		expect(consent.statement).toContain(
-			'up to 3 Claude Code processes at once'
-		);
-		expect(consent.cancelled).not.toContain('--sandbox');
-		expect(consent.hint).not.toContain('--sandbox');
 	});
 });
 

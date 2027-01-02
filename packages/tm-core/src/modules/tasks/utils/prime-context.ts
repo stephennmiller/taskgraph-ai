@@ -97,7 +97,7 @@ export interface PrimeContext {
 	/** In-progress subtasks, then in-progress tasks with none of their own */
 	inProgress: PrimeInProgressTask[];
 	/**
-	 * In-progress ones another live session or parallel run holds, left out of
+	 * In-progress ones another live session holds, left out of
 	 * `inProgress`; unset when there are none
 	 */
 	heldByOthers?: PrimeTask[];

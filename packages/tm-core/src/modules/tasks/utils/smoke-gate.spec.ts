@@ -8,16 +8,10 @@ describe('smokeCommandFor', () => {
 		expect(smokeCommandFor({ smokeCommand: 'npm start' }, {})).toBeUndefined();
 	});
 
-	it('returns the command in a loop run or a parallel worker', () => {
+	it('returns the command in a loop run', () => {
 		expect(smokeCommandFor({ smokeCommand: 'npm start' }, inLoop)).toBe(
 			'npm start'
 		);
-		expect(
-			smokeCommandFor(
-				{ smokeCommand: 'npm start' },
-				{ TASKGRAPH_PARALLEL_WORKER: '1' }
-			)
-		).toBe('npm start');
 	});
 
 	it('is undefined when the setting is missing', () => {

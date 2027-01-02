@@ -40,7 +40,6 @@ describe('performAutoUpdate', () => {
 		delete process.env.CI;
 		delete process.env.TASKGRAPH_SKIP_AUTO_UPDATE;
 		delete process.env.TASKGRAPH_LOOP_CHILD;
-		delete process.env.TASKGRAPH_PARALLEL_WORKER;
 		process.env.NODE_ENV = 'production';
 		process.stdin.isTTY = true;
 		process.argv = ['node', 'taskgraph', 'list'];
@@ -164,13 +163,6 @@ describe('performAutoUpdate', () => {
 
 	it('does nothing when started by loop', async () => {
 		process.env.TASKGRAPH_LOOP_CHILD = '1';
-
-		await expect(performAutoUpdate('1.2.3', { home })).resolves.toBe(false);
-		expect(spawn).not.toHaveBeenCalled();
-	});
-
-	it('does nothing when started by a parallel worker', async () => {
-		process.env.TASKGRAPH_PARALLEL_WORKER = '1';
 
 		await expect(performAutoUpdate('1.2.3', { home })).resolves.toBe(false);
 		expect(spawn).not.toHaveBeenCalled();

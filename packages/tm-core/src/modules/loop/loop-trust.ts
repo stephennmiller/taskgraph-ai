@@ -27,9 +27,9 @@ import {
 } from '../../common/utils/project-root-finder.js';
 import { mergeMachineConfig } from '../config/services/machine-config.js';
 import { readPrdSection } from '../prd/prd-coverage.js';
-import { PRD_SOURCE_KEY, parsePrdSource } from '../prd/prd-sections.js';
+import { PRD_SOURCE_KEY } from '../prd/prd-sections.js';
 import { normalizeDefinitionOfDone } from '../tasks/utils/acceptance-criteria.js';
-import { type ApprovedPaths, fileTree, sha256 } from './loop-trust-files.js';
+import { fileTree, sha256 } from './loop-trust-files.js';
 import { nestedInstructions } from './loop-trust-nested.js';
 import {
 	canonical,
@@ -215,12 +215,12 @@ function trackedFiles(
  * instructions, rules and skills of each folder above it, which Claude Code
  * loads at start, and those below the project (`nestedInstructions`). Also
  * the files those instructions import (see `fileTree`)
- * @returns The tasks, the rest, and where the rest was read from
+ * @returns The tasks, and the rest
  */
 function trustParts(
 	root: string,
 	home: string
-): { tasks: string; instructions: unknown[]; paths: ApprovedPaths } {
+): { tasks: string; instructions: unknown[] } {
 	const folders = foldersToTop(root);
 	// Files in the home folder and above are the user's own, as Claude Code's user settings
 	const above = (folders?.slice(1) ?? []).filter(
@@ -301,55 +301,21 @@ function trustParts(
 		// Only when there: approvals from before stay valid without reports
 		...(fs.existsSync(path.join(root, REPORTS_DIR)) ? [REPORTS_DIR] : [])
 	];
-	const read = [
-		...CLAUDE_FILES,
-		...LOCAL_FILES,
-		TASKGRAPH_TASKS_FILE,
-		TASKGRAPH_CONFIG_FILE,
-		TASKGRAPH_LOCAL_CONFIG_FILE,
-		REPORTS_DIR,
-		...starts,
-		...[...sources].flatMap((s) => parsePrdSource(s)?.path ?? [])
-	];
-	const paths: ApprovedPaths = {
-		files: new Set(),
-		trees: new Set(read.map((file) => path.resolve(root, file)))
-	};
 	const instructions = [
 		files,
-		fileTree(root, top, tracked, starts, [...CLAUDE_FILES, ...local], paths),
+		fileTree(root, top, tracked, starts, [...CLAUDE_FILES, ...local]),
 		[...doneItems],
 		prd,
 		...(models === undefined ? [] : [models]),
 		// Too many files to tell: never the same, so loop asks every time
 		...(nested ? [] : [randomUUID()])
 	];
-	return { tasks: text, instructions, paths };
+	return { tasks: text, instructions };
 }
 
 function trustHash(root: string, home: string): string {
 	const { tasks, instructions } = trustParts(root, home);
 	return sha256(JSON.stringify([tasks, ...instructions]));
-}
-
-/** Hash of all an approval covers but the tasks */
-export function instructionsHash(
-	projectRoot: string,
-	home: string = os.homedir()
-): string {
-	return sha256(
-		JSON.stringify(
-			trustParts(canonical(projectRoot), canonical(home)).instructions
-		)
-	);
-}
-
-/** The files an approval covers, as absolute paths, before following symlinks */
-export function approvedPaths(
-	projectRoot: string,
-	home: string = os.homedir()
-): ApprovedPaths {
-	return trustParts(canonical(projectRoot), canonical(home)).paths;
 }
 
 /** Whether the progress file is as the approval, or an approved run since, left it */
@@ -486,24 +452,18 @@ export const TRUST_LOST =
  * tasks as the run left them (statuses, notes, subtasks Claude added).
  * @param run.progressFile - Carry it over to this file too: pass it only
  *   when it was approved before the run wrote to it. `run.prompt` likewise
- * @param run.instructions - From `instructionsHash` before the run. When
- *   they changed since, the approval stays as it was, so the next run asks:
- *   for a run whose work comes from containers
  * @returns false when the approval was withdrawn during the run
  */
 export function keepLoopTrust(
 	projectRoot: string,
 	home: string = os.homedir(),
-	run: RunFiles & { instructions?: string } = {}
+	run: RunFiles = {}
 ): boolean {
 	const root = canonical(projectRoot);
 	let kept = false;
 	updateTrusted(home, (trusted) => {
 		kept = trusted.some((e) => typeof e === 'object' && entryMatches(e, root));
-		const changed =
-			run.instructions !== undefined &&
-			run.instructions !== instructionsHash(root, home);
-		return kept && !changed ? withEntry(trusted, root, home, run) : undefined;
+		return kept ? withEntry(trusted, root, home, run) : undefined;
 	});
 	return kept;
 }

@@ -1,9 +1,7 @@
 /**
  * @fileoverview A Claude Code that ignores SIGTERM is killed, with what it
- * started, once the grace period is over (#1121): in a serial loop iteration
- * (on its timeout and on a stop signal) and in a `--merge` conflict resolve
- * (on its timeout and on abort). The parallel runner's case is the abort test in
- * loop-parallel.test.ts (`deaf-sleep`).
+ * started, once the grace period is over (#1121): on an iteration's timeout
+ * and on a stop signal
  *
  * @integration
  */
@@ -12,9 +10,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { resolveConflict } from '../../../src/modules/loop/parallel/resolve-conflict.js';
 import { spawnIteration } from '../../../src/modules/loop/services/iteration-process.js';
-import { isRunning } from './loop-parallel-fixture.js';
+import { isRunning } from './is-running.js';
 
 describe.skipIf(process.platform === 'win32')(
 	'stopping a Claude Code that ignores SIGTERM',
@@ -40,17 +37,6 @@ describe.skipIf(process.platform === 'win32')(
 				},
 				{ timeout: 5000, interval: 20 }
 			);
-		const resolve = (signal?: AbortSignal) =>
-			resolveConflict({
-				projectRoot: dir,
-				worktree: dir,
-				branch: 'taskgraph/task-2',
-				commit: 'abc123',
-				command: claude,
-				maxBudgetUsd: 1.5,
-				signal,
-				killGraceMs: 200
-			});
 
 		beforeEach(() => {
 			dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tg-loop-stop-'));
@@ -73,7 +59,7 @@ describe.skipIf(process.platform === 'win32')(
 			fs.rmSync(dir, { recursive: true, force: true });
 		});
 
-		it('a serial iteration that timed out', async () => {
+		it('an iteration that timed out', async () => {
 			const onTimeout = vi.fn();
 			const child = spawnIteration(
 				claude,
@@ -93,7 +79,7 @@ describe.skipIf(process.platform === 'win32')(
 			await expectGone();
 		}, 20_000);
 
-		it('a serial iteration stopped by a signal, which then stops the loop', async () => {
+		it('an iteration stopped by a signal, which then stops the loop', async () => {
 			const kill = process.kill.bind(process);
 			// The re-raised signal would end the test run
 			const killSpy = vi
@@ -180,25 +166,6 @@ describe.skipIf(process.platform === 'win32')(
 				child.stderr?.destroy();
 			}, 20_000);
 
-			it('kills that when a conflict resolve is aborted', async () => {
-				const controller = new AbortController();
-				const resolving = resolveConflict({
-					projectRoot: dir,
-					worktree: dir,
-					branch: 'taskgraph/task-2',
-					commit: 'abc123',
-					command: claude,
-					signal: controller.signal,
-					killGraceMs: 60_000
-				});
-				await pidsOnceUp();
-
-				controller.abort();
-
-				expect((await resolving).ok).toBe(false);
-				await expectGone();
-			}, 20_000);
-
 			it('lets Claude Code stop by itself when one Ctrl-C arrives twice, as under `go`', async () => {
 				const kill = process.kill.bind(process);
 				vi.spyOn(process, 'kill').mockImplementation((pid, sig) =>
@@ -228,42 +195,5 @@ describe.skipIf(process.platform === 'win32')(
 				child.stderr?.destroy();
 			}, 20_000);
 		});
-
-		it('a conflict resolve is killed when this process exits first', async () => {
-			const before = process.listeners('exit');
-			const resolving = resolve();
-			await pidsOnceUp();
-			const added = process
-				.listeners('exit')
-				.filter((l) => !before.includes(l));
-
-			// What a second Ctrl-C or a crash runs: no abort, no timeout
-			for (const listener of added) (listener as () => void)();
-
-			expect(added).toHaveLength(1);
-			expect(await resolving).toEqual({ ok: false, costUsd: 1.5 });
-			expect(process.listeners('exit')).toEqual(before);
-			await expectGone();
-		}, 20_000);
-
-		it('a conflict resolve the run aborted', async () => {
-			const controller = new AbortController();
-			const resolving = resolve(controller.signal);
-			await pidsOnceUp();
-
-			controller.abort();
-
-			expect(await resolving).toEqual({ ok: false, costUsd: 1.5 });
-			await expectGone();
-		}, 20_000);
-
-		it('a conflict resolve past TASKGRAPH_LOOP_TIMEOUT_MS', async () => {
-			vi.stubEnv('TASKGRAPH_LOOP_TIMEOUT_MS', '300');
-			const resolving = resolve();
-			await pidsOnceUp();
-
-			expect(await resolving).toEqual({ ok: false, costUsd: 1.5 });
-			await expectGone();
-		}, 20_000);
 	}
 );

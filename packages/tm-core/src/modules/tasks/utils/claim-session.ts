@@ -11,10 +11,7 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import os from 'node:os';
-import {
-	LOOP_CHILD_ENV,
-	PARALLEL_WORKER_ENV
-} from '../../../common/constants/auto-update.js';
+import { LOOP_CHILD_ENV } from '../../../common/constants/auto-update.js';
 import type { Subtask, Task } from '../../../common/types/index.js';
 import { sessionIdFrom, userName, withoutClaim } from './claim.js';
 
@@ -51,7 +48,7 @@ export function currentSession(
 	return {
 		id,
 		...(pid && { process: `${pid}@${hostKey()}` }),
-		inLoop: env[LOOP_CHILD_ENV] === '1' || env[PARALLEL_WORKER_ENV] === '1'
+		inLoop: env[LOOP_CHILD_ENV] === '1'
 	};
 }
 
@@ -124,7 +121,8 @@ function claimState(metadata: Metadata): 'live' | 'dead' | 'unknown' {
 }
 
 /**
- * Whether what held a claim is gone: the parallel run and its worker, or the
+ * Whether what held a claim is gone: a `loop --parallel` run of an older
+ * version (`claimPid`) and its worker, or the
  * Claude Code session. A claim that names no process, or one on another
  * host, is never stale.
  */
@@ -181,7 +179,7 @@ function isOwnClaim(metadata: Metadata, session: ClaimSession): boolean {
 }
 
 /**
- * Whether another session or a parallel run holds this for certain: it isn't
+ * Whether another session holds this for certain: it isn't
  * this session's, and its process is alive. False without a session (a
  * person sees every task) and inside a loop, which chose the task.
  */
@@ -214,8 +212,8 @@ export function subtaskHeldByOther(
 
 /**
  * Whether `next` and claims pass over an item: held by a claim that isn't
- * stale, of someone other than `claimant` or of another live process (a
- * parallel run in another terminal, same user name). A claim set-status
+ * stale, of someone other than `claimant` or of another live process
+ * (`claimPid`, same user name). A claim set-status
  * recorded counts only while its session is known to be alive, and only for
  * another known session, so it never hides work someone left.
  */
