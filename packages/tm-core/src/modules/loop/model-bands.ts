@@ -30,7 +30,7 @@ export interface LoopBand {
 	effort?: LoopEffort;
 }
 
-/** What one iteration or parallel task runs at; empty means Claude Code's defaults */
+/** What one iteration runs at; empty means Claude Code's defaults */
 export interface ModelChoice {
 	model?: string;
 	effort?: LoopEffort;

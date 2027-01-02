@@ -26,7 +26,6 @@ import {
 	isLoopTrusted,
 	trustLoop
 } from '../../../src/modules/loop/loop-trust.js';
-import { TaskWorktrees } from '../../../src/modules/loop/parallel/task-worktrees.js';
 import { fakeClaude } from '../../../src/modules/loop/services/fake-claude.js';
 import { findTaskCommits } from '../../../src/modules/tasks/utils/task-commits.js';
 import { createTmCore } from '../../../src/tm-core.js';
@@ -296,11 +295,6 @@ describe('git calls before approval, in a repository with a hostile config', () 
 		getRepoSummary(repo);
 		isLoopTrusted(repo, home);
 		trustLoop(repo, home);
-		// What `loop --parallel --container` checks before it asks
-		const worktrees = new TaskWorktrees(repo);
-		await worktrees.head();
-		await worktrees.identity();
-		await worktrees.objectFormat();
 		// Any call that opens an object the repository lacks
 		await runGit(['cat-file', '-e', MISSING], options).catch(() => {});
 

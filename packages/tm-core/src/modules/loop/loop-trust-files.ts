@@ -21,12 +21,6 @@ export const fold = (file: string) =>
 		.replace(/\p{Cf}/gu, '')
 		.toLowerCase();
 
-/** What the approval reads: a file in `files` alone, one in `trees` with all under it */
-export interface ApprovedPaths {
-	files: Set<string>;
-	trees: Set<string>;
-}
-
 /** Bounds on the file walk, which runs before every loop iteration */
 const CLAUDE_DIR_MAX_ENTRIES = 5000;
 const CLAUDE_DIR_MAX_BYTES = 8 * 1024 * 1024;
@@ -83,7 +77,6 @@ function importPaths(text: string): string[] {
  * repository are not read.
  * @param tracked - From `trackedFiles`
  * @param instructions - Files hashed elsewhere, read here only for imports
- * @param paths - Gets each import, there or not, and each symlink
  * @param prompt - Text sent to Claude from `root`: the files it attaches with
  *   `@path` are read, but not what those name in turn
  */
@@ -93,7 +86,6 @@ export function fileTree(
 	tracked: (file: string) => boolean,
 	starts: string[],
 	instructions: string[],
-	paths: ApprovedPaths,
 	prompt?: string
 ): unknown {
 	const out: Array<[string, string]> = [];
@@ -107,7 +99,6 @@ export function fileTree(
 		for (const target of importPaths(text)) {
 			const full = path.resolve(path.dirname(file), target);
 			if (target.startsWith('~') || !isWithin(top, full)) continue;
-			paths.files.add(full);
 			// Again when reached in fewer hops: its own imports then go further
 			if ((imported.get(full) ?? Infinity) <= hop) continue;
 			const rel = `@${path.relative(root, full)}`;
@@ -147,7 +138,6 @@ export function fileTree(
 		try {
 			const stat = fs.lstatSync(full);
 			if (stat.isSymbolicLink()) {
-				paths.trees.add(full);
 				out.push([rel, `link:${fs.readlinkSync(full)}`]);
 				const target = fs.realpathSync(full);
 				if (isWithin(top, target)) {

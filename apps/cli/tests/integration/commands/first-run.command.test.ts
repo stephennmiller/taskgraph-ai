@@ -105,7 +105,6 @@ describe('first run', () => {
 	it('works on the project TASKGRAPH_PROJECT_ROOT names, from any folder', {
 		timeout: spawnTimeout(3)
 	}, () => {
-		// What a loop --parallel task worktree does
 		run(['init', '--yes', '--no-aliases', '--no-git']);
 		const elsewhere = fs.mkdtempSync(path.join(os.tmpdir(), 'tm-first-run-'));
 		const there = { cwd: elsewhere, env: { TASKGRAPH_PROJECT_ROOT: dir } };
@@ -134,18 +133,6 @@ describe('first run', () => {
 
 	it('names the folder TASKGRAPH_PROJECT_ROOT points at when it has no project', () => {
 		const result = run(['list'], { env: { TASKGRAPH_PROJECT_ROOT: home } });
-
-		expect(result.status).toBe(1);
-		expect(result.stderr).toContain(
-			`No TaskGraph project at ${home}, which TASKGRAPH_PROJECT_ROOT names`
-		);
-	});
-
-	it('names the variable when --project is one of its task worktrees', () => {
-		const worktree = path.join(home, '.taskgraph', 'worktrees', 'task-1');
-		const result = run(['list', '--project', worktree], {
-			env: { TASKGRAPH_PROJECT_ROOT: home }
-		});
 
 		expect(result.status).toBe(1);
 		expect(result.stderr).toContain(

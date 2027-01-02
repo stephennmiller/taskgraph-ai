@@ -95,11 +95,11 @@ See [Archiving finished tasks](/capabilities/archive) for how archived IDs and d
 | --- | --- |
 | `CLAUDE_CODE_API_KEY` | Optional. Bill Claude Code calls to this Anthropic API key instead of your Claude Code sign-in. |
 | `TASKGRAPH_AUTO_UPDATE` | `install` installs a newer version before a command runs. Unset, or `notify`, only tells you one is out. `taskgraph upgrade` installs on request. A home file can opt in too: `~/.taskgraph/auto-update.json` with `{ "autoUpdate": "install" }`. |
-| `TASKGRAPH_SKIP_AUTO_UPDATE` | Set to `1` to skip the version check. `loop` and `loop --parallel` set this on every process they start. |
+| `TASKGRAPH_SKIP_AUTO_UPDATE` | Set to `1` to skip the version check. `loop` sets this on every process it starts. |
 | `TASKGRAPH_NO_TASK_DATA_FENCE` | Set to `1` in the shell to leave the `<task-data>` lines off piped `list`, `show`, and `list --compact`. The titles are still rewritten so they cannot close that tag. Unset, the lines stay. Shell-only: a project's `.env` and `config.json` cannot set it, and it does not change `prime`, `loop`, `next`, `graph`, `why`, `--json` or prompts. |
 | `TASKGRAPH_RESPONSE_LANGUAGE` | Override the language of generated content (`global.responseLanguage`, which `taskgraph lang` sets). It must be a language name: letters, spaces and hyphens, up to 40 characters; anything else is ignored and responses stay in English (`taskgraph lang` shows the language in effect; the reason is logged at `TASKGRAPH_LOG_LEVEL=warn`). |
 | `TASKGRAPH_TAG` | Override the active tag. While it is set, `taskgraph tags use` refuses to switch to another tag; unset it first. |
-| `TASKGRAPH_PROJECT_ROOT` | Project root, for tools that run outside the project folder. The CLI uses it when you don't pass `--project`. A path inside this project's `.taskgraph/worktrees/` (a `loop --parallel` task worktree) gives this project. `loop --parallel` sets it for each task's Claude Code process. |
+| `TASKGRAPH_PROJECT_ROOT` | Project root, for tools that run outside the project folder. The CLI uses it when you don't pass `--project`. |
 | `TASKGRAPH_LOG_LEVEL` | Console log level. |
 | `TASKGRAPH_DEBUG` | Set to `true` for debug logging. |
 

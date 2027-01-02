@@ -46,8 +46,6 @@ interface TaskStatusMeaning {
 	active: boolean;
 	/** The GitHub issue stays open, with this status as a label */
 	open: boolean;
-	/** A parallel container worker may hand its task back in this status; not done, the work is unmerged */
-	importable: boolean;
 }
 
 /** Every status and what it means. Key order is TASK_STATUSES order. */
@@ -58,8 +56,7 @@ export const TASK_STATUS_MEANINGS = {
 		actionable: true,
 		finished: false,
 		active: true,
-		open: true,
-		importable: false
+		open: true
 	},
 	'in-progress': {
 		complete: false,
@@ -67,8 +64,7 @@ export const TASK_STATUS_MEANINGS = {
 		actionable: true,
 		finished: false,
 		active: true,
-		open: true,
-		importable: false
+		open: true
 	},
 	done: {
 		complete: true,
@@ -76,8 +72,7 @@ export const TASK_STATUS_MEANINGS = {
 		actionable: false,
 		finished: true,
 		active: false,
-		open: false,
-		importable: false
+		open: false
 	},
 	deferred: {
 		complete: false,
@@ -85,8 +80,7 @@ export const TASK_STATUS_MEANINGS = {
 		actionable: false,
 		finished: false,
 		active: false,
-		open: true,
-		importable: false
+		open: true
 	},
 	cancelled: {
 		complete: true,
@@ -94,8 +88,7 @@ export const TASK_STATUS_MEANINGS = {
 		actionable: false,
 		finished: false,
 		active: false,
-		open: false,
-		importable: false
+		open: false
 	},
 	blocked: {
 		complete: false,
@@ -103,8 +96,7 @@ export const TASK_STATUS_MEANINGS = {
 		actionable: false,
 		finished: false,
 		active: true,
-		open: true,
-		importable: true
+		open: true
 	},
 	review: {
 		complete: false,
@@ -112,8 +104,7 @@ export const TASK_STATUS_MEANINGS = {
 		actionable: true,
 		finished: true,
 		active: false,
-		open: true,
-		importable: true
+		open: true
 	}
 } as const satisfies Record<TaskStatus, TaskStatusMeaning>;
 

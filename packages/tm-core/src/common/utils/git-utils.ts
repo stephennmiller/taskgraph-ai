@@ -89,17 +89,6 @@ export function runGitSync(args: string[], options: GitOptions): string {
 }
 
 /**
- * `ref` for a git argument list where git takes no `--` before it; throws on
- * one starting with `-`, which git would read as an option
- */
-export function gitRef(ref: string): string {
-	if (ref.startsWith('-')) {
-		throw new Error(`"${ref}" isn't a git ref: it starts with "-"`);
-	}
-	return ref;
-}
-
-/**
  * Check if the specified directory is inside a git repository
  */
 export async function isGitRepository(projectRoot: string): Promise<boolean> {

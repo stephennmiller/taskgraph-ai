@@ -173,7 +173,7 @@ export function prepareGeneratedTasks(
 			description: task.description || '',
 			details: task.details || '',
 			testStrategy: task.testStrategy || '',
-			// What `loop --parallel` reads to keep two tasks off one file (#952)
+			// What `/taskgraph:build` reads to keep two tasks off one file (#952)
 			...(Array.isArray(files) && files.length
 				? {
 						relevantFiles: files.map((f) => ({

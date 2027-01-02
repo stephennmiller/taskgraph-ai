@@ -72,7 +72,7 @@ To install updates automatically, set `TASKGRAPH_AUTO_UPDATE=install`, or put th
 { "autoUpdate": "install" }
 ```
 
-TaskGraph never installs an update when input isn't a terminal, when `CI` is set, when the command prints JSON, or from `loop` and `loop --parallel`. Those runs set `TASKGRAPH_SKIP_AUTO_UPDATE=1` on every process they start. Set that yourself to skip the version check. If an install is already running, another one skips it instead of installing twice.
+TaskGraph never installs an update when input isn't a terminal, when `CI` is set, when the command prints JSON, or from `loop`. Those runs set `TASKGRAPH_SKIP_AUTO_UPDATE=1` on every process they start. Set that yourself to skip the version check. If an install is already running, another one skips it instead of installing twice.
 
 ## Upgrading from Task Master or before 0.47
 

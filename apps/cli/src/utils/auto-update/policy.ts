@@ -4,17 +4,13 @@
  * The default is to tell the user a newer version exists and leave the
  * install to `taskgraph upgrade` (or an explicit opt-in). Some runs must
  * not install and must not ask: a script, CI, JSON output, or a process
- * started by `loop` or a parallel worker.
+ * started by `loop`.
  */
 
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import {
-	LOOP_CHILD_ENV,
-	PARALLEL_WORKER_ENV,
-	SKIP_AUTO_UPDATE_ENV
-} from '@tm/core';
+import { LOOP_CHILD_ENV, SKIP_AUTO_UPDATE_ENV } from '@tm/core';
 import { wantsJsonOutput } from '../json-output.js';
 
 /** `install` opts in; anything else (including unset) only notifies */
@@ -77,7 +73,6 @@ export function autoUpdateSkipReason(
 ): string | null {
 	const { argv, env, stdinIsTTY } = context(options);
 	if (env[LOOP_CHILD_ENV] === '1') return 'started by loop';
-	if (env[PARALLEL_WORKER_ENV] === '1') return 'started by a parallel worker';
 	if (options.explicit) return null;
 	if (env[SKIP_AUTO_UPDATE_ENV] === '1') return 'TASKGRAPH_SKIP_AUTO_UPDATE=1';
 	if (env.CI) return 'CI environment';

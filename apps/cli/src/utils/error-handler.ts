@@ -165,6 +165,10 @@ const REMOVED_COMMANDS: Record<string, string> = {
 	autopilot: ' --prompt tdd'
 };
 
+/** `loop` flags removed with `loop --parallel` */
+const REMOVED_LOOP_FLAG =
+	/^unknown option '(--(?:parallel|merge|container|container-image))(?:=.*)?'/i;
+
 /** Words that no command answers, and what to do instead */
 const NO_SUCH_COMMAND: readonly [RegExp, string][] = [
 	[
@@ -228,6 +232,15 @@ export function describeCommanderError(
 				name === 'start'
 					? `Try \`taskgraph set-status ${safeId || '<id>'} in-progress\`, or ${loop} to have Claude do it`
 					: `Run ${loop} instead`
+		};
+	}
+
+	const loopFlag =
+		commandPath === 'loop' && REMOVED_LOOP_FLAG.exec(reason)?.[1];
+	if (loopFlag) {
+		return {
+			message: `loop ${loopFlag} was removed`,
+			hint: 'To build ready tasks side by side, run `/taskgraph:build` in Claude Code'
 		};
 	}
 

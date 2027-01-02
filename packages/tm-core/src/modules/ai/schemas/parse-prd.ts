@@ -19,7 +19,7 @@ const ParsePrdTaskSchema = z.object({
 	section: z.string().nullable().default(null),
 	acceptanceCriteria: GeneratedAcceptanceCriteriaSchema,
 	// The files the task will create or change, stored as relevantFiles so
-	// `loop --parallel` never runs two tasks that edit one file (#952)
+	// `/taskgraph:build` never runs two tasks that edit one file (#952)
 	files: z
 		.array(
 			z.object({

@@ -31,7 +31,7 @@ it("checks and remembers the approval for the run's own prompt file", async () =
 	const run = { prompt: './fix.md', progressFile: 'notes.txt' };
 	ask.mockResolvedValue({ yes: true });
 
-	expect(await confirmLoopTrust(loop, undefined, run)).toBe(true);
+	expect(await confirmLoopTrust(loop, run)).toBe(true);
 
 	expect(loop.isTrusted).toHaveBeenCalledWith(run);
 	expect(loop.trust).toHaveBeenCalledExactlyOnceWith(run);

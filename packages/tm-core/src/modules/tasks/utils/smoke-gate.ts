@@ -9,10 +9,7 @@
 
 import { exec } from 'node:child_process';
 import { promisify } from 'node:util';
-import {
-	LOOP_CHILD_ENV,
-	PARALLEL_WORKER_ENV
-} from '../../../common/constants/auto-update.js';
+import { LOOP_CHILD_ENV } from '../../../common/constants/auto-update.js';
 import {
 	ERROR_CODES,
 	errorWithHint
@@ -33,7 +30,7 @@ export function smokeCommandFor(
 	loop: unknown,
 	env: NodeJS.ProcessEnv = process.env
 ): string | undefined {
-	if (env[LOOP_CHILD_ENV] !== '1' && env[PARALLEL_WORKER_ENV] !== '1') {
+	if (env[LOOP_CHILD_ENV] !== '1') {
 		return undefined;
 	}
 	const value =

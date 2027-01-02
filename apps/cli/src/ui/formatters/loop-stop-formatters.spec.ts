@@ -1,12 +1,11 @@
 import { stripVTControlCharacters } from 'node:util';
-import type { LoopResult, NothingReady, ParallelLoopResult } from '@tm/core';
+import type { LoopResult, NothingReady } from '@tm/core';
 import { describe, expect, it } from 'vitest';
 import { formatLoopSummary } from './loop-formatters.js';
 import {
 	formatNothingReady,
 	formatOutageNext
 } from './loop-stop-formatters.js';
-import { formatParallelSummary } from './parallel-loop-formatters.js';
 
 type Blocker = Extract<NothingReady, { reason: 'waiting' }>['blocker'];
 
@@ -86,12 +85,7 @@ describe('after an outage', () => {
 		['unavailable', {}, 'run X again once the Claude API is back'],
 		['account', {}, 'sort that out with your Claude account, then X'],
 		['sign-in', {}, 'run claude and sign in with /login, then X'],
-		['sign-in', { sandbox: true }, 'run X again to sign in'],
-		[
-			'sign-in',
-			{ container: true },
-			'set a working CLAUDE_CODE_OAUTH_TOKEN or ANTHROPIC_API_KEY, then X'
-		]
+		['sign-in', { sandbox: true }, 'run X again to sign in']
 	] as const)('says how to carry on: %s %o', (outage, where, next) => {
 		expect(stripVTControlCharacters(formatOutageNext(outage, 'X', where))).toBe(
 			`Next: ${next}`
@@ -115,39 +109,5 @@ describe('after an outage', () => {
 		).toBe(
 			'✗ Loop failed · 0 tasks completed in 1 iteration\nNext: run taskgraph loop again once the limit resets'
 		);
-	});
-
-	it('names the parallel command to rerun', () => {
-		const result: ParallelLoopResult = {
-			tasks: [
-				{
-					id: '1',
-					title: 'One',
-					branch: 'b',
-					worktree: '/repo/w',
-					logFile: '/repo/w.log',
-					state: 'failed',
-					startedAt: 0,
-					error: 'Limit hit',
-					outcome: 'failed'
-				}
-			],
-			readyCount: 1,
-			skippedIds: [],
-			heldBackIds: [],
-			aborted: false,
-			waves: 1,
-			outage: 'limit'
-		};
-
-		expect(
-			stripVTControlCharacters(
-				formatParallelSummary(result, { projectRoot: '/repo', parallel: 2 })
-			).split('\n')
-		).toEqual([
-			'✗ 1 task failed',
-			'  1  failed: Limit hit · w.log',
-			'Next: run taskgraph loop --parallel 2 --merge again once the limit resets'
-		]);
 	});
 });

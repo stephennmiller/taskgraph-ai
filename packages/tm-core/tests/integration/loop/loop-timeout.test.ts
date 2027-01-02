@@ -9,7 +9,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LoopService } from '../../../src/modules/loop/services/loop.service.js';
-import { isRunning } from './loop-parallel-fixture.js';
+import { isRunning } from './is-running.js';
 
 describe.skipIf(process.platform === 'win32')('loop iteration timeout', () => {
 	let dir: string;

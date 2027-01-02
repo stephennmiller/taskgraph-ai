@@ -144,23 +144,6 @@ export {
 	parseLoopModel,
 	trustLoop
 } from './modules/loop/index.js';
-export {
-	DEFAULT_CONTAINER_IMAGE,
-	KEPT_OUTCOMES,
-	MAX_PARALLEL,
-	ParallelLoopError,
-	assertContainerFlags,
-	assertParallelFlags,
-	parseParallelCount
-} from './modules/loop/index.js';
-export type {
-	ParallelLoopCallbacks,
-	ParallelLoopOptions,
-	ParallelLoopResult,
-	ParallelTask,
-	ParallelTaskOutcome,
-	ParallelTaskState
-} from './modules/loop/index.js';
 
 // GitHub Issues push
 export {

@@ -6,7 +6,6 @@
 import { stripVTControlCharacters } from 'node:util';
 import {
 	LOOP_CHILD_ENV,
-	PARALLEL_WORKER_ENV,
 	shellDisablesTaskDataFence,
 	shellRunsUnderClaudeCode
 } from '@tm/core';
@@ -60,17 +59,13 @@ export function fencesTaskData(
 /**
  * Whether human `list`, `show` and `list --compact` should drop the
  * `<task-data>` lines. Only the shell value captured before project env
- * loading can do this. A loop or parallel child keeps the fences, and so
+ * loading can do this. A loop child keeps the fences, and so
  * does a process Claude Code started (`CLAUDECODE` or
  * `CLAUDE_CODE_CHILD_SESSION` in the startup environment), because that
  * output is what Claude reads (#929).
  */
 export function shellOptsOutOfTaskDataFence(): boolean {
-	if (
-		process.env[LOOP_CHILD_ENV] === '1' ||
-		process.env[PARALLEL_WORKER_ENV] === '1' ||
-		shellRunsUnderClaudeCode()
-	) {
+	if (process.env[LOOP_CHILD_ENV] === '1' || shellRunsUnderClaudeCode()) {
 		return false;
 	}
 	return shellDisablesTaskDataFence();

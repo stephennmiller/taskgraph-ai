@@ -47,10 +47,6 @@ const ALLOWED: Record<string, string> = {
 		"appends to the user's shell startup file in home",
 	'packages/tm-core/src/modules/loop/loop-trust.ts':
 		'the trust list in ~/.taskgraph, outside the project',
-	'packages/tm-core/src/modules/loop/parallel/task-worktrees.ts':
-		"inside the git dir (info/exclude, branch records), where a checkout can't put a link, and the worktrees folder prepareWorktreesDir checked to be real",
-	'packages/tm-core/src/modules/loop/parallel/container-workers.ts':
-		'a worker clone sanitizeClone checked for links (wx), and its state copy into a folder it just removed; rmSync removes a link, never follows it',
 	'packages/tm-core/src/modules/tasks/utils/todo-note.ts':
 		"the plugin's private data folder (listDir), outside the project",
 	'packages/tm-core/src/modules/migration/upstream-import.ts':

@@ -192,8 +192,7 @@ export interface IStorage {
 	 * the claim in its metadata, all in one locked write
 	 * @param claimant - Recorded as `metadata.claimedBy`
 	 * @param tag - Optional tag context
-	 * @param options - Only `among` these top-level task IDs (one parallel
-	 *   wave, say); the holding process `pid`, if it outlives the call
+	 * @param options - `except` skips those top-level task IDs
 	 * @returns The claim, or null when no task is ready
 	 */
 	claimNextTask(

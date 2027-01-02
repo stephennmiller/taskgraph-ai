@@ -3,7 +3,7 @@ import os from 'node:os';
 import { describe, expect, it } from 'vitest';
 import type { Task } from '../../../common/types/index.js';
 import { setTaskStatusIn } from '../../storage/adapters/file-storage/task-updates.js';
-import { recordClaimWorkerIn, resolveClaimant, withoutClaim } from './claim.js';
+import { resolveClaimant, withoutClaim } from './claim.js';
 import { claimNextInTasks } from './claim-next.js';
 
 const task = (id: string, fields: Partial<Task> = {}): Task => ({
@@ -158,40 +158,6 @@ describe('claimNextInTasks', () => {
 		expect(second?.tasks[0].subtasks[0].status).toBe('in-progress');
 	});
 
-	it('picks only from the given task IDs, never a subtask', () => {
-		const tasks = [
-			task('1', {
-				status: 'in-progress',
-				subtasks: [
-					{
-						id: '1',
-						parentId: '1',
-						title: 'Sub',
-						description: '',
-						status: 'pending',
-						dependencies: [],
-						details: '',
-						testStrategy: '',
-						priority: 'medium'
-					}
-				]
-			}),
-			task('2', { priority: 'high' }),
-			task('3')
-		];
-
-		expect(
-			claimNextInTasks(tasks, 'alice', undefined, undefined, {
-				among: new Set(['1', '3'])
-			})?.claim.task.id
-		).toBe('3');
-		expect(
-			claimNextInTasks(tasks, 'alice', undefined, undefined, {
-				among: new Set(['1'])
-			})
-		).toBeNull();
-	});
-
 	it('passes over the tasks it is told to skip', () => {
 		const tasks = [task('1', { priority: 'high' }), task('2')];
 
@@ -237,19 +203,6 @@ describe('claimNextInTasks and the claiming process (#1044)', () => {
 	const host = os.hostname();
 	const deadPid = spawnSync(process.execPath, ['-e', '']).pid;
 
-	it('records the process that holds the claim', () => {
-		const result = claimNextInTasks([task('1')], 'alice', 'now', undefined, {
-			pid: process.pid
-		});
-
-		expect(result?.tasks[0].metadata).toEqual({
-			claimedBy: 'alice',
-			claimedAt: 'now',
-			claimPid: process.pid,
-			claimHost: host
-		});
-	});
-
 	it('resumes a task whose claiming process died, before unstarted ones', () => {
 		const tasks = [
 			task('1', { priority: 'high' }),
@@ -267,10 +220,6 @@ describe('claimNextInTasks and the claiming process (#1044)', () => {
 		const result = claimNextInTasks(tasks, 'bob', 'now');
 
 		expect(result?.claim.task.id).toBe('2');
-		expect(result?.claim.resumedFrom).toBe('alice');
-		expect(claimNextInTasks([task('1')], 'bob')?.claim).not.toHaveProperty(
-			'resumedFrom'
-		);
 		// No pid this time, so none of the dead one's is kept
 		expect(result?.tasks[1].metadata).toEqual({
 			claimedBy: 'bob',
@@ -334,36 +283,18 @@ describe("a killed run's worker keeps its claim (#1051)", () => {
 
 	it('is not taken over while the worker is alive', () => {
 		expect(
-			claimNextInTasks(
-				[held(process.pid), task('2')],
-				'alice',
-				'now',
-				undefined,
-				{
-					pid: process.pid
-				}
-			)?.claim.task.id
+			claimNextInTasks([held(process.pid), task('2')], 'bob')?.claim.task.id
 		).toBe('2');
 	});
 
 	it('is taken over once the run and the worker are both gone', () => {
-		const result = claimNextInTasks(
-			[held(deadPid)],
-			'alice',
-			'now',
-			undefined,
-			{
-				pid: process.pid
-			}
-		);
+		const result = claimNextInTasks([held(deadPid)], 'alice', 'now');
 
 		expect(result?.claim.task.id).toBe('1');
 		// The dead worker's pid goes with the old claim
 		expect(result?.tasks[0].metadata).toEqual({
 			claimedBy: 'alice',
-			claimedAt: 'now',
-			claimPid: process.pid,
-			claimHost: host
+			claimedAt: 'now'
 		});
 	});
 
@@ -372,39 +303,6 @@ describe("a killed run's worker keeps its claim (#1051)", () => {
 			setTaskStatusIn([held(process.pid)], '1', 'review', {}).tasks ?? [];
 
 		expect(review.metadata).toEqual({ claimedBy: 'alice', claimedAt: 'then' });
-	});
-});
-
-describe('recordClaimWorkerIn', () => {
-	const holder = { claimedBy: 'alice', claimPid: 10 };
-	const claimed = (metadata: Record<string, unknown>, status = 'in-progress') =>
-		task('1', { status: status as Task['status'], metadata });
-
-	it("records the worker while the task is still the run's claim", () => {
-		const tasks = recordClaimWorkerIn(
-			[claimed({ claimedBy: 'alice', claimPid: 10, claimHost: 'h' })],
-			'1',
-			holder,
-			42
-		);
-
-		expect(tasks?.[0].metadata).toEqual({
-			claimedBy: 'alice',
-			claimPid: 10,
-			claimHost: 'h',
-			claimWorkerPid: 42
-		});
-	});
-
-	it("changes nothing once the claim is someone else's or settled", () => {
-		for (const tasks of [
-			[claimed({ claimedBy: 'bob', claimPid: 10 })],
-			[claimed({ claimedBy: 'alice', claimPid: 11 })],
-			[claimed({ claimedBy: 'alice' }, 'review')],
-			[task('2')]
-		]) {
-			expect(recordClaimWorkerIn(tasks, '1', holder, 42)).toBeNull();
-		}
 	});
 });
 

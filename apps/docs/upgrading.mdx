@@ -115,8 +115,8 @@ Claude Code no longer reads that variable: it defers MCP tool definitions by def
 | `taskgraph start` (no ID) | `taskgraph loop -n 1` |
 | `taskgraph autopilot start <id>` and the other `autopilot` subcommands | `taskgraph loop --id <id> --prompt tdd` |
 | MCP tools `autopilot_start`, `autopilot_resume`, `autopilot_next`, `autopilot_status`, `autopilot_complete`, `autopilot_commit`, `autopilot_finalize`, `autopilot_abort` | `taskgraph loop --prompt tdd` in a terminal |
-| `/taskgraph:auto-implement-tasks`, `/taskgraph:smart-workflow`, `/taskgraph:command-pipeline` | `taskgraph loop` (add `--prompt tdd` or `--parallel <n>`) |
-| `task-orchestrator` agent | `taskgraph loop --parallel <n>`, or the `task-executor` agent for one task |
+| `/taskgraph:auto-implement-tasks`, `/taskgraph:smart-workflow`, `/taskgraph:command-pipeline` | `taskgraph loop` (add `--prompt tdd`), or `/taskgraph:build` for several tasks at once |
+| `task-orchestrator` agent | `/taskgraph:build`, or the `task-executor` agent for one task |
 
 - **`start`** is removed. Releases 0.55 to 0.57 kept it as a hidden alias that printed a deprecation notice and ran `loop -n 1 --id <id>`; now `taskgraph start` fails as an unknown command, so change scripts to the `loop` command in the table. `loop` runs Claude Code non-interactively (`claude -p`) instead of opening an interactive session. The first run in a project asks you to allow Claude to work without permission prompts; pass `--trust` in scripts. To see a task without starting it, use `taskgraph show <id>`.
 - **`autopilot`** is removed with its 8 `autopilot_*` MCP tools. The `tdd` preset runs the same RED, GREEN, COMMIT cycle for each subtask as a prompt, on a `task-<id>` branch (see [tdd](/capabilities/loop-presets#tdd)). Nothing checks the test results for Claude any more, and there is no `resume` or `abort`: stop with Ctrl-C and run the same command again to continue. The workflow state `autopilot` kept in `~/.taskgraph/<project>/sessions/` is no longer read; you can delete that folder. With `TASKGRAPH_TOOLS=all`, the MCP server now loads 40 tools instead of 48.
@@ -222,6 +222,15 @@ TaskGraph no longer ships an MCP server. The CLI covers its tools, apart from se
 - **`global.logLevel`** in `config.json` set only the server's log level and does nothing now. For the CLI, set `TASKGRAPH_LOG_LEVEL`.
 - **`taskgraph doctor`** has an MCP server line only while `.mcp.json` holds a dead entry, and `doctor --json` has no `mcp` check; the dead entry is `mcp-server`.
 - **Scripts that called the tools** can run the CLI with `--json` (see [JSON output](/capabilities/json-output)).
+
+## 15. The parallel loop is gone
+
+`/taskgraph:build` in Claude Code replaces `--parallel` runs of `taskgraph loop`. It gives each ready task to its own subagent, several at once when they touch different files, and your session checks the work, closes the tasks and commits. It tied plain subagents on the [benchmark](/best-practices/benchmarks#parallel).
+
+- **`--parallel`, `--merge`, `--container` and `--container-image`** are gone from `taskgraph loop`, and each fails as a removed option. `taskgraph loop` without them works as before.
+- **Unattended runs.** `/taskgraph:build` runs in your Claude Code session, with your permission settings. For a script or CI, use `taskgraph loop --trust`, one task at a time, and `--sandbox` to keep it in Docker.
+- **Worktrees an older run left.** Finished work may still be on a `taskgraph/task-<id>` branch. List them with `git worktree list` and `git branch --list 'taskgraph/*'`, merge what you want, then remove each with `git worktree remove` and `git branch -d`.
+- **Tasks an older run left `in-progress`** are picked up again by `taskgraph next --claim` once that run is gone.
 
 ## Credit
 

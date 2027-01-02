@@ -68,7 +68,7 @@ export class TaskService extends TaskReader {
 	 * @param tag - Tag to claim from; the active tag when omitted
 	 * @param claimant - Recorded as `metadata.claimedBy`; the session ID or user
 	 *   name when omitted (see resolveClaimant)
-	 * @param options - `among` and `pid`, as ClaimNextOptions describes
+	 * @param options - `except`, as ClaimNextOptions describes
 	 * @returns The claim, or null when no task is ready
 	 */
 	async claimNextTask(

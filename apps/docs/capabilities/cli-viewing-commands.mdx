@@ -48,7 +48,7 @@ taskgraph list --search auth
 ```bash
 # Show the next task to work on: dependencies done, then priority,
 # then most unblocked work, then fewer dependencies, then lowest ID.
-# Skips a task another session or a running loop --parallel has claimed
+# Skips a task another running session has claimed
 taskgraph next
 
 # Take the next task nobody has started: set it in-progress and record
@@ -149,8 +149,8 @@ remove in `edges` (`from` depends on `to`).
 # strategy), the next three ready tasks in `next` order, and the five
 # workflow rules, with free text in single quotes. Under 45 lines, 80
 # columns wide when piped. In a Claude Code session, tasks that another
-# running session or a loop --parallel holds are only named by ID, and the
-# options below leave them out. At a terminal, every task shows.
+# running session holds are only named by ID, and the options below leave
+# them out. At a terminal, every task shows.
 taskgraph prime
 
 # Another tag, or the same context as JSON

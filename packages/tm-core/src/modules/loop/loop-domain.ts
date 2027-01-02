@@ -19,11 +19,9 @@ import {
 	type LoopTask
 } from './loop-task.js';
 import {
-	instructionsHash,
 	isLoopTrusted,
 	isProgressApproved,
 	isPromptApproved,
-	keepLoopTrust,
 	trustLoop
 } from './loop-trust.js';
 import { DEFAULT_PROGRESS_FILE } from './loop-trust-run-files.js';
@@ -32,18 +30,6 @@ import {
 	pickModelEffort,
 	resolveLoopBands
 } from './model-bands.js';
-import { preflightContainer } from './parallel/container-workers.js';
-import { filesToReview } from './parallel/files-to-review.js';
-import { tasksLeftInReview } from './parallel/left-in-review.js';
-import { ParallelLoopRunner } from './parallel/parallel-runner.js';
-import { resolveConflict } from './parallel/resolve-conflict.js';
-import { TaskWorktrees } from './parallel/task-worktrees.js';
-import type {
-	ParallelLoopOptions,
-	ParallelLoopResult
-} from './parallel/types.js';
-import { undoResolve } from './parallel/undo-resolve.js';
-import { runMergingWaves } from './parallel/wave-merge.js';
 import {
 	isPreset as checkIsPreset,
 	getPreset,
@@ -61,6 +47,7 @@ import type {
 	LoopPreset,
 	LoopResult
 } from './types.js';
+import { uncommittedFiles } from './uncommitted-files.js';
 
 /** A task ID (`3`) or a subtask ID (`3.2`): no spaces, at most one dot */
 const TASK_ID_PATTERN = /^[^.\s]+(\.[^.\s]+)?$/;
@@ -207,10 +194,7 @@ export class LoopDomain {
 			// for a sandboxed run, approved or not (#1129, #1133)
 			uncommittedFiles: fullConfig.sandbox
 				? undefined
-				: () =>
-						new TaskWorktrees(this.projectRoot).changedFiles(
-							fullConfig.progressFile
-						)
+				: () => uncommittedFiles(this.projectRoot, fullConfig.progressFile)
 		});
 		try {
 			return await this.loopService.run(fullConfig);
@@ -330,138 +314,6 @@ export class LoopDomain {
 			...(model ? { model } : {}),
 			...(smokeCommand ? { smokeCommand } : {})
 		};
-	}
-
-	/**
-	 * Run up to `parallel` ready tasks (wave 1) side by side, each claimed,
-	 * in its own worktree on `taskgraph/task-<id>`, with one Claude Code
-	 * process per task. Merges nothing, unless `options.merge` chains waves
-	 * (see runMergingWaves). Abort with `options.signal`.
-	 * @throws ParallelLoopError (with a hint) for a bad count, a dirty tree,
-	 *   or a project that isn't a git repository
-	 */
-	async runParallel(options: ParallelLoopOptions): Promise<ParallelLoopResult> {
-		if (!options.trusted && !this.isTrusted()) {
-			throw new Error(
-				'loop runs Claude with permission prompts off in this project. Approve it first, or pass --trust.'
-			);
-		}
-		if (!this.tasks) {
-			throw new Error('loop --parallel needs the tasks domain');
-		}
-		const approved = isLoopTrusted(this.projectRoot);
-		// Work a container did never carries the approval over to new instructions
-		const instructions = options.container
-			? instructionsHash(this.projectRoot)
-			: undefined;
-		const keepTrust = () =>
-			!approved || keepLoopTrust(this.projectRoot, undefined, { instructions });
-		const tasks = this.tasks;
-		const runner = new ParallelLoopRunner(
-			this.projectRoot,
-			tasks,
-			() => this.configManager.getActiveTag(),
-			this.loopBands()
-		);
-		try {
-			if (!options.merge) return await runner.run(options);
-			const git = new TaskWorktrees(this.projectRoot, !options.container);
-			return await runMergingWaves(options, {
-				runWave: (o) => runner.run(o),
-				merge: (branch) => git.merge(branch, !options.container),
-				filesToReview: options.container
-					? (branch) =>
-							filesToReview(this.projectRoot, branch).catch((error) => {
-								this.logger.warn(`Couldn't check ${branch}'s files:`, error);
-								return [];
-							})
-					: undefined,
-				// A --container task's work comes back as a branch, with no local worktree to resolve in
-				resolve: async (task, budgetUsd) => {
-					if (options.container) return { ok: false, costUsd: 0 };
-					const commit = await git.head();
-					const tip = await git.tip(task.branch);
-					const started = Date.now();
-					const resolved = await resolveConflict({
-						projectRoot: this.projectRoot,
-						worktree: task.worktree,
-						branch: task.branch,
-						commit,
-						command: options.command,
-						maxBudgetUsd: budgetUsd,
-						model: options.model,
-						signal: options.signal
-					});
-					// The resolve is work on this task: its spend goes on it, not as a loop iteration
-					await tasks
-						.addSpend(
-							task.id,
-							{
-								usd: resolved.costUsd,
-								durationMs: Date.now() - started,
-								iterations: 0
-							},
-							options.tag
-						)
-						.catch((error) =>
-							this.logger.warn(
-								`Couldn't add task ${task.id}'s conflict resolve spend to it:`,
-								error
-							)
-						);
-					if (resolved.failure && tip) {
-						await undoResolve(task.worktree, task.branch, tip);
-					}
-					const { uncommitted } = await git.work(
-						task.worktree,
-						task.branch,
-						commit
-					);
-					return { ...resolved, uncommitted };
-				},
-				remove: (worktree, branch) => git.remove(worktree, branch, true),
-				markDone: (id) => tasks.updateStatus(id, 'done', options.tag),
-				setAside: async (id, worktree, branch) => {
-					const kept = await git.setAside(worktree, branch);
-					if (kept) await tasks.updateStatus(id, 'pending', options.tag);
-					return kept;
-				},
-				// Notes stay approved, so none quotes an error a container wrote
-				block: (id, note) =>
-					blockTask(
-						tasks,
-						id,
-						options.container
-							? `stuck: its container sessions failed or made no progress. See .taskgraph/worktrees/task-${id}.log`
-							: note,
-						options.tag
-					),
-				keepTrust,
-				leftInReview: () =>
-					tasksLeftInReview(this.projectRoot, tasks, git, options.tag)
-			});
-		} finally {
-			// The tasks' own changes (notes, new subtasks) stay approved for the next run
-			keepTrust();
-			await this.flush(options.tag);
-		}
-	}
-
-	/**
-	 * What `--container` needs (token, a running Docker, a git identity),
-	 * checked without claiming anything, so the CLI can stop before it asks
-	 * for approval.
-	 * @throws ParallelLoopError for the first thing missing
-	 */
-	async checkContainer(options: {
-		image?: string;
-		runtime?: string;
-	}): Promise<void> {
-		await preflightContainer(
-			this.projectRoot,
-			new TaskWorktrees(this.projectRoot),
-			options
-		);
 	}
 
 	/**

@@ -334,7 +334,6 @@ describe('runCLI update check', () => {
 		delete process.env.TASKGRAPH_SKIP_AUTO_UPDATE;
 		delete process.env.TASKGRAPH_AUTO_UPDATE;
 		delete process.env.TASKGRAPH_LOOP_CHILD;
-		delete process.env.TASKGRAPH_PARALLEL_WORKER;
 		process.stdin.isTTY = true;
 		autoUpdate.checkForUpdate.mockReset();
 		autoUpdate.displayUpgradeNotification.mockReset();

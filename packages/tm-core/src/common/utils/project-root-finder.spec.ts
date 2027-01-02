@@ -455,48 +455,6 @@ describe('namedProjectRoot', () => {
 		).toBe(main);
 	});
 
-	it("gives the variable's project for a path in its loop --parallel worktrees", () => {
-		const worktree = path.join(main, '.taskgraph', 'worktrees', 'task-3');
-
-		expect(namedProjectRoot(worktree, { TASKGRAPH_PROJECT_ROOT: main })).toBe(
-			main
-		);
-		expect(
-			namedProjectRoot(path.join(worktree, 'src'), {
-				TASKGRAPH_PROJECT_ROOT: main
-			})
-		).toBe(main);
-	});
-
-	it("keeps an explicit path beside the variable's worktrees folder", () => {
-		const env = { TASKGRAPH_PROJECT_ROOT: main };
-
-		expect(namedProjectRoot(path.join(main, '.taskgraph'), env)).toBe(
-			path.join(main, '.taskgraph')
-		);
-		expect(
-			namedProjectRoot(path.join(main, '.taskgraph', 'worktrees-old'), env)
-		).toBe(path.join(main, '.taskgraph', 'worktrees-old'));
-		expect(namedProjectRoot(main, env)).toBe(main);
-	});
-
-	it('matches a worktree when the variable names the project through a symlink', () => {
-		const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'tm-')));
-		try {
-			const real = path.join(tmp, 'real');
-			const worktree = path.join(real, '.taskgraph', 'worktrees', 'task-3');
-			fs.mkdirSync(worktree, { recursive: true });
-			const link = path.join(tmp, 'link');
-			fs.symlinkSync(real, link, 'junction');
-
-			expect(namedProjectRoot(worktree, { TASKGRAPH_PROJECT_ROOT: link })).toBe(
-				link
-			);
-		} finally {
-			fs.rmSync(tmp, { recursive: true, force: true });
-		}
-	});
-
 	it('names no project when there is no path and no variable', () => {
 		expect(namedProjectRoot(undefined, {}, undefined)).toBeUndefined();
 		expect(namedProjectRoot('')).toBeUndefined();

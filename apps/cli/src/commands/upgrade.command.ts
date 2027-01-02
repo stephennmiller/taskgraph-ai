@@ -2,8 +2,7 @@
  * @fileoverview `taskgraph upgrade`: install the latest TaskGraph.
  *
  * A normal command only says when a newer version is out. This is the
- * explicit install, so it refuses only in a process started by `loop` or
- * `loop --parallel`.
+ * explicit install, so it refuses only in a process started by `loop`.
  */
 
 import { TASKGRAPH_VERSION } from '@tm/core';

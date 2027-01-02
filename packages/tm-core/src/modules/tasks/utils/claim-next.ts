@@ -4,7 +4,6 @@
  * and next-task.ts depends on claim.ts through parent-status.ts.
  */
 
-import os from 'node:os';
 import type { Subtask, Task } from '../../../common/types/index.js';
 import { satisfyArchivedDependencies } from './archive.js';
 import {
@@ -44,13 +43,8 @@ export function claimNextInTasks(
 			claimant: claimedBy
 		}
 	).filter((item) => {
-		const parentId = (item as Task & { parentId?: string }).parentId;
 		// A skipped task's subtasks go with it: someone else holds it on GitHub
-		if (options.except?.has(String(item.id).split('.')[0])) return false;
-		return (
-			!options.among ||
-			(parentId === undefined && options.among.has(String(item.id)))
-		);
+		return !options.except?.has(String(item.id).split('.')[0]);
 	});
 	const started = (item: Task) =>
 		(item.status || '').toLowerCase() === 'in-progress';
@@ -60,17 +54,7 @@ export function claimNextInTasks(
 	if (!next) return null;
 
 	const claim = { claimedBy, claimedAt };
-	const previous =
-		started(next) && Number.isInteger(next.metadata?.claimPid)
-			? next.metadata?.claimedBy
-			: undefined;
-	const resumed = typeof previous === 'string' ? { resumedFrom: previous } : {};
-	const holder =
-		options.pid !== undefined
-			? { claimPid: options.pid, claimHost: os.hostname() }
-			: options.session
-				? { claimSession: options.session }
-				: {};
+	const holder = options.session ? { claimSession: options.session } : {};
 	// A stale claim's pid goes too, so a claim without one never inherits it
 	const start = <T extends Task | Subtask>(item: T): T => ({
 		...item,
@@ -87,7 +71,7 @@ export function claimNextInTasks(
 		const task = updated.find((t) => String(t.id) === id) as Task;
 		return {
 			tasks: updated,
-			claim: { task: asLoaded(task), ...claim, ...resumed }
+			claim: { task: asLoaded(task), ...claim }
 		};
 	}
 
@@ -104,6 +88,6 @@ export function claimNextInTasks(
 	});
 	return {
 		tasks: updated,
-		claim: { task: asLoaded(start(next)), ...claim, ...resumed }
+		claim: { task: asLoaded(start(next)), ...claim }
 	};
 }

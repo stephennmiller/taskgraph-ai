@@ -74,8 +74,7 @@ export function promptHash(
 		if (![typed, file, real].some((f) => isWithin(top, f))) return '';
 		if (!fs.statSync(real).isFile()) return undefined; // A FIFO would block
 		const text = fs.readFileSync(real, 'utf8');
-		const paths = { files: new Set<string>(), trees: new Set<string>() };
-		const attached = fileTree(root, top, () => true, [], [], paths, text);
+		const attached = fileTree(root, top, () => true, [], [], text);
 		const own = [TASKGRAPH_TASKS_FILE, progressFile].map(
 			(f) => `@${path.relative(root, path.resolve(root, f))}`
 		);

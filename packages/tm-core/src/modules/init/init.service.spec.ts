@@ -68,8 +68,8 @@ describe('initializeProject', () => {
 		expect(exists('.taskgraph/templates/example_prd.txt')).toBe(true);
 		expect(exists('.taskgraph/templates/example_prd_rpg.txt')).toBe(true);
 		expect(exists('.env.example')).toBe(false);
-		// A .gitignore init creates keeps its starter list: loop --parallel
-		// commits leftover work with `git add -A`, node_modules/ included
+		// A .gitignore init creates keeps its starter list, so an
+		// agent's `git add -A` doesn't commit node_modules/
 		const ignored = read('.gitignore').split('\n');
 		expect(ignored).toEqual(
 			expect.arrayContaining([

@@ -5,7 +5,6 @@ import { createSubtask, createTask } from '../../../testing/task-fixtures.js';
 import { setTaskStatusIn } from '../../storage/adapters/file-storage/task-updates.js';
 import { claimNextInTasks } from './claim-next.js';
 import {
-	claimOnStart,
 	currentSession,
 	isStaleClaim,
 	renewClaimsIn
@@ -42,7 +41,6 @@ const started = (by: typeof a) =>
 beforeEach(() => {
 	vi.stubEnv('TASKGRAPH_SESSION_ID', '');
 	vi.stubEnv('TASKGRAPH_LOOP_CHILD', '');
-	vi.stubEnv('TASKGRAPH_PARALLEL_WORKER', '');
 	vi.stubEnv('CLAUDE_CODE_SESSION_ID', 'b');
 	vi.stubEnv('CLAUDE_PID', String(process.pid));
 });
@@ -135,20 +133,6 @@ describe('set-status in-progress claims (#1286)', () => {
 		const { tasks } = start(started(a), '1', resumed);
 
 		expect(tasks?.[0].metadata?.claimSession).toBe(resumed.process);
-	});
-
-	it("never replaces a parallel run's claim from inside its worker", () => {
-		const task = {
-			...createTask({ id: 1, title: 'Task', status: 'in-progress' }),
-			metadata: { claimedBy: 'steve', claimPid: process.ppid }
-		};
-		const worker = session('w', process.pid, {
-			TASKGRAPH_PARALLEL_WORKER: '1'
-		});
-
-		expect(claimOnStart(task, { session: worker, started: true })).toEqual({
-			item: task
-		});
 	});
 
 	it('names who took a task with next --claim, except the same person', () => {

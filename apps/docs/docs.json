@@ -59,7 +59,6 @@
 					"capabilities/cross-tag-movement",
 					"capabilities/archive",
 					"capabilities/loop",
-					"capabilities/loop-parallel",
 					"capabilities/loop-cost",
 					"capabilities/loop-trust",
 					"capabilities/loop-presets",
@@ -86,6 +85,10 @@
 		}
 	},
 	"redirects": [
+		{
+			"source": "/capabilities/loop-parallel",
+			"destination": "/upgrading#15-the-parallel-loop-is-gone"
+		},
 		{
 			"source": "/capabilities/mcp",
 			"destination": "/upgrading#14-the-mcp-server-is-gone"

@@ -200,7 +200,7 @@ function releaseUpdateLock(home: string): void {
  * Install taskgraph-ai at `latestVersion`.
  *
  * Returns false without installing when this run must not (no terminal,
- * CI, JSON, a loop child, a parallel worker) or when another install
+ * CI, JSON, a loop child) or when another install
  * already holds the lock. Callers decide whether to install at all: the
  * default is to notify and not call this.
  *

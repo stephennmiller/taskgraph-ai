@@ -5,8 +5,7 @@ import {
 	PROJECT_BOUNDARY_MARKERS,
 	TASKGRAPH_CONFIG_FILE,
 	TASKGRAPH_PROJECT_MARKERS,
-	TASKGRAPH_TASKS_FILE,
-	TASKGRAPH_WORKTREES_DIR
+	TASKGRAPH_TASKS_FILE
 } from '../constants/paths.js';
 
 /** Whether `child` is `parent` or a path under it (both already resolved) */
@@ -135,10 +134,8 @@ export function findProjectRoot(startDir: string = process.cwd()): string {
 }
 
 /**
- * The environment variable that names the project root.
- * `loop --parallel` sets it for each task's Claude Code process, so
- * `taskgraph` commands run in a task worktree record status and notes in the
- * main project rather than in the worktree's copy of tasks.json.
+ * The environment variable that names the project root, for commands that
+ * run outside the project folder.
  */
 export const PROJECT_ROOT_ENV = 'TASKGRAPH_PROJECT_ROOT';
 
@@ -147,10 +144,6 @@ export const PROJECT_ROOT_ENV = 'TASKGRAPH_PROJECT_ROOT';
  * `envs` that sets it, as an absolute path; undefined when neither names one.
  * Relative paths resolve against the current directory, and a blank variable
  * counts as unset.
- *
- * One exception: an explicit path inside the variable's project's
- * `.taskgraph/worktrees` is a `loop --parallel` task worktree, and gives the
- * variable's project: the task's status belongs in the main project.
  */
 export function namedProjectRoot(
 	explicit?: string,
@@ -159,16 +152,8 @@ export function namedProjectRoot(
 	const fromEnv = envs
 		.map((env) => env?.[PROJECT_ROOT_ENV]?.trim())
 		.find(Boolean);
-	const envRoot = fromEnv ? path.resolve(fromEnv) : undefined;
-	if (!explicit) return envRoot;
-	const root = path.resolve(explicit);
-	if (!envRoot) return root;
-	const worktrees = path.join(envRoot, TASKGRAPH_WORKTREES_DIR);
-	// Also compare real paths: the variable may name the project via a symlink
-	return isWithin(worktrees, root) ||
-		isWithin(realpathOr(worktrees), realpathOr(root))
-		? envRoot
-		: root;
+	const named = explicit || fromEnv;
+	return named ? path.resolve(named) : undefined;
 }
 
 /**

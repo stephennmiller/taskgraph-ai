@@ -22,7 +22,7 @@ import chalk from 'chalk';
 import { terminalWidth, wrapLine } from '../layout/helpers.js';
 import { theme } from '../theme.js';
 import { terminalSafe } from './markdown-formatters.js';
-import { fit, plural } from './parallel-loop-formatters.js';
+import { fit, plural } from './text-formatters.js';
 
 /** The rows above remove-task's question: each item's title, cut to `width`, then who depends on them */
 export function formatRemovalPlan(

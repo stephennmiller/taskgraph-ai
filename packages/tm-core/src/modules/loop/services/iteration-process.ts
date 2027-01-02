@@ -39,7 +39,7 @@ export function spawnIteration(
 		stdio: ['inherit', 'pipe', 'pipe'],
 		// Claude runs `taskgraph`. Mark this child so that install can't
 		// start, and skip the update check entirely.
-		env: childAutoUpdateEnv('loop')
+		env: childAutoUpdateEnv()
 	});
 	const timer = setTimeout(() => {
 		onTimeout();
