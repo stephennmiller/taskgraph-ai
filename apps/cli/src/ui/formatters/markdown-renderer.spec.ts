@@ -46,6 +46,15 @@ describe('renderMarkdown', () => {
 		]);
 	});
 
+	// marked 17+ also puts the checkbox in the tokens, inside the paragraph here
+	it('draws a checkbox once when blank lines separate the items', () => {
+		expect(lines('- [x] done\n\n- [ ] open\n\n  more')).toEqual([
+			'  • [X] done',
+			'  • [ ] open',
+			'    more'
+		]);
+	});
+
 	it('joins the lines of a hard-wrapped list item, but not of a paragraph', () => {
 		expect(
 			lines('a\nb\n\n- one\n  two\n- three', 40, { breaks: true })
