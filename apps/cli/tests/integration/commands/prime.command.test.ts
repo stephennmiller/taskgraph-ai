@@ -105,7 +105,7 @@ describe('prime command', () => {
 			inProgress: [{ id: '2', doneWhen: ['Sign-in tests pass'] }],
 			ready: [{ id: '3', title: 'Add billing' }]
 		});
-		expect(context.rules).toHaveLength(5);
+		expect(context.rules).toHaveLength(6);
 	});
 
 	it('neutralizes the task-data tag in --json output (#777)', () => {

@@ -125,8 +125,9 @@ describe('taskgraph prime rules', () => {
 		...invocations(rule.command)
 	]);
 
-	it('name four taskgraph commands across the rules (guards the extraction)', () => {
+	it('name five taskgraph commands across the rules (guards the extraction)', () => {
 		expect(calls.map((c) => c.command)).toEqual([
+			'add-task',
 			'set-status',
 			'note',
 			'add-task',

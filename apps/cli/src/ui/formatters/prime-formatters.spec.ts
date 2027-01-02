@@ -93,14 +93,14 @@ describe('formatPrimeContext', () => {
 		expect(render(context())).not.toContain('another session');
 	});
 
-	it('prints all five rules with their commands', () => {
+	it('prints every rule with their commands', () => {
 		const text = render(context());
 
 		for (const rule of PRIME_RULES) {
 			expect(text).toContain(rule.text);
 			expect(text).toContain(rule.command);
 		}
-		expect(text).toContain('  5. Commit with the task ID in the message');
+		expect(text).toContain('  6. Commit with the task ID in the message');
 	});
 
 	it('puts free text in single quotes and says how to write a quote', () => {
@@ -157,7 +157,7 @@ describe('formatPrimeContext', () => {
 		);
 	});
 
-	it('stays under 40 lines and 80 columns with long titles and criteria', () => {
+	it('stays under 45 lines and 80 columns with long titles and criteria', () => {
 		const long = 'word '.repeat(80).trim();
 		const lines = render(
 			context({
@@ -190,7 +190,7 @@ describe('formatPrimeContext', () => {
 			})
 		).split('\n');
 
-		expect(lines.length).toBeLessThan(40);
+		expect(lines.length).toBeLessThan(45);
 		for (const line of lines) {
 			expect(line.length).toBeLessThanOrEqual(80);
 		}
@@ -231,7 +231,7 @@ describe('formatPrimeContext', () => {
 		expect(text).toContain('Nothing in progress. Claim a ready task first.');
 	});
 
-	it('shows two in-progress tasks in full and counts the rest, under 40 lines', () => {
+	it('shows two in-progress tasks in full and counts the rest, under 45 lines', () => {
 		const long = 'word '.repeat(40).trim();
 		const lines = render(
 			context({
@@ -258,7 +258,7 @@ describe('formatPrimeContext', () => {
 		expect(lines).toContain(
 			'  3 more in progress: taskgraph list --status=in-progress'
 		);
-		expect(lines.length).toBeLessThan(40);
+		expect(lines.length).toBeLessThan(45);
 	});
 
 	it('says all tasks are done when they are', () => {

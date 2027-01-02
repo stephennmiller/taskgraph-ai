@@ -18,15 +18,15 @@
  * other live sessions hold tasks, then
  *
  *   Rules
- *     1. Claim a task before you start it
- *        taskgraph set-status --id=<id> --status=in-progress
+ *     1. Save a plan with several separate parts as tasks before building it
+ *        taskgraph add-task --help
  *     …
  *     Keep free text in single quotes, and write ' in it as '\''.
  *
  *   Next: taskgraph show <id> for a task's full details
  *
  * A plugin hook runs it at session start and after compaction, so the output
- * lands in the agent's context: short (under 40 lines), plain when piped, and
+ * lands in the agent's context: short (under 45 lines), plain when piped, and
  * no wider than the terminal (80 columns when there isn't one).
  */
 
@@ -49,7 +49,7 @@ const INDENT = '  ';
 const MAX_DONE_WHEN_LINES = 6;
 /** Most lines one criterion may wrap to */
 const MAX_LINES_PER_CRITERION = 3;
-/** Most in-progress tasks shown in full, so the output stays under 40 lines */
+/** Most in-progress tasks shown in full, so the output stays under 45 lines */
 const MAX_IN_PROGRESS = 2;
 
 const cut = (text: string, width: number) =>

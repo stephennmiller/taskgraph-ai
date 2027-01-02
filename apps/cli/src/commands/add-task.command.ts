@@ -1,8 +1,8 @@
 /**
  * @fileoverview `taskgraph add-task`: add a task, given as a title
  * (`add-task 'Fix the login bug'`, no AI call) or written by the AI from
- * `--prompt`.
- * Thin layer over tm-core's tasks.add(), which saves the task under the
+ * `--prompt`. `--batch` adds a list of tasks from a JSON file, as written.
+ * Thin layer over tm-core's tasks.add() and tasks.addMany(), which save under the
  * tasks.json lock without dropping changes made while the AI was writing.
  */
 
@@ -12,7 +12,10 @@ import { Command } from 'commander';
 import type { Ora } from 'ora';
 import { terminalSafe } from '../ui/formatters/markdown-formatters.js';
 import { formatResearchContext } from '../ui/formatters/research-formatters.js';
-import { formatTaskCreated } from '../ui/formatters/task-created-formatters.js';
+import {
+	formatTaskCreated,
+	formatTasksCreated
+} from '../ui/formatters/task-created-formatters.js';
 import { formatUsageLine } from '../ui/formatters/usage-formatters.js';
 import { createSpinner } from '../ui/spinner.js';
 import { theme } from '../ui/theme.js';
@@ -30,9 +33,11 @@ import {
 	legacyFileOption,
 	otherTasksFileError
 } from '../utils/tasks-file-option.js';
+import { readTextSource, SourceTooLargeError } from '../utils/text-source.js';
 
 export interface AddTaskCommandOptions {
 	file?: string;
+	batch?: string;
 	prompt?: string;
 	title?: string;
 	description?: string;
@@ -47,6 +52,32 @@ export interface AddTaskCommandOptions {
 	tag?: string;
 	project?: string;
 }
+
+/** A list this long is a mistake, such as the wrong file */
+const MAX_BATCH_BYTES = 1024 * 1024;
+
+const BATCH_HELP = `
+Example file for --batch:
+  {
+    "tasks": [
+      {
+        "id": "login-api",
+        "title": "Add the login endpoint",
+        "description": "POST /login returns a session cookie",
+        "acceptanceCriteria": ["Returns 401 on a bad password"]
+      },
+      {
+        "title": "Build the login page",
+        "dependencies": ["login-api"],
+        "priority": "high"
+      }
+    ]
+  }
+
+Only title is required; details and testStrategy work too. A dependency is an
+id from the file or the ID of a task you already have. Saved tasks get the next
+free IDs. If anything is wrong, nothing is added.
+`;
 
 /** The ✓ line, dependency rows and next step for a saved task */
 function formatAdded(result: AddTaskResult): string {
@@ -99,9 +130,18 @@ export class AddTaskCommand extends Command {
 				'--assignee <login>',
 				'GitHub or GitLab login, or Jira name, of who the task is for'
 			)
+			.option(
+				'--batch <file>',
+				'Add every task in a JSON file, as written (- for stdin)'
+			)
 			.addOption(tagOption())
 			.addOption(projectOption())
+			.addHelpText('after', BATCH_HELP)
 			.action(async (words: string[], options: AddTaskCommandOptions) => {
+				if (options.batch !== undefined) {
+					await this.addBatch(options.batch, words, options);
+					return;
+				}
 				// These words may be the rest of a prompt typed without quotes;
 				// --title still goes with --prompt
 				if (words.length > 0 && options.prompt !== undefined) {
@@ -121,6 +161,47 @@ export class AddTaskCommand extends Command {
 					this.executeCommand({ ...options, title })
 				);
 			});
+	}
+
+	private async addBatch(
+		file: string,
+		words: string[],
+		options: AddTaskCommandOptions
+	): Promise<void> {
+		const { batch: _batch, tag, project, ...others } = options;
+		if (words.length > 0 || Object.keys(others).length > 0) {
+			printError(
+				'--batch takes the tasks from its file, so only --tag and --project go with it',
+				'Put the title and the other fields in the file'
+			);
+			process.exit(1);
+		}
+		let json: string;
+		try {
+			json = await readTextSource(file, MAX_BATCH_BYTES);
+		} catch (error: any) {
+			printError(
+				error instanceof SourceTooLargeError
+					? 'The task list is over 1 MB'
+					: `Couldn't read ${terminalSafe(file)}: ${error.code ?? error.message}`,
+				'Check the path, or pipe the list in with `--batch -`'
+			);
+			process.exit(1);
+		}
+		try {
+			const projectRoot = getProjectRoot(project);
+			const tmCore = await createTmCore({ projectPath: projectRoot });
+			const target = tag || tmCore.config.getActiveTag();
+			if (displayCommandHeader({ tag: target, projectRoot })) console.log();
+			const { tasks } = await tmCore.tasks.addMany(json, {
+				tag: target,
+				onWarning: (message) =>
+					console.log(`${chalk.yellow('⚠')} ${terminalSafe(message)}`)
+			});
+			console.log(formatTasksCreated(tasks));
+		} catch (error: any) {
+			displayError(error, { hint: error?.hint });
+		}
 	}
 
 	private async executeCommand(options: AddTaskCommandOptions): Promise<void> {

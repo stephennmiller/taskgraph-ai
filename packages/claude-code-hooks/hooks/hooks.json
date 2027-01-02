@@ -1,5 +1,5 @@
 {
-	"description": "Gives Claude the project's TaskGraph state and workflow rules at session start and after compaction (or says to install or update the taskgraph CLI when it is missing or older than the plugin needs), and after compaction asks it to log a note on the task in progress. Adds that task and its unchecked acceptance criteria to each prompt, and logs Claude's todo list (TodoWrite or the task tools) on it as a note once every item is done, unless that note is already the task's last. When Claude stops, reminds it once per session to log a note on the task in progress, and otherwise keeps it going while that task has unchecked criteria, once per session for each set of them; neither happens while a background subagent or workflow runs. Does nothing outside a TaskGraph project.",
+	"description": "Gives Claude the project's TaskGraph state and workflow rules at session start and after compaction (or says to install or update the taskgraph CLI when it is missing or older than the plugin needs), and after compaction asks it to log a note on the task in progress. Adds that task and its unchecked acceptance criteria to each prompt, and logs Claude's todo list (TodoWrite or the task tools) on it as a note once every item is done, unless that note is already the task's last. When the user approves a plan, reminds Claude to save one with several separate parts as tasks. When Claude stops, reminds it once per session to log a note on the task in progress, and otherwise keeps it going while that task has unchecked criteria, once per session for each set of them; neither happens while a background subagent or workflow runs. Does nothing outside a TaskGraph project.",
 	"hooks": {
 		"SessionStart": [
 			{
@@ -30,6 +30,17 @@
 					{
 						"type": "command",
 						"command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/todo-write.sh\"",
+						"timeout": 10
+					}
+				]
+			},
+			{
+				"matcher": "*",
+				"hooks": [
+					{
+						"type": "command",
+						"if": "ExitPlanMode",
+						"command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/plan-approved.sh\"",
 						"timeout": 10
 					}
 				]
