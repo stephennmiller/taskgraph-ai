@@ -80,6 +80,9 @@ function renderInline(tokens: Token[] = []): string {
 					return theme.muted(oneLine(stripTerminalControls(token.raw)));
 				case 'br':
 					return '\n';
+				// renderList draws it
+				case 'checkbox':
+					return '';
 				default:
 					return token.tokens
 						? renderInline(token.tokens)
@@ -199,6 +202,7 @@ function renderBlock(token: Token, width: number, checkbox?: string): string[] {
 	switch (token.type) {
 		case 'space':
 		case 'def':
+		case 'checkbox':
 			return [];
 		case 'heading':
 			return wrapText(
