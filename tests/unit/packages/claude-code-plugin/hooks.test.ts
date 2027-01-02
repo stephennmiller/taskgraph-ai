@@ -39,7 +39,7 @@ import {
 afterAll(removeTempDirs);
 
 describe('plugin hooks.json', () => {
-	it('registers a SessionStart hook for every session source, a UserPromptSubmit hook, a todo list hook and a Stop hook', () => {
+	it('registers a SessionStart hook for every session source, a UserPromptSubmit hook, todo list and approved plan hooks and a Stop hook', () => {
 		expect(Object.keys(config.hooks)).toEqual([
 			'SessionStart',
 			'UserPromptSubmit',
@@ -49,6 +49,9 @@ describe('plugin hooks.json', () => {
 		expect(config.hooks.PostToolUse[0].matcher).toBe(
 			'TodoWrite|TaskCreate|TaskUpdate'
 		);
+		// A matcher that names ExitPlanMode turns Claude Code's /plan sidebar off
+		expect(config.hooks.PostToolUse[1].matcher).toBe('*');
+		expect(config.hooks.PostToolUse[1].hooks[0].if).toBe('ExitPlanMode');
 		// No matcher: startup, resume, clear and compact all re-prime. That
 		// covers compaction: a PreCompact hook's output never reaches Claude
 		expect(config.hooks.SessionStart[0].matcher).toBeUndefined();

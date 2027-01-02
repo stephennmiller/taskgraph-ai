@@ -27,12 +27,18 @@ export interface PrimeRule {
 }
 
 /**
- * The five rules an agent follows while working a task. Each command must be
+ * The rules an agent follows while planning and working tasks. Each command must be
  * one the CLI registers; tests/unit/taskgraph-claude-md-drift.test.ts checks.
  * Free text goes in single quotes: in double quotes the shell runs backticks
  * and $(...) in it.
  */
 export const PRIME_RULES: readonly PrimeRule[] = [
+	{
+		// The help has the --batch file format. The plugin's skill repeats this
+		// rule, and may only name flags its oldest supported CLI has
+		text: 'Save a plan with several separate parts as tasks before building it',
+		command: 'taskgraph add-task --help'
+	},
 	{
 		text: 'Claim a task before you start it',
 		command: 'taskgraph set-status --id=<id> --status=in-progress'

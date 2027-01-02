@@ -232,8 +232,8 @@ describe('rankNextTasks', () => {
 });
 
 describe('PRIME_RULES', () => {
-	it('has five rules, each short enough to print within 80 columns', () => {
-		expect(PRIME_RULES).toHaveLength(5);
+	it('has six rules, each short enough to print within 80 columns', () => {
+		expect(PRIME_RULES).toHaveLength(6);
 		for (const rule of PRIME_RULES) {
 			expect(`  1. ${rule.text}`.length).toBeLessThanOrEqual(80);
 			expect(`     ${rule.command}`.length).toBeLessThanOrEqual(80);

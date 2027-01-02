@@ -88,6 +88,34 @@ taskgraph add-task --prompt="Description" --ac="Users can log in" --ac="Tokens e
 
 `--title` is the same as the argument. A title needs no description. `--title`, `--description`, `--details` and `--test-strategy` are saved as written, also with `--prompt`: the AI writes only the fields you leave out. `--prompt` together with `--title` and no description still has the AI write the rest of the task; a title argument together with `--prompt` is refused, so a prompt typed without quotes isn't cut short.
 
+### Add several tasks at once
+
+`--batch` adds every task in a JSON file as written, with no AI call. It's how Claude saves a plan you approved in plan mode: each part becomes a task, and no PRD is needed.
+
+```bash
+taskgraph add-task --batch plan.json
+```
+
+```json
+{
+  "tasks": [
+    {
+      "id": "login-api",
+      "title": "Add the login endpoint",
+      "description": "POST /login returns a session cookie",
+      "acceptanceCriteria": ["Returns 401 on a bad password"]
+    },
+    {
+      "title": "Build the login page",
+      "dependencies": ["login-api"],
+      "priority": "high"
+    }
+  ]
+}
+```
+
+Only `title` is required. `description`, `details`, `testStrategy`, `priority`, `acceptanceCriteria` and `dependencies` are optional. An `id` is a name for use inside the file: the saved task gets the next free ID in the tag. A dependency is an `id` from the file or the ID of a task already in the tag, and one that matches both is refused, so use names such as `login-api`. Write a subtask ID as text (`"3.2"`). The list is checked before anything is saved: a field it doesn't know, a missing dependency or tasks that wait on each other stop it, and nothing is added. Only `--tag` and `--project` go with `--batch`. `--batch -` reads the list from stdin.
+
 ## Expand Tasks
 
 ```bash

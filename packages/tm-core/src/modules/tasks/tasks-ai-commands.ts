@@ -17,6 +17,10 @@ import {
 	type AddTaskResult,
 	AddTaskService
 } from './services/add-task.service.js';
+import {
+	type AddTasksResult,
+	AddTasksService
+} from './services/add-tasks.service.js';
 
 import {
 	type AnalyzeComplexityHooks,
@@ -121,6 +125,22 @@ export class TaskAiCommands {
 			() => this.taskService.getStorage(),
 			this.configManager
 		).add(input, hooks);
+	}
+
+	/**
+	 * Add every task in a JSON list, as written (no AI call), in one save.
+	 * Tasks can depend on each other by the `id` each has in the list. Any
+	 * mistake in the list throws, and nothing is added.
+	 * @param json - `{ "tasks": [...] }` or the array alone
+	 */
+	async addMany(
+		json: string,
+		options?: { tag?: string; onWarning?: (message: string) => void }
+	): Promise<AddTasksResult> {
+		return new AddTasksService(
+			() => this.taskService.getStorage(),
+			this.configManager
+		).add(json, options);
 	}
 
 	/**

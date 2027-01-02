@@ -9,6 +9,11 @@ This project tracks its work in TaskGraph. Check that `.taskgraph/` exists in th
 
 Start with `taskgraph list --status=in-progress`. If a task is in progress, `taskgraph show <id>` gives its done-when criteria and notes; if none is, `taskgraph next` gives the next ready one.
 
+When the user approves a plan:
+
+- Save a plan with several separate parts as tasks before building it: `taskgraph add-task --help`. The help shows how to add them all from one JSON file; write that file with the Write tool. Give each part its own task with 2-5 acceptance criteria, make it depend only on the parts it needs, and put the decisions behind it in its details. If the help shows no such option, add the parts one at a time with `--title`, `-d`, `--ac` and `--dependencies`.
+- Build a plan that is one change, or that fits easily in this session, without adding tasks. If the plan is for a task you already have, log it there as a note instead.
+
 While working a task:
 
 1. Claim a task before you start it: `taskgraph set-status --id=<id> --status=in-progress`.

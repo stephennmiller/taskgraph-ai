@@ -70,6 +70,44 @@ describe.skipIf(!built)('add-task command output', () => {
 		fs.rmSync(work, { recursive: true, force: true });
 	});
 
+	it('adds every task in a --batch file and lists what each waits on', () => {
+		const list = path.join(work, 'plan.json');
+		fs.writeFileSync(
+			list,
+			JSON.stringify({
+				tasks: [
+					{ id: 'api', title: 'Add the login endpoint' },
+					{ title: 'Build the login page', dependencies: ['api', 1] }
+				]
+			})
+		);
+
+		const res = addTask('--batch', list);
+
+		expect(res.status).toBe(0);
+		expect(res.stdout).toContain(
+			[
+				'✓ Added 2 tasks',
+				'  3  Add the login endpoint',
+				'  4  Build the login page    waits on 3, 1',
+				'Next: taskgraph next to start one'
+			].join('\n')
+		);
+	});
+
+	it('refuses --batch with a title, and a --batch file it cannot read', () => {
+		const before = fs.readFileSync(tasksFile(), 'utf8');
+
+		const both = addTask('Fix it', '--batch', 'plan.json');
+		const missing = addTask('--batch', 'plan.json');
+
+		expect(both.status).toBe(1);
+		expect(both.stderr).toContain('--batch takes the tasks from its file');
+		expect(missing.status).toBe(1);
+		expect(missing.stderr).toContain("Couldn't read plan.json: ENOENT");
+		expect(fs.readFileSync(tasksFile(), 'utf8')).toBe(before);
+	});
+
 	it('confirms a manual task in one ✓ line, its dependency and one next step', () => {
 		const res = addTask(
 			'--title=Write the README',

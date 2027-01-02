@@ -97,7 +97,7 @@ export interface AddTaskResult {
 }
 
 /** An error with the fix to suggest */
-const withHint = (message: string, hint: string) =>
+export const withHint = (message: string, hint: string) =>
 	Object.assign(new Error(message), { hint });
 
 /** The title of a task ("3") or subtask ("3.2"), if it exists */
@@ -134,6 +134,28 @@ interface AiTaskData {
 	dependencies?: Array<string | number> | null;
 }
 
+/** high, medium or low: the one given, else the config's defaultPriority */
+export function resolvePriority(
+	priority: string | undefined,
+	aiConfig: AiConfig,
+	warn: (message: string) => void
+): string {
+	if (!priority) {
+		const configured = aiConfig.defaultPriority;
+		if (configured === undefined) return DEFAULT_PRIORITY;
+		if (PRIORITIES.includes(configured.toLowerCase())) {
+			return configured.toLowerCase();
+		}
+		warn(
+			`global.defaultPriority "${configured}" isn't high, medium or low. Using "${DEFAULT_PRIORITY}".`
+		);
+		return DEFAULT_PRIORITY;
+	}
+	const normalized = priority.toLowerCase();
+	if (PRIORITIES.includes(normalized)) return normalized;
+	throw withHint(`"${priority}" isn't a priority`, 'Use high, medium or low');
+}
+
 export class AddTaskService {
 	constructor(
 		private readonly storage: () => IStorage,
@@ -160,7 +182,7 @@ export class AddTaskService {
 		const aiConfig = new AiConfig(this.configManager, (level, message) =>
 			level === 'warn' ? warn(message) : hooks.onDebug?.(message)
 		);
-		const priority = this.resolvePriority(input.priority, aiConfig, warn);
+		const priority = resolvePriority(input.priority, aiConfig, warn);
 		const assignee = input.assignee
 			? normalizeAssignee(input.assignee, this.configManager.usesJira())
 			: null;
@@ -309,27 +331,6 @@ export class AddTaskService {
 			telemetryData,
 			tagInfo
 		};
-	}
-
-	private resolvePriority(
-		priority: string | undefined,
-		aiConfig: AiConfig,
-		warn: (message: string) => void
-	): string {
-		if (!priority) {
-			const configured = aiConfig.defaultPriority;
-			if (configured === undefined) return DEFAULT_PRIORITY;
-			if (PRIORITIES.includes(configured.toLowerCase())) {
-				return configured.toLowerCase();
-			}
-			warn(
-				`global.defaultPriority "${configured}" isn't high, medium or low. Using "${DEFAULT_PRIORITY}".`
-			);
-			return DEFAULT_PRIORITY;
-		}
-		const normalized = priority.toLowerCase();
-		if (PRIORITIES.includes(normalized)) return normalized;
-		throw withHint(`"${priority}" isn't a priority`, 'Use high, medium or low');
 	}
 
 	private async generate(

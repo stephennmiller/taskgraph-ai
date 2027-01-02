@@ -11,6 +11,13 @@
  *
  *     Discovered from  2  Email and password sign-in with sessions
  *
+ * and after `add-task --batch`:
+ *
+ *   ✓ Added 2 tasks
+ *     4  Add the login endpoint
+ *     5  Build the login page    waits on 4
+ *   Next: taskgraph next to start one
+ *
  * It replaces a boxed "Task 4 Created Successfully" with the title, status
  * and priority repeated as labelled lines, a dependency list with titles cut
  * to 30 characters, a "Dependency Analysis" that counted the same
@@ -109,4 +116,44 @@ export function formatTaskCreated(
 	lines.push(...wrapLine(next, width, '      '));
 
 	return lines.join('\n');
+}
+
+/**
+ * Format the confirmation after `add-task --batch`: one row per task
+ *
+ * @param tasks - The saved tasks, in the order given
+ * @param width - Terminal width; titles are cut to fit
+ */
+export function formatTasksCreated(
+	tasks: Array<{
+		id: number | string;
+		title: string;
+		dependencies?: Array<number | string>;
+	}>,
+	width = terminalWidth()
+): string {
+	const rows = sanitizeForTerminal(tasks).map((task) => ({
+		id: String(task.id),
+		title: task.title,
+		waits: task.dependencies?.length
+			? `waits on ${task.dependencies.join(', ')}`
+			: ''
+	}));
+	const idWidth = Math.max(...rows.map((row) => row.id.length));
+	const waitsWidth = Math.max(...rows.map((row) => row.waits.length));
+	const titleWidth = Math.min(
+		Math.max(...rows.map((row) => row.title.length)),
+		Math.max(10, width - idWidth - 4 - (waitsWidth ? waitsWidth + 2 : 0))
+	);
+	return [
+		`${chalk.green('✓')} Added ${rows.length} task${rows.length === 1 ? '' : 's'}`,
+		...rows.map(({ id, title, waits }) => {
+			const name = fit(title, titleWidth);
+			return (
+				`  ${theme.brand(id.padEnd(idWidth))}  ` +
+				(waits ? `${name.padEnd(titleWidth)}  ${theme.muted(waits)}` : name)
+			);
+		}),
+		`Next: ${theme.brand('taskgraph next')} to start one`
+	].join('\n');
 }

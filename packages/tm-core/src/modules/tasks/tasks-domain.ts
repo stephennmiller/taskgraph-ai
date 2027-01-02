@@ -359,6 +359,7 @@ export class TasksDomain {
 	getComplexityReport: TaskAiCommands['getComplexityReport'] = (...a) =>
 		this.ai.getComplexityReport(...a);
 	add: TaskAiCommands['add'] = (...a) => this.ai.add(...a);
+	addMany: TaskAiCommands['addMany'] = (...a) => this.ai.addMany(...a);
 	expand: TaskAiCommands['expand'] = (...a) => this.ai.expand(...a);
 	scope: TaskAiCommands['scope'] = (...a) => this.ai.scope(...a);
 	research: TaskAiCommands['research'] = (...a) => this.ai.research(...a);

@@ -396,6 +396,7 @@ export type {
 	AddTaskResult,
 	AddedTaskReference
 } from './modules/tasks/services/add-task.service.js';
+export type { AddTasksResult } from './modules/tasks/services/add-tasks.service.js';
 export { ClaudeCodeSettingsSchema } from './modules/ai/claude-code-settings.js';
 export {
 	SUPPORTED_MODELS,

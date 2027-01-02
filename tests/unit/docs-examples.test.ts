@@ -258,6 +258,11 @@ describe.skipIf(process.platform === 'win32')('CLI reference examples', () => {
 		);
 		// For `note 3 --file notes.md`
 		fs.writeFileSync(path.join(template, 'notes.md'), 'Notes from a file\n');
+		// For `add-task --batch plan.json`
+		fs.writeFileSync(
+			path.join(template, 'plan.json'),
+			'{"tasks":[{"title":"From a plan"}]}'
+		);
 	}, 60_000);
 
 	afterAll(() => {
